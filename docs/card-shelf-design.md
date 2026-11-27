@@ -23,3 +23,5 @@ Replacement sources:
 - Squirtle: `https://cardticker.kr/ci/589059/squirtle-052-049.jpg`.
 - Wailord: `https://cardticker.kr/ci/573797/wailord-016-049.jpg`.
 - Tangela official scan: `https://www.pokemon-card.com/assets/images/card_images/large/MC/050011_P_ERIKANOMONJIXYARA.jpg`.
+
+For vintage cards with a solid yellow border (Pidgeot and Dark Gyarados), preserve the entire original scan. Color-based trimming mistakes the card border for removable background and cuts off the card. Re-exported these two images without trimming; their versioned URLs invalidate the cropped cached copies.

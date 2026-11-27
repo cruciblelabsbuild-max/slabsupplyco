@@ -521,7 +521,7 @@ export const launchCards: LaunchCard[] = [
   },
   {
     "slug": "launch-gyarados",
-    "image": "/cards/launch/gyarados.webp",
+    "image": "/cards/launch/gyarados.webp?v=202611272",
     "name": "Dark Gyarados #8/82 · 1st Edition Holo",
     "year": "2000",
     "set": "Team Rocket",
@@ -548,7 +548,7 @@ export const launchCards: LaunchCard[] = [
   },
   {
     "slug": "launch-pidgeot",
-    "image": "/cards/launch/pidgeot.webp",
+    "image": "/cards/launch/pidgeot.webp?v=202611272",
     "name": "Pidgeot #14/130 · Holo",
     "year": "2000",
     "set": "Base Set 2",
