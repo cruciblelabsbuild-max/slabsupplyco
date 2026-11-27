@@ -1604,3 +1604,17 @@ body[data-member="true"]:has(.membership-activation),body[data-member="true"]:ha
 @keyframes membership-check-settle{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
 @keyframes membership-check-draw{to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){.membership-activation-check,.membership-activation-check.is-visible,.membership-activation-check.is-visible svg path{animation:none;opacity:1}.membership-activation-check svg path{stroke-dashoffset:0}}
+
+/* Gentle homepage section settling, with native scrolling inside longer sections. */
+@media (min-width:1024px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  html:has(.home-page):not(:has([role="dialog"])) {
+    scroll-snap-type:y proximity;
+    scroll-padding-top:24px;
+  }
+  .home-page>.announcement,
+  .home-page>section:not(.hero):not(.principle-strip),
+  .home-page>footer {
+    scroll-snap-align:start;
+    scroll-snap-stop:normal;
+  }
+}
