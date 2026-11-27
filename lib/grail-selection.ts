@@ -25,8 +25,9 @@ export const defaultGrailCandidates=[
 // User-approved November review selection. These are editorial previews, not
 // acquired stock: no reservation, release timestamp or availability is invented.
 export const monthlyGrailFeatures={
+ "2026-12":["neo-genesis-lugia"],
  "2026-11":["neo-genesis-lugia","jungle-snorlax","evolutions-charizard"],
 } as Record<string,string[]>;
 export function grailFeatures(month:string){
- return (monthlyGrailFeatures[month]||[]).flatMap(slug=>{const card=catalog.find(c=>c.slug===slug);return card?[{...card,stock:"preview"}]:[];});
+ return (monthlyGrailFeatures[month]||[]).flatMap(slug=>{const card=catalog.find(c=>c.slug===slug);return card?[{...card,...(slug==="neo-genesis-lugia"&&month==="2026-12"?{image:"/cards/grails/lugia-neo-genesis.webp",description:"Some cards bring an entire era back with them. For us, Lugia is the moment the Pokémon world opened beyond Kanto: a new region, a new mystery, and a silver silhouette that felt unlike anything we had collected before.\n\nThe original Neo Genesis holo gives that memory a place on the shelf. Its cool blue artwork lets Lugia carry the scene, with just enough shimmer to make you slow down and look again. We chose this PSA 8 for the collector who wants to hold a piece of that first Johto adventure—not just tick a name off a list."}:{}),stock:"preview"}]:[];});
 }

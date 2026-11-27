@@ -5,6 +5,7 @@ import {ensureGrails} from "../lib/grail-data";
 import {inventoryDb,ensureInventory} from "../lib/inventory-db";
 import {memberSelection} from "../lib/member-selection";
 import {grailTiers,type GrailTier} from "../lib/grail-selection";
+import {monthlyGrailRelease} from "../lib/grail-release";
 import {grailCycle} from "../lib/grail-cycle";
 nextEnv.loadEnvConfig(process.cwd());
 const [action,month,file]=process.argv.slice(2);
@@ -25,6 +26,10 @@ if(action==="review"){
 }else{
  if(!file)throw Error("Provide a verified drop JSON file.");
  const drop=JSON.parse(await readFile(file,"utf8")) as {startsAt:string;endsAt:string;sourceVerified:boolean;inventorySlugs:string[]};
+ const scheduledStart=monthlyGrailRelease(month);
+ if(drop.startsAt&&Date.parse(drop.startsAt)!==Date.parse(scheduledStart))throw Error("Monthly grail drops open on the 25th at noon America/New_York.");
+ drop.startsAt=scheduledStart;
+ if(!drop.endsAt)drop.endsAt=new Date(Date.parse(scheduledStart)+86400000).toISOString();
  if(drop.sourceVerified!==true||!Array.isArray(drop.inventorySlugs)||!drop.inventorySlugs.length||drop.inventorySlugs.length>6||new Set(drop.inventorySlugs).size!==drop.inventorySlugs.length)throw Error("Confirm actual sourced inventory and choose one to six unique inventorySlugs.");
  if(!/([+-]\d\d:\d\d|Z)$/.test(drop.startsAt)||!Number.isFinite(Date.parse(drop.startsAt))||!/([+-]\d\d:\d\d|Z)$/.test(drop.endsAt)||!Number.isFinite(Date.parse(drop.endsAt))||Date.parse(drop.endsAt)<=Date.parse(drop.startsAt)||grailCycle(new Date(drop.startsAt)).current!==month)throw Error("Use timezone-qualified release/end timestamps, with release in the target month.");
  if(drop.inventorySlugs.some(slug=>!memberSelection.some(c=>c.slug===slug)))throw Error("Confirmed grails must use existing purchasable inventory. Register actual sourced cards in the product inventory first; never substitute a candidate or invented price.");

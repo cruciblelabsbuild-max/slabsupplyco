@@ -1,5 +1,20 @@
 # Member Grail drops
 
+## Monthly discovery experience — November 27, 2026
+
+The member page now presents one monthly discovery collection and one voting carousel, with no visible budget tiers. Existing candidate IDs, stored tiers, votes, optional price preferences and suggestions remain intact for operators and historical review. December's existing Neo Genesis Lugia selection headlines the reveal; no stock ownership, purchase eligibility, or confirmed inventory has been invented. November's historical features remain unchanged.
+
+Releases use the 25th at noon America/New_York. `monthlyGrailRelease` handles Eastern daylight-saving offsets; `nextMonthlyGrailRelease` handles launch boundaries and December/January rollover. The operator schedule command defaults to this time and rejects other start times. Verified live inventory takes precedence over the next editorial reveal. Only verified, available stock can expose the existing bag purchase control.
+
+First discovery opens a cream/coral/navy capsule into the existing `GradedCardImage` holder and collector narrative. Completion is saved per member, month and inventory slug in `ssc_grail_reveals`; the server supplies that history before rendering, so repeat visits show the card immediately without a capsule flash. Replay is optional. The reveal endpoint requires same-origin authenticated paid membership and validates the card against the displayed release. Reduced-motion preferences bypass the animation. Timers clean up on navigation and card changes.
+
+“Remind me by email” uses the same persisted grail opt-in as Profile and the existing Resend queue, unsubscribe handling, membership checks, verified-stock checks and five-minute cron. It does not send an immediate email. The existing queue sends the upcoming-drop email and launch email only for confirmed, verified inventory. An editorial reveal does not fabricate a live-drop email. “Add to calendar” downloads the month’s actual confirmed release time, or the monthly noon-Eastern release calendar, as UTC in an ICS event with a 15-minute alert. No new email credential or external reminder vendor is needed.
+
+Checks: date/DST/year boundaries, countdown zero, ICS identity/time/alert, existing voting and email tests, plus real database reveal persistence, duplicate-save protection, user isolation and email preference opt-in/opt-out. Database verification uses isolated disposable QA IDs and removes only its own rows; no messages are sent. Review the capsule, final holder, returning-member view and full carousel on desktop and narrow mobile before deployment.
+
+New full-card scans (kept local; never trimmed): TCGdex `en/neo/neo1/9/high.webp`, `en/sv/sv03.5/199/high.webp`, and TCGplayer product 518861 (Pikachu with Grey Felt Hat). These are presentation assets only; original catalog records remain unchanged outside this grail experience.
+
+
 Only the signed-in `/drops` page changes. Public pages, navigation, Member Home, subscriptions and checkout remain unchanged. The existing Neon database stores sourcing candidates, authenticated member interests, and verified drop schedules. Interest is separate from orders and inventory reservations.
 
 The cycle follows America/New_York, including daylight-saving time and year rollover. Current-month confirmed inventory takes priority, otherwise the next scheduled drop appears. Interest always targets the following calendar month. Prior interests remain available to operators; they are never silently carried forward. Nine default sourcing candidates span three budget bands without individual quoted prices. A month-specific selection replaces those defaults.

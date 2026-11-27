@@ -36,7 +36,8 @@ test('November editorial picks remain separate from actual purchasable inventory
  const cards=grailFeatures('2026-11');assert.deepEqual(cards.map(c=>c.name),['Neo Genesis Lugia #9','Jungle Snorlax #11','Evolutions Charizard #11']);
  assert.ok(cards.every(c=>c.stock==='preview'&&!bagCards.some(b=>String(b.slug)===String(c.slug))));
  assert.ok(cards[0].member>=1000);assert.ok(cards[1].member>=350&&cards[1].member<=650);assert.ok(cards[2].member<=200);
- assert.equal(grailFeatures('2026-12').length,0);
+ assert.deepEqual(grailFeatures('2026-12').map(c=>c.slug),['neo-genesis-lugia']);
+ assert.equal(grailFeatures('2027-01').length,0);
 });
 
 import {grailDropSummary,grailCardState} from '../lib/grail-presentation';
