@@ -1,3 +1,4 @@
+import { FormRequestError, publicFormBody } from "../../../lib/public-form-request";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { siteNotes } from "../../../db/schema";
@@ -5,8 +6,7 @@ import { asText, cutoffSqlDate, ipFingerprint, isEmail, json, validFormTiming } 
 
 export async function POST(request: Request) {
   try {
-    if (Number(request.headers.get("content-length") || 0) > 12_000) return json({ message: "That note is too large." }, 413);
-    const body = await request.json() as Record<string, unknown>;
+    const body = await publicFormBody(request, 12000);
     if (asText(body.company, 80)) return json({ message: "Thanks—your note is on its way." });
 
     const firstName = asText(body.firstName, 60);
@@ -26,6 +26,7 @@ export async function POST(request: Request) {
     await db.insert(siteNotes).values({ firstName, email, message, ipHash, consent });
     return json({ message: "Thanks—your note is on its way." }, 201);
   } catch (error) {
+    if (error instanceof FormRequestError) return json({ message: "Please submit this form from Slab Supply Co." }, error.status);
     console.error("note submission failed", error);
     return json({ message: "We couldn’t send your note just now. Please try again." }, 500);
   }

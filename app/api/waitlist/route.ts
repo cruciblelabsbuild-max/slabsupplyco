@@ -1,3 +1,4 @@
+import { FormRequestError, publicFormBody } from "../../../lib/public-form-request";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { waitlistEntries } from "../../../db/schema";
@@ -5,8 +6,7 @@ import { asText, cutoffSqlDate, ipFingerprint, isEmail, json, referralCode, vali
 
 export async function POST(request: Request) {
   try {
-    if (Number(request.headers.get("content-length") || 0) > 12_000) return json({ message: "That submission is too large." }, 413);
-    const body = await request.json() as Record<string, unknown>;
+    const body = await publicFormBody(request, 12000);
     if (asText(body.company, 80)) return json({ message: "You’re on the early-access list." });
 
     const firstName = asText(body.firstName, 60);
@@ -38,6 +38,7 @@ export async function POST(request: Request) {
     });
     return json({ message: "Your early-access spot is saved. We’ll keep updates useful and infrequent.", referralUrl: `${new URL(request.url).origin}/?ref=${code}` }, 201);
   } catch (error) {
+    if (error instanceof FormRequestError) return json({ message: "Please submit this form from Slab Supply Co." }, error.status);
     console.error("waitlist submission failed", error);
     return json({ message: "We couldn’t save your spot just now. Please try again." }, 500);
   }
