@@ -389,7 +389,7 @@ export default function Home({shelfSelection}:{shelfSelection:LaunchCard[]}) {
             <div className="carousel-shadow carousel-shadow-two" aria-hidden="true" />
             <article className="question-card" key={faqIndex} aria-live="polite">
               <div className="question-card-top"><span>SLAB SUPPLY CO. · COLLECTOR’S GUIDE</span></div>
-              <div className="question-card-body">
+              <div className="question-card-body" tabIndex={0} role="region" aria-label="Question and answer">
                 <span>{faqs[faqIndex].label}</span>
                 <h3>{faqs[faqIndex].q}</h3>
                 <p style={{whiteSpace:"pre-line"}}>{faqs[faqIndex].a}</p>
