@@ -1,5 +1,6 @@
 "use client";
 
+import {annualMembership,membershipPromotionActive} from "../lib/membership-plan";
 import {useRef,useState,type KeyboardEvent} from "react";
 import {membershipValue,membershipValueDefaults} from "../lib/membership-value";
 import styles from "./membership-value.module.css";
@@ -50,12 +51,12 @@ export default function MembershipValueCalculator(){
     <div className={styles.result} aria-live="polite" aria-atomic="true">
      <p className={styles.resultLabel}>Your annual advantage</p>
      <strong className={styles.benefit}>{money(value.netBenefit)}</strong>
-     <p className={styles.afterFee}>After membership</p>
+     <p className={styles.afterFee}>{membershipPromotionActive()?"First year, after membership":"After membership"}</p>
      <dl className={styles.breakdown}>
       <div><dt>Buy for less</dt><dd>+{money(value.purchaseSavings)}</dd></div>
       <div><dt>Trade for more</dt><dd>+{money(value.additionalCredit)}</dd></div>
       <div><dt>Member benefits</dt><dd>+{money(value.memberBenefits)}</dd></div>
-      <div><dt>Membership</dt><dd>−{money(value.membershipFee)}</dd></div>
+      <div><dt>Membership</dt><dd>{membershipPromotionActive()&&<s className={styles.regularFee}>−{annualMembership.regularDisplay}</s>}−{money(value.membershipFee)}</dd></div>
      </dl>
     </div>
    </div>

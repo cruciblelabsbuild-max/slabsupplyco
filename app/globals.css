@@ -1634,3 +1634,6 @@ body[data-member="true"]:has(.membership-activation),body[data-member="true"]:ha
 .selection-trio>.selection-slab:nth-child(2){left:26.5%;z-index:2;transform:translateY(-56%) rotate(0)!important}
 .selection-trio>.selection-slab:nth-child(3){left:53%;transform:translateY(-50%) rotate(9deg)!important}
 .selection-detail .selection-trio{height:500px}
+
+/* Keep the founding offer and its term within the existing enrollment card. */
+.club-enrollment-card .club-price { flex-wrap:wrap;row-gap:0; }

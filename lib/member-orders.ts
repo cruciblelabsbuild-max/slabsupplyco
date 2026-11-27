@@ -1,3 +1,4 @@
+import {paidMembershipCents} from "./membership-offer";
 import {orderFulfillment} from "./shipping/order-view";
 import { cache } from "react";
 import { clerkClient } from "@clerk/nextjs/server";
@@ -15,10 +16,11 @@ export type CardOrder = {
 };
 export function cardOrderFromSession(session:Stripe.Checkout.Session,userId:string):CardOrder|null {
   const data=session.metadata;
+  if(paidMembershipCents(session)===null)return null;
   if(session.livemode || session.status!=="complete" || session.payment_status!=="paid" || session.currency!=="usd" || data?.kind!=="card-order-v1" || data.phase!=="test" || data.clerk_user_id!==userId || session.client_reference_id!==userId)return null;
   const cardCents=Number(data.card_cents),retailCents=Number(data.retail_cents),membershipCents=Number(data.membership_cents);
-  if(![cardCents,retailCents,membershipCents].every(n=>Number.isSafeInteger(n)&&n>=0) || !cardCents || session.amount_subtotal!==cardCents+membershipCents || !data.card_name || !/^(?:selection|launch)-[a-z0-9-]+$/.test(data.card_slug) || !/^\/cards\/(?:selection|launch)\/[a-zA-Z0-9-]+\.webp$/.test(data.card_image))return null;
-  return {items:[{slug:data.card_slug,name:data.card_name,grade:data.card_grade,image:data.card_image,cardCents,retailCents}],id:session.id,created:session.created,name:data.card_name,grade:data.card_grade,slug:data.card_slug,image:data.card_image,cardCents,retailCents,membershipCents,totalCents:session.amount_total??cardCents+membershipCents,status:"paid",shipping:session.collected_information?.shipping_details??null};
+  if(![cardCents,retailCents,membershipCents].every(n=>Number.isSafeInteger(n)&&n>=0) || !cardCents || session.amount_subtotal!==cardCents+membershipCents || !data.card_name || !/^(?:selection|launch)-[a-z0-9-]+$/.test(data.card_slug) || !/^\/cards\/(?:selection|launch)\/[a-zA-Z0-9-]+\.webp(?:\?v=\d+)?$/.test(data.card_image))return null;
+  return {items:[{slug:data.card_slug,name:data.card_name,grade:data.card_grade,image:data.card_image,cardCents,retailCents}],id:session.id,created:session.created,name:data.card_name,grade:data.card_grade,slug:data.card_slug,image:data.card_image,cardCents,retailCents,membershipCents:paidMembershipCents(session)!,totalCents:session.amount_total??cardCents+membershipCents,status:"paid",shipping:session.collected_information?.shipping_details??null};
 }
 export async function orderCharge(stripe:Stripe,session:Stripe.Checkout.Session) {
   let intent=session.payment_intent;
@@ -60,16 +62,17 @@ export const orderSavings=(orders:CardOrder[]|null)=>orders===null?null:orders.r
 
 export function bagOrderFromSession(session:Stripe.Checkout.Session,lines:Stripe.LineItem[],userId:string):CardOrder|null{
  const data=session.metadata;
+  if(paidMembershipCents(session)===null)return null;
  if(session.livemode||session.status!=="complete"||session.payment_status!=="paid"||session.currency!=="usd"||data?.kind!=="bag-order-v2"||data.phase!=="test"||data.clerk_user_id!==userId||session.client_reference_id!==userId)return null;
  const items:OrderCard[]=[];
  for(const line of lines){
   const product=line.price?.product;
   if(!product||typeof product==="string"||product.deleted||!product.metadata.card_slug)continue;
   const info=product.metadata,cardCents=line.amount_subtotal,retailCents=Number(info.retail_cents);
-  if(line.quantity!==1||line.price?.recurring||!/^(?:selection|launch)-[a-z0-9-]+$/.test(info.card_slug)||!/^\/cards\/(?:selection|launch)\/[a-zA-Z0-9-]+\.webp$/.test(info.card_image)||!Number.isSafeInteger(retailCents)||retailCents<0||cardCents<=0)return null;
+  if(line.quantity!==1||line.price?.recurring||!/^(?:selection|launch)-[a-z0-9-]+$/.test(info.card_slug)||!/^\/cards\/(?:selection|launch)\/[a-zA-Z0-9-]+\.webp(?:\?v=\d+)?$/.test(info.card_image)||!Number.isSafeInteger(retailCents)||retailCents<0||cardCents<=0)return null;
   items.push({slug:info.card_slug,name:product.name.replace(` · ${info.card_grade}`,""),grade:info.card_grade,image:info.card_image,cardCents,retailCents});
  }
  const cardCents=items.reduce((sum,item)=>sum+item.cardCents,0),retailCents=items.reduce((sum,item)=>sum+item.retailCents,0),membershipCents=Number(data.membership_cents);
  if(!items.length||items.length!==Number(data.card_count)||new Set(items.map(item=>item.slug)).size!==items.length||cardCents!==Number(data.card_cents)||retailCents!==Number(data.retail_cents)||!Number.isSafeInteger(membershipCents)||membershipCents<0||session.amount_subtotal!==cardCents+membershipCents)return null;
- return {items,id:session.id,created:session.created,name:items[0].name,slug:items[0].slug,grade:items[0].grade,image:items[0].image,cardCents,retailCents,membershipCents,totalCents:session.amount_total??session.amount_subtotal,status:"paid",shipping:session.collected_information?.shipping_details??null};
+ return {items,id:session.id,created:session.created,name:items[0].name,slug:items[0].slug,grade:items[0].grade,image:items[0].image,cardCents,retailCents,membershipCents:paidMembershipCents(session)!,totalCents:session.amount_total??session.amount_subtotal,status:"paid",shipping:session.collected_information?.shipping_details??null};
 }

@@ -66,6 +66,7 @@ export async function buildEmailContent(type:EmailType,userId:string,source:Reco
    if(invoice.status!=='paid'||invoice.amount_paid<=0||invoice.billing_reason!=='subscription_create'||!sub)skip('Initial paid membership invoice not verified.');
    subscription=await stripe.subscriptions.retrieve(typeof sub==='string'?sub:sub.id);
    if(subscription.status!=='active')skip('Membership not active.');
+   data.membershipCents=Number(subscription.metadata.initial_membership_cents)||subscription.items.data[0]?.price?.unit_amount||undefined;
   }else{subscription=await stripe.subscriptions.retrieve(source.subscriptionId);const invoices=await stripe.invoices.list({subscription:subscription.id,status:'paid',limit:100});if(!invoices.data.some(i=>i.amount_paid>0))skip('No paid membership to cancel.');}
   if(subscription.metadata.clerk_user_id!==userId||subscription.metadata.membership!=='founding-annual')skip('Membership ownership mismatch.');
   const period=membershipPeriod(subscription);if(type==='membership_cancelled'&&!subscription.cancel_at&&!subscription.cancel_at_period_end&&subscription.status!=='canceled')skip('Cancellation reversed.');

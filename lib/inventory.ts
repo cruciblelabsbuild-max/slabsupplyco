@@ -1,3 +1,5 @@
+import {verifyMembershipOffer,paidMembershipCents} from "./membership-offer";
+import {annualMembership} from "./membership-plan";
 import {randomUUID,createHash} from "node:crypto";
 import type Stripe from "stripe";
 import {ensureInventory,inventoryDb,type InventoryCheckout} from "./inventory-db";
@@ -22,7 +24,7 @@ export async function reconcileCheckout(session:Stripe.Checkout.Session){
  const db=inventoryDb();
  if(session.status==="complete"&&session.payment_status==="paid"){
   const expected=Number(checkout.payload.metadata?.card_cents)+Number(checkout.payload.metadata?.membership_cents);
-  if(session.amount_subtotal!==expected||session.currency!=="usd")throw new Error("Checkout amount mismatch.");
+  if(session.amount_subtotal!==expected||session.currency!=="usd"||paidMembershipCents(session)!==Number(checkout.payload.metadata?.membership_cents)-Number(checkout.payload.metadata?.membership_discount_cents||0))throw new Error("Checkout amount mismatch.");
   await db`SELECT ssc_settle(${id}::uuid,${session.id},true)`;
  }else if(session.status==="expired")await db`SELECT ssc_settle(${id}::uuid,${session.id},false)`;
  else await db`UPDATE ssc_checkouts SET session_id=${session.id},status='open' WHERE id=${id}::uuid AND status IN ('creating','open')`;
@@ -76,6 +78,7 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
  if(input.membership){
   const price=await stripe.prices.retrieve(input.priceId);
   if(price.livemode||!validAnnualPrice(price))throw new Error("Annual membership price is unavailable.");
+  await verifyMembershipOffer(stripe,price);
   const subscriptions=await stripe.subscriptions.list({customer:input.customerId,status:"all",limit:100});
   if(subscriptions.data.some(s=>blocksNewMembership(s.status)))throw new Error("Your membership needs attention. Manage billing from your profile.");
   // Retire legacy checkout links so they cannot create another membership.
@@ -85,7 +88,7 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
  }
  const prices=await pricingSnapshot();
  const totals=bagTotals(input.slugs,prices);
- const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin,totals.memberCents,totals.retailCents])).digest("hex");
+ const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin,input.membership?annualMembership.termsVersion:null,totals.memberCents,totals.retailCents])).digest("hex");
  const prior=await db`SELECT * FROM ssc_checkouts WHERE user_id=${input.userId} AND status IN ('creating','open')` as InventoryCheckout[];
  if(prior[0]&&prior[0].cart_hash!==hash){
   const state=await cancelReservation(prior[0].id,input.userId);

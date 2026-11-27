@@ -1,4 +1,5 @@
 "use client";
+import MembershipPrice from "../MembershipPrice";
 import {defaultCardPrices,type CardPrices} from "../../lib/card-pricing";
 import Link from "next/link";
 import {annualMembership} from "@/lib/membership-plan";
@@ -60,7 +61,7 @@ export function BagItems(){
 }
 export function BagSummary({membership=false}:{membership?:boolean}){
  const bag=useBag(),totals=bagTotals(bag.slugs,bag.prices);
- return <dl className="bag-totals"><div><dt>Retail total</dt><dd><s>{money(totals.retailCents)}</s></dd></div><div className="bag-member-total"><dt>Member total</dt><dd>{money(totals.memberCents)}</dd></div><div className="bag-savings"><dt>Your savings</dt><dd>{money(Math.floor(totals.savingsCents/100)*100)}</dd></div>{membership&&<><div><dt>Annual membership</dt><dd>{annualMembership.display}</dd></div><div className="bag-total"><dt>Today’s total</dt><dd>{money(totals.memberCents+annualMembership.amountCents)}</dd></div></>}</dl>;
+ return <dl className="bag-totals"><div><dt>Retail total</dt><dd><s>{money(totals.retailCents)}</s></dd></div><div className="bag-member-total"><dt>Member total</dt><dd>{money(totals.memberCents)}</dd></div><div className="bag-savings"><dt>Your savings</dt><dd>{money(Math.floor(totals.savingsCents/100)*100)}</dd></div>{membership&&<><div><dt>Annual membership</dt><dd><MembershipPrice/></dd></div><div className="bag-total"><dt>Today’s total</dt><dd>{money(totals.memberCents+annualMembership.amountCents)}</dd></div></>}</dl>;
 }
 function BagDrawer({opened,onClose,message}:{opened:boolean;onClose:()=>void;message:string}){
  const ref=useRef<HTMLDialogElement>(null);const bag=useBag();

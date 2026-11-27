@@ -1,19 +1,22 @@
+import {offerCoupon} from "./fixtures/membership-offer";
 import {defaultCardPrices} from "../lib/card-pricing";
-import {test} from "node:test";
+import {test,mock} from "node:test";
 import assert from "node:assert/strict";
 import type Stripe from "stripe";
 import {createCardCheckout,purchaseCard} from "../lib/card-checkout";
 import {cardOrderFromSession,orderSavings} from "../lib/member-orders";
 import {enrollmentArrivalUrl,memberArrivalDestination} from "../lib/member-arrival";
 import {enrollmentSignInUrl} from "../lib/enrollment-sign-in";
+mock.timers.enable({apis:['Date'],now:Date.parse('2026-11-27T12:00:00Z')});
+
 const slug="launch-psyduck";
 const input={slug,membership:false,priceId:"price_annual",origin:"https://www.slabsupply.co",userId:"user_example",customerId:"cus_example",key:"first"};
-const annual={active:true,livemode:false,currency:"usd",unit_amount:14900,type:"recurring",recurring:{interval:"year",interval_count:1,usage_type:"licensed"}};
+const annual={active:true,livemode:false,currency:"usd",product:"prod_annual",unit_amount:14900,type:"recurring",recurring:{interval:"year",interval_count:1,usage_type:"licensed"}};
 test("members buy a card once; new members pay card plus annual fee in a single session",async()=>{
  for(const membership of [false,true]){
   let params:Stripe.Checkout.SessionCreateParams|undefined;
   let key="";
-  const stripe={prices:{retrieve:async()=>annual},checkout:{sessions:{create:async(p:Stripe.Checkout.SessionCreateParams,o:{idempotencyKey:string})=>{params=p;key=o.idempotencyKey;return {url:"https://checkout.stripe.com/c/pay/cs_test_checkout",livemode:false};}}}} as unknown as Stripe;
+  const stripe={prices:{retrieve:async()=>annual},coupons:{retrieve:async()=>offerCoupon},checkout:{sessions:{create:async(p:Stripe.Checkout.SessionCreateParams,o:{idempotencyKey:string})=>{params=p;key=o.idempotencyKey;return {url:"https://checkout.stripe.com/c/pay/cs_test_checkout",livemode:false};}}}} as unknown as Stripe;
   await createCardCheckout(stripe,{...input,membership},defaultCardPrices());
   assert.equal(params!.mode,membership?"subscription":"payment");
   assert.equal(params!.line_items!.length,membership?2:1);

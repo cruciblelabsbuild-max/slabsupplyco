@@ -1,8 +1,10 @@
-import {test} from 'node:test';
+import {test,mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {bagCards,bagTotals,checkoutSlugs,normalizeBag} from '../lib/bag';
 import {bagCheckoutParams,checkoutUrl} from '../lib/bag-checkout';
 import {memberArrivalDestination} from '../lib/member-arrival';
+mock.timers.enable({apis:['Date'],now:Date.parse('2026-11-27T12:00:00Z')});
+
 const slugs=bagCards.slice(0,2).map(c=>c.slug);
 const input={slugs,membership:false,priceId:'price_annual',origin:'https://www.slabsupply.co',userId:'user_bag',customerId:'cus_bag',reservationId:'7f04347a-f534-4244-a8ed-3bab7c7e912e',expiresAt:1900000000};
 test('bag deduplicates locally, rejects checkout tampering and caps at twenty unique slabs',()=>{
@@ -34,7 +36,7 @@ import {bagOrderFromSession,orderSavings} from '../lib/member-orders';
 test('paid bag orders retain all card snapshots and exclude the membership from savings',()=>{
  const params=bagCheckoutParams({...input,membership:true}),totals=bagTotals(slugs);
  const lines=params.line_items!.filter(c=>c.price_data).map(c=>({quantity:1,amount_subtotal:c.price_data!.unit_amount,price:{recurring:null,product:{...c.price_data!.product_data,deleted:false}}})) as unknown as Stripe.LineItem[];
- const session={id:'cs_test_bag',created:100,livemode:false,status:'complete',payment_status:'paid',currency:'usd',client_reference_id:input.userId,metadata:params.metadata,amount_subtotal:totals.memberCents+14900,amount_total:totals.memberCents+14900} as unknown as Stripe.Checkout.Session;
- const order=bagOrderFromSession(session,lines,input.userId)!;assert.ok(order);assert.equal(order.items.length,2);assert.equal(order.membershipCents,14900);assert.equal(orderSavings([order]),totals.savingsCents);
+ const session={id:'cs_test_bag',created:100,livemode:false,status:'complete',payment_status:'paid',currency:'usd',client_reference_id:input.userId,metadata:params.metadata,amount_subtotal:totals.memberCents+14900,amount_total:totals.memberCents+9900,total_details:{amount_discount:5000}} as unknown as Stripe.Checkout.Session;
+ const order=bagOrderFromSession(session,lines,input.userId)!;assert.ok(order);assert.equal(order.items.length,2);assert.equal(order.membershipCents,9900);assert.equal(orderSavings([order]),totals.savingsCents);
  assert.equal(bagOrderFromSession(session,lines,'someone_else'),null);assert.equal(bagOrderFromSession({...session,payment_status:'unpaid'},lines,input.userId),null);assert.equal(bagOrderFromSession(session,lines.slice(0,1),input.userId),null);assert.equal(bagOrderFromSession({...session,amount_subtotal:1},lines,input.userId),null);
 });

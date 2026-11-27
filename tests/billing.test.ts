@@ -1,11 +1,14 @@
+import {offerCoupon} from "./fixtures/membership-offer";
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, mock } from "node:test";
 import { billingConfig, checkoutOrigin, safePortalUrl, siteOrigin, validAnnualPrice } from "../lib/billing-config";
 import { checkoutStatus } from "../lib/checkout-status";
 import { POST } from "../app/api/checkout/route";
 
+mock.timers.enable({apis:['Date'],now:Date.parse('2026-11-27T12:00:00Z')});
+
 const testConfig = { STRIPE_SECRET_KEY: "sk_test_example", STRIPE_ANNUAL_PRICE_ID: "price_example", STRIPE_CUSTOMER_PORTAL_URL: "https://billing.stripe.com/p/login/test_example" };
-const annualPrice = { active: true, currency: "usd", unit_amount: 14900, type: "recurring", recurring: { interval: "year", interval_count: 1, usage_type: "licensed" } };
+const annualPrice = { active: true, currency: "usd", product:"prod_annual",unit_amount: 14900, type: "recurring", recurring: { interval: "year", interval_count: 1, usage_type: "licensed" } };
 const completeSession = { mode: "subscription", metadata: { membership: "founding-annual", phase: "test" }, livemode: false, status: "complete", payment_status: "paid", subscription: { status: "active" } };
 
 test("checkout stays closed until the test checkout and portal are configured", () => {
@@ -73,6 +76,7 @@ test("server creates a fixed annual test subscription with idempotent retries", 
   const calls: unknown[][] = [];
   const stripe = {
     prices: { retrieve: async (id: string) => { assert.equal(id, "price_server_config"); return { ...annualPrice, livemode: false }; } },
+    coupons:{retrieve:async()=>offerCoupon},
     checkout: { sessions: { create: async (...args: unknown[]) => { calls.push(args); return { url: "https://checkout.stripe.com/c/pay/cs_test_example", livemode: false }; } } },
   } as unknown as import("stripe").default;
   const url = await createTestCheckout(stripe, "price_server_config", "https://slabsupplyco.vercel.app", "retry-key", { id: "user_example", email: "collector@example.com" });

@@ -1,4 +1,6 @@
 "use client";
+import MembershipPrice from "../components/MembershipPrice";
+import {listingImageryFaq} from "../lib/listing-faq";
 import { annualMembership } from "../lib/membership-plan";
 
 
@@ -54,7 +56,7 @@ const faqs = [
   {
     label: "Membership & cancellation",
     q: "What does membership cost, and how do cancellations work?",
-    a: `Membership is ${annualMembership.display} USD per year and renews annually until canceled. Manage your subscription and cancel renewal from Membership in your Profile. Your cancellation confirmation shows the date your subscription ends. Card purchases are separate.`,
+    get a() { return `${annualMembership.renewalCopy} Manage your subscription and cancel renewal from Membership in your Profile. Your cancellation confirmation shows the date your subscription ends. Card purchases are separate.`; },
   },
   {
     label: "Card availability",
@@ -71,6 +73,7 @@ const faqs = [
     q: "Is Slab Supply affiliated with Pokémon or a grading company?",
     a: "No. Slab Supply Co. is independent and is not affiliated with, endorsed by, or sponsored by Pokémon, Nintendo, The Pokémon Company, Game Freak, Creatures, or any grading company.",
   },
+  listingImageryFaq,
 ];
 
 
@@ -206,7 +209,7 @@ export default function Home({shelfSelection}:{shelfSelection:LaunchCard[]}) {
           <h1>Collect more.<br /><em>Spend less.</em></h1>
           <p className="hero-lede">Buy graded Pokémon cards below market prices. Trade eligible slabs for up to 100% of fair market value in club credit. Unlock exclusive drops and member benefits.</p>
           <div className="hero-actions"><Link className="button" href="/shop">Explore member deals <ArrowRight size={16} /></Link><a className="text-button" href="#how">How membership works <ArrowRight size={15} /></a></div>
-          <p className="hero-membership-note">{annualMembership.display}/year founding membership · Card purchases sold separately</p>
+          <p className="hero-membership-note"><MembershipPrice/> {annualMembership.amount<annualMembership.regularAmount?"first year":"/year"} founding membership · Card purchases sold separately</p>
         </div>
 
         <div className="hero-visual" aria-label="Curated graded card display">
@@ -352,7 +355,7 @@ export default function Home({shelfSelection}:{shelfSelection:LaunchCard[]}) {
           </div>
           <div className="price-card">
             <div className="price-card-top"><span className="status-pill coral">founding annual price</span><div className="membership-emblem" aria-hidden="true"><i /><b>✦</b></div></div>
-            <div className="price"><sup>$</sup><strong>{annualMembership.amount}</strong><span>/ year</span></div>
+            <div className="price"><MembershipPrice large/><span>{annualMembership.amount<annualMembership.regularAmount?"first year":"/ year"}</span></div>
             <p>Member pricing, premium trade-in value, exclusive drops, and member benefits—built around collectors.</p>
             <ul>
               <li><Check /> Below-retail member pricing on eligible graded Pokémon cards.</li>
@@ -364,7 +367,7 @@ export default function Home({shelfSelection}:{shelfSelection:LaunchCard[]}) {
               <p>Your annual membership supports leaner card margins, transparent pricing, and more value returned to collectors.</p>
             </div>
             <a className="button submit-button" href="/join">Become a member <ArrowRight size={17} /></a>
-            <p className="fine-print membership-renewal">{annualMembership.display}/year, renewing annually until canceled. Card purchases, applicable taxes, and shipping are separate.</p>
+            <p className="fine-print membership-renewal">{annualMembership.renewalCopy} Card purchases, applicable taxes, and shipping are separate.</p>
           </div>
         </div>
       </section>
@@ -389,7 +392,7 @@ export default function Home({shelfSelection}:{shelfSelection:LaunchCard[]}) {
               <div className="question-card-body">
                 <span>{faqs[faqIndex].label}</span>
                 <h3>{faqs[faqIndex].q}</h3>
-                <p>{faqs[faqIndex].a}</p>
+                <p style={{whiteSpace:"pre-line"}}>{faqs[faqIndex].a}</p>
               </div>
               <div className="question-card-mark" aria-hidden="true">✦</div>
             </article>

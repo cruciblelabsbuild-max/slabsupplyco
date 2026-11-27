@@ -1,0 +1,7 @@
+.price { display:inline-flex;align-items:baseline;gap:.24em;white-space:nowrap;font:inherit;letter-spacing:inherit;color:inherit; }
+.price s { font:inherit;font-size:.85em;font-weight:400;letter-spacing:0;opacity:.58;text-decoration-thickness:1px; }
+.price b { font:inherit;letter-spacing:inherit; }
+
+.was { font-size:26px;font-weight:400;color:var(--muted);margin-right:12px;text-decoration-thickness:1px; }
+
+.prominent s { font-size:.6em; }
