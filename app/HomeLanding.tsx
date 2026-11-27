@@ -370,7 +370,7 @@ export default function Home() {
               <li><Check /> Exclusive monthly grail drops and member benefits—including one Collect-A-Con general-admission ticket each year.</li>
             </ul>
             <div className="membership-promise">
-              <span>The Slab Supply Co. Promise</span>
+              <span>Our Promise</span>
               <p>Your annual membership supports leaner card margins, transparent pricing, and more value returned to collectors.</p>
             </div>
             <a className="button submit-button" href="/join">Become a member <ArrowRight size={17} /></a>
