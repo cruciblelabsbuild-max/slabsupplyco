@@ -1,3 +1,5 @@
+import {pricingSnapshot} from "../../../lib/card-pricing-store";
+import {defaultCardPrices} from "../../../lib/card-pricing";
 import {JoinBagSummary} from "../../../components/club/BagCheckout";
 import {purchaseCard} from "../../../lib/card-checkout";
 import CardPricing from "../../../components/CardPricing";
@@ -15,7 +17,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Become a member · Slab Supply Co." };
 export default async function JoinPage({ searchParams }: { searchParams: Promise<{ canceled?: string; checkout?: string; identity?: string; next?: string;card?:string;bag?:string }> }) {
   const { canceled, checkout, identity, next, card:cardSlug,bag } = await searchParams;
-  const card=purchaseCard(cardSlug);
+  const card=purchaseCard(cardSlug,await pricingSnapshot().catch(()=>defaultCardPrices()));
   const config = billingConfig();
   const member = await getMember();
   if (member && (await membershipForUser(member.id)).state === "active-test") redirect(bag==="1"?"/checkout?bag=1&continue=1":card?`/checkout?card=${card.slug}&continue=1`:checkout === "continue" ? enrollmentArrivalUrl(next) : next === "trades" ? "/trade-ins#start-trade" : "/account");

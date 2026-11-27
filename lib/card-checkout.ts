@@ -1,16 +1,19 @@
+import {applyCardPrices,defaultCardPrices,type CardPrices} from "./card-pricing";
+import {pricingSnapshot} from "./card-pricing-store";
 import type Stripe from "stripe";
 import { annualMembership } from "./membership-plan";
 import { validAnnualPrice } from "./billing-config";
 import { memberSelection } from "./member-selection";
 import { safeCardSlug } from "./card-intent";
-export const purchaseCard = (slug: unknown) => safeCardSlug(slug) ? memberSelection.find(card => card.slug === slug) : undefined;
-export async function createCardCheckout(stripe: Stripe, input: { slug: string; membership: boolean; priceId: string; origin: string; userId: string; customerId: string; key: string }) {
-  const card = purchaseCard(input.slug);
+export const purchaseCard = (slug: unknown,prices:CardPrices=defaultCardPrices()) => safeCardSlug(slug) ? applyCardPrices(memberSelection,prices).find(card => card.slug === slug) : undefined;
+export async function createCardCheckout(stripe: Stripe, input: { slug: string; membership: boolean; priceId: string; origin: string; userId: string; customerId: string; key: string },prices?:CardPrices) {
+  const card = purchaseCard(input.slug,prices||await pricingSnapshot());
   if (!card) throw new Error("Card unavailable.");
   if (input.membership) {
     const price = await stripe.prices.retrieve(input.priceId);
     if (price.livemode || !validAnnualPrice(price)) throw new Error("Annual membership price is unavailable.");
   }
+  const priceKey=`${Math.round(card.retail*100)}-${Math.round(card.member*100)}`;
   const metadata = { kind: "card-order-v1", phase: "test", clerk_user_id: input.userId, card_slug: card.slug, card_name: card.name, card_grade: card.grade, card_image: card.image, retail_cents: String(Math.round(card.retail * 100)), card_cents: String(Math.round(card.member * 100)), membership_cents: String(input.membership ? annualMembership.amountCents : 0), ...(input.membership ? { membership: "founding-annual", membership_price: input.priceId } : {}) };
   const session = await stripe.checkout.sessions.create({
     mode: input.membership ? "subscription" : "payment",
@@ -30,7 +33,7 @@ export async function createCardCheckout(stripe: Stripe, input: { slug: string; 
     customer_update: { address: "auto", name: "auto", shipping: "auto" },
     saved_payment_method_options: { payment_method_save: "enabled" },
     custom_text: { submit: { message: `Test purchase. No real payment or card shipment.${input.membership ? ` Membership renews at ${annualMembership.display} USD/year until canceled. The card is a one-time purchase.` : ""}` } },
-  }, { idempotencyKey: input.membership ? `founding-${input.userId}-${input.key}` : `card-${input.userId}-${card.slug}-${input.key}` });
+  }, { idempotencyKey: input.membership ? `founding-${input.userId}-${input.key}-${priceKey}` : `card-${input.userId}-${card.slug}-${input.key}-${priceKey}` });
   if (session.livemode || !session.url) throw new Error("Test checkout unavailable.");
   const url = new URL(session.url);
   if (url.protocol !== "https:" || url.hostname !== "checkout.stripe.com") throw new Error("Unexpected checkout destination.");

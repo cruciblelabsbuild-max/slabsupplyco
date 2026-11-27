@@ -1,12 +1,15 @@
+"use client";
 import Link from "next/link";
 import {ArrowRight} from "lucide-react";
 import {dollars} from "../lib/catalog";
-import {AddToBag,CardBagBadge} from "./club/BagProvider";
+import {AddToBag,CardBagBadge,useBag} from "./club/BagProvider";
 import GradedCardImage from "./club/GradedCardImage";
 import styles from "./LaunchShelfCard.module.css";
 
 type Card = {slug:string;productSlug?:string;image:string;name:string;year:string;language:string;grade:string;grader:string;retail:number;member:number};
-export function LaunchCardPrices({retail,member}:{retail:number;member:number}) {
+export function LaunchCardPrices({retail,member,slug}:{retail:number;member:number;slug?:string}) {
+  const bag=useBag(),saved=slug?bag.prices[slug]:undefined;
+  if(saved){retail=saved.retail;member=saved.member;}
   return <dl className={styles.pricing}>
     <div className={styles.retail}><dt>Retail</dt><dd><s>{dollars(retail)}</s></dd></div>
     <div className={styles.member}><dt>Member price</dt><dd>{dollars(member)}</dd></div>
@@ -19,7 +22,7 @@ export default function LaunchShelfCard({card,eager=false,heading="h2"}:{card:Ca
     <Link className={styles.art} href={href} aria-label={`View ${card.name}, ${card.grade}`}><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grader} eager={eager}/><CardBagBadge slug={slug}/></Link>
     <p className={styles.meta}>{card.year} · {card.language} · {card.grade}</p>
     <Heading className={styles.title}><Link href={href}>{card.name}</Link></Heading>
-    <LaunchCardPrices retail={card.retail} member={card.member}/>
+    <LaunchCardPrices slug={slug} retail={card.retail} member={card.member}/>
     <Link className={styles.story} href={href}>Why it’s on the shelf <ArrowRight size={13}/></Link>
     <div className={styles.actions}><AddToBag slug={slug}/></div>
   </article>;

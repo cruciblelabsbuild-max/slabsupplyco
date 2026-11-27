@@ -1,3 +1,4 @@
+import {defaultCardPrices} from "../lib/card-pricing";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import type Stripe from "stripe";
@@ -13,7 +14,7 @@ test("members buy a card once; new members pay card plus annual fee in a single 
   let params:Stripe.Checkout.SessionCreateParams|undefined;
   let key="";
   const stripe={prices:{retrieve:async()=>annual},checkout:{sessions:{create:async(p:Stripe.Checkout.SessionCreateParams,o:{idempotencyKey:string})=>{params=p;key=o.idempotencyKey;return {url:"https://checkout.stripe.com/c/pay/cs_test_checkout",livemode:false};}}}} as unknown as Stripe;
-  await createCardCheckout(stripe,{...input,membership});
+  await createCardCheckout(stripe,{...input,membership},defaultCardPrices());
   assert.equal(params!.mode,membership?"subscription":"payment");
   assert.equal(params!.line_items!.length,membership?2:1);
   const card=params!.line_items!.at(-1)!;
@@ -24,7 +25,8 @@ test("members buy a card once; new members pay card plus annual fee in a single 
   assert.equal(params!.metadata!.clerk_user_id,input.userId);
   assert.deepEqual(params!.shipping_address_collection?.allowed_countries,["US"]);
   assert.ok(params!.success_url!.includes("/account/orders?session_id="));
-  assert.equal(key,membership?"founding-user_example-first":`card-user_example-${slug}-first`);
+  const priceKey=`${Math.round(purchaseCard(slug)!.retail*100)}-${Math.round(purchaseCard(slug)!.member*100)}`;
+  assert.equal(key,membership?`founding-user_example-first-${priceKey}`:`card-user_example-${slug}-first-${priceKey}`);
   if(membership){assert.equal(params!.line_items![0].price,"price_annual");assert.equal(params!.subscription_data!.metadata!.clerk_user_id,input.userId);}
  }
 });
@@ -33,8 +35,8 @@ test("card prices are server-owned and invalid selections or live annual prices 
  assert.equal(purchaseCard({slug}),undefined);
  let created=false;
  const stripe={prices:{retrieve:async()=>({...annual,livemode:true})},checkout:{sessions:{create:async()=>{created=true;}}}} as unknown as Stripe;
- await assert.rejects(()=>createCardCheckout(stripe,{...input,slug:"selection-missing"}));
- await assert.rejects(()=>createCardCheckout(stripe,{...input,membership:true}));
+ await assert.rejects(()=>createCardCheckout(stripe,{...input,slug:"selection-missing"},defaultCardPrices()));
+ await assert.rejects(()=>createCardCheckout(stripe,{...input,membership:true},defaultCardPrices()));
  assert.equal(created,false);
 });
 const session={id:"cs_test_order",created:100,livemode:false,mode:"subscription",status:"complete",payment_status:"paid",currency:"usd",client_reference_id:"user_example",amount_subtotal:16400,amount_total:16400,metadata:{kind:"card-order-v1",phase:"test",clerk_user_id:"user_example",card_slug:slug,card_name:"Aerodactyl #142",card_grade:"PSA 9",card_image:"/cards/selection/sv3pt5-142.webp",retail_cents:"1700",card_cents:"1500",membership_cents:"14900"}} as unknown as Stripe.Checkout.Session;

@@ -2,6 +2,7 @@ import {randomUUID,createHash} from "node:crypto";
 import type Stripe from "stripe";
 import {ensureInventory,inventoryDb,type InventoryCheckout} from "./inventory-db";
 import {getStripe} from "./stripe";
+import {pricingSnapshot} from "./card-pricing-store";
 import {bagTotals} from "./bag";
 import {bagCheckoutParams,checkoutUrl,type BagCheckoutInput} from "./bag-checkout";
 import {validAnnualPrice} from "./billing-config";
@@ -70,7 +71,7 @@ export async function cancelReservation(id:string,userId:string){
  await reconcileCheckout(session);
  return session.status==="complete"&&session.payment_status==="paid"?"paid":session.status==="expired"?"released":"pending";
 }
-export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt">){
+export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"prices">){
  await syncPendingInventory();const db=inventoryDb(),stripe=getStripe();
  if(input.membership){
   const price=await stripe.prices.retrieve(input.priceId);
@@ -82,7 +83,8 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
    if(session.metadata?.membership==="founding-annual"&&!session.metadata.reservation_id)await stripe.checkout.sessions.expire(session.id);
   }
  }
- const totals=bagTotals(input.slugs);
+ const prices=await pricingSnapshot();
+ const totals=bagTotals(input.slugs,prices);
  const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin,totals.memberCents,totals.retailCents])).digest("hex");
  const prior=await db`SELECT * FROM ssc_checkouts WHERE user_id=${input.userId} AND status IN ('creating','open')` as InventoryCheckout[];
  if(prior[0]&&prior[0].cart_hash!==hash){
@@ -90,7 +92,7 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
   if(state!=="released")throw new Error("Your previous checkout has not been canceled. Please check Orders before trying again.");
  }
  const id=randomUUID(),expiresAt=Math.floor(Date.now()/1000)+35*60;
- const payload=bagCheckoutParams({...input,reservationId:id,expiresAt});
+ const payload=bagCheckoutParams({...input,prices,reservationId:id,expiresAt});
  let checkout:InventoryCheckout;
  try{
   const rows=await db`SELECT ssc_reserve(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt}) AS checkout`;

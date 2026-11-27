@@ -1,0 +1,19 @@
+.editor { font:400 13px/1.6 Manrope,sans-serif; }
+.editor>p { max-width:780px;color:var(--muted);margin-bottom:24px; }
+.search { max-width:360px;font-weight:700;margin-bottom:24px; }
+.search input { display:block;margin-top:7px; }
+.scroll { overflow-x:auto; }
+.editor table { width:100%;border-collapse:collapse;min-width:850px;text-align:left; }
+.editor th { font-size:11px;white-space:nowrap; }
+.editor th,.editor td { padding:14px 12px;border-bottom:1px solid var(--line);vertical-align:middle; }
+.editor th:first-child,.editor td:first-child { padding-left:0; }
+.card { display:flex;align-items:center;gap:12px;min-width:220px; }
+.card img { width:36px;height:50px;object-fit:contain; }
+.card strong { display:block;font-size:12px; }
+.card small { display:block;color:var(--muted);font-size:10px;margin-top:3px; }
+.card a { text-decoration:underline; }
+.editor td>input { width:110px;font-size:13px;background:var(--white); }
+.editor .member { font-weight:750;color:var(--forest);white-space:nowrap; }
+.editor button { padding:9px 16px;background:var(--forest);border:1px solid var(--forest);border-radius:3px;color:white;cursor:pointer;font-size:12px; }
+.editor button:disabled { opacity:.4;cursor:default; }
+.status { display:block;font-size:10px;max-width:220px;margin-top:5px;line-height:1.5; }
