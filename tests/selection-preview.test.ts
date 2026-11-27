@@ -15,9 +15,10 @@ test("launch listings preserve every supplied card, copy count, and the indivisi
  assert.equal(trio.quantity,1);assert.equal(trio.physicalCount,3);
  assert.equal(memberSelection.filter(card=>card.slug.startsWith("selection-")).length,0);
 });
-test("every launch card has exact-cent eight-percent pricing, a matching sale record, narrative, and local artwork",()=>{
+test("every launch card has whole-dollar eight-percent pricing rounded down, a matching sale record, narrative, and local artwork",()=>{
  for(const card of launchCards){
-  assert.equal(Math.round(card.member*100),Math.round(Math.round(card.retail*100)*.92));
+  assert.equal(card.member,Math.floor(Math.round(card.retail*100)*92/10000));
+  assert.ok(Number.isInteger(card.member));
   assert.equal(card.retail,card.reference.value);assert.equal(card.reference.grade,card.grade);
   assert.equal(new URL(card.reference.url).protocol,"https:");assert.ok(card.reference.basis);
   assert.ok(card.description.split(/[.!?](?:\s|$)/).filter(Boolean).length>=3);

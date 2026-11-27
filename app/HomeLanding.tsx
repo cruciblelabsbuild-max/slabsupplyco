@@ -14,12 +14,11 @@ import {
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Logo from "./Logo";
 import Link from "next/link";
-import CardPricing from "../components/CardPricing";
-import {dollars} from "../lib/catalog";
 import type {LaunchCard} from "../lib/launch-inventory";
 import {inventoryUnitsFor} from "../lib/member-selection";
-import {useBag,CardBagBadge,AddToBag} from "../components/club/BagProvider";
-import GradedCardImage from "../components/club/GradedCardImage";
+import {useBag} from "../components/club/BagProvider";
+import LaunchShelfCard from "../components/LaunchShelfCard";
+import shelfStyles from "../components/LaunchShelfCard.module.css";
 import TradeJourney from "../components/TradeJourney";
 import MembershipValueCalculator from "../components/MembershipValueCalculator";
 import { ClubHeader, MobileAccountBar } from "../components/club/ClubShell";
@@ -128,11 +127,15 @@ export default function Home({shelfSelection}:{shelfSelection:LaunchCard[]}) {
   }, [noteOpen]);
 
   useEffect(() => {
-    const media = window.matchMedia("(min-width: 821px)");
-    const updatePageSize = () => setShelfPageSize(media.matches ? 3 : 1);
-    updatePageSize();
-    media.addEventListener("change", updatePageSize);
-    return () => media.removeEventListener("change", updatePageSize);
+    const shelf=shelfRef.current;
+    if(!shelf)return;
+    const updatePageSize=()=>{
+      const card=shelf.querySelector<HTMLElement>(".shelf-card");
+      if(card)setShelfPageSize(Math.max(1,Math.round(shelf.clientWidth/(card.offsetWidth+18))));
+    };
+    const observer=new ResizeObserver(updatePageSize);
+    observer.observe(shelf);updatePageSize();
+    return ()=>observer.disconnect();
   }, []);
 
   function openTrade() {
@@ -232,15 +235,9 @@ export default function Home({shelfSelection}:{shelfSelection:LaunchCard[]}) {
             <div><p className="eyebrow">On the member shelf</p><h2>Cards worth collecting.<br /><em>Prices worth joining for.</em></h2></div>
             <div className="shelf-heading-side"><div className="shelf-controls" aria-label="Browse member shelf"><button type="button" onClick={() => scrollShelf(-1)} aria-label="Previous cards" disabled={shelfIndex === 0}><ArrowLeft /></button><button type="button" onClick={() => scrollShelf(1)} aria-label="Next cards" disabled={shelfIndex >= shelfCards.length - shelfPageSize}><ArrowRight /></button></div></div>
           </div>
-          <div className="shelf-grid" ref={shelfRef} onScroll={syncShelfIndex}>
-            {shelfCards.map((card) => <article className="shelf-card" key={card.slug}>
-              <Link className="shelf-art" href={`/shop/${card.slug}`} aria-label={`View ${card.name}, ${card.grade}`}><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grader}/><CardBagBadge slug={card.slug}/></Link>
-              <div className="shelf-meta"><span className="shelf-kicker">{card.year} · {card.language} · {card.grade}</span><h3><Link href={`/shop/${card.slug}`}>{card.name}</Link></h3><CardPricing retail={dollars(card.retail)} member={dollars(card.member)} savings={dollars(Math.round((card.retail-card.member)*100)/100)} /></div>
-              <p className="collector-card-note">{card.collectorNote} <Link href={`/shop/${card.slug}`}>Why it’s on the shelf <ArrowRight size={12}/></Link></p>
-              <AddToBag slug={card.slug}/>
-            </article>)}
+          <div className={shelfStyles.carousel} ref={shelfRef} onScroll={syncShelfIndex}>
+            {shelfCards.map(card=><LaunchShelfCard key={card.slug} card={card} heading="h3"/>)}
           </div>
-          <p className="shelf-note">From our launch selection. Member prices are 8% below the documented retail reference. Each card’s page includes its collector’s note and sale reference. Artwork shown; certification numbers vary by copy.</p>
         </div>
       </section>
 

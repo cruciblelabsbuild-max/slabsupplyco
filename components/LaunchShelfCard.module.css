@@ -1,0 +1,29 @@
+/* One set of rows and one card presentation for the gallery and homepage shelf. */
+.grid { margin-top:25px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px; }
+.carousel { display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 36px)/3);grid-template-rows:repeat(6,auto);gap:0 18px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-inline:contain; }
+.carousel::-webkit-scrollbar { display:none; }
+.card.card { display:grid;grid-template-rows:subgrid;grid-row:span 6;min-width:0;padding:0;border:0;background:transparent;box-shadow:none;scroll-snap-align:start;transform:none; }
+.card.card:hover { transform:none;box-shadow:none; }
+.art { display:grid;place-items:center;position:relative;min-width:0;aspect-ratio:4/5;overflow:hidden;background:#eee9e0;border:1px solid rgba(48,50,92,.1); }
+.meta { margin:17px 0 0;color:var(--muted);font:700 9px/1.65 "Manrope",sans-serif;letter-spacing:.07em;text-transform:uppercase; }
+.title.title { margin:9px 0 16px;min-width:0;min-height:0;font:600 23px/1.16 Georgia,"Times New Roman",serif;letter-spacing:-.035em;overflow-wrap:anywhere;color:var(--ink); }
+.pricing { display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px 10px;margin:0;padding-top:13px;border-top:1px solid var(--line);font-family:"Manrope",sans-serif; }
+.pricing>div { min-width:0; }
+.pricing dt { color:var(--muted);font-size:8px;font-weight:700;line-height:1.4;letter-spacing:.07em;text-transform:uppercase; }
+.pricing dd { margin:5px 0 0;white-space:nowrap;font:600 28px/1.15 Georgia,"Times New Roman",serif;letter-spacing:-.035em;color:var(--forest); }
+.pricing .retail { grid-column:1/-1;display:flex;align-items:baseline;gap:8px; }
+.retail dd { margin:0;color:var(--muted);font:500 13px/1.2 "Manrope",sans-serif;letter-spacing:0; }
+.retail s { text-decoration-thickness:1px; }
+.pricing .savings { padding-left:12px;border-left:1px solid var(--line); }
+.savings dd { color:var(--coral); }
+.story { display:inline-flex;align-items:center;justify-self:start;gap:7px;margin-top:18px;min-height:22px;font:650 11px/1.5 "Manrope",sans-serif;color:var(--forest); }
+.story svg { flex:none; }
+.story:hover { color:var(--coral); }
+.actions { padding-top:15px; }
+.actions :global(.card-buy-control) { margin:0; }
+.actions :global(.button) { margin:0;width:100%;min-height:45px;font-size:11px; }
+.grid .actions { padding-bottom:40px; }
+@media(min-width:1440px) { .grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media(max-width:820px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px; }.carousel { grid-auto-columns:calc((100% - 18px)/2); } }
+@media(max-width:560px) { .grid { gap:0 14px; }.carousel { grid-auto-columns:calc(100% - 8px); }.meta { margin-top:13px;font-size:7px;letter-spacing:.035em; }.title.title { margin-top:7px;margin-bottom:13px;font-size:18px; }.pricing { gap:9px 7px;padding-top:11px; }.pricing dt { font-size:7px;letter-spacing:.025em; }.pricing dd { font-size:22px; }.pricing .savings { padding-left:7px; }.retail dd { font-size:11px; }.story { gap:4px;font-size:9px;margin-top:13px; }.story svg { width:11px; }.actions { padding-top:12px; }.actions :global(.button) { font-size:10px;padding-inline:7px;min-height:42px; }.grid .actions { padding-bottom:30px; } }
+@media(max-width:359px) { .grid { grid-template-columns:1fr; }.meta { font-size:9px; }.pricing dt { font-size:8px; }.story { font-size:11px; } }

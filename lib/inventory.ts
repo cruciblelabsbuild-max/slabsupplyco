@@ -2,6 +2,7 @@ import {randomUUID,createHash} from "node:crypto";
 import type Stripe from "stripe";
 import {ensureInventory,inventoryDb,type InventoryCheckout} from "./inventory-db";
 import {getStripe} from "./stripe";
+import {bagTotals} from "./bag";
 import {bagCheckoutParams,checkoutUrl,type BagCheckoutInput} from "./bag-checkout";
 import {validAnnualPrice} from "./billing-config";
 import {blocksNewMembership} from "./member-billing";
@@ -81,7 +82,8 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
    if(session.metadata?.membership==="founding-annual"&&!session.metadata.reservation_id)await stripe.checkout.sessions.expire(session.id);
   }
  }
- const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin])).digest("hex");
+ const totals=bagTotals(input.slugs);
+ const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin,totals.memberCents,totals.retailCents])).digest("hex");
  const prior=await db`SELECT * FROM ssc_checkouts WHERE user_id=${input.userId} AND status IN ('creating','open')` as InventoryCheckout[];
  if(prior[0]&&prior[0].cart_hash!==hash){
   const state=await cancelReservation(prior[0].id,input.userId);

@@ -4,12 +4,12 @@ export type LaunchCard = {
 };
 
 // Each reference documents a matched completed sale, not an unsold asking price.
-// The fixed 8% reduction is rounded once to the nearest cent.
+// Member prices apply the 8% reduction, then round down to whole dollars.
 export const launchCards: LaunchCard[] = [
   {
     "slug": "launch-starters",
     "image": "/cards/launch/starters.webp",
-    "name": "Japanese starter trio #050–052",
+    "name": "Japanese Starter Trio #050–052",
     "year": "2023",
     "set": "SVG Special Deck Set",
     "language": "Japanese",
@@ -20,7 +20,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 3,
     "category": "Modern",
     "retail": 758.03,
-    "member": 697.39,
+    "member": 697,
     "description": "Some cards belong together. Bulbasaur at the window, Charmander in the garden, and Squirtle by the pool turn the original partners into three little glimpses of home. We kept this Japanese PSA 10 trio together, with sequential certification numbers, because the story feels complete that way.",
     "collectorNote": "Some cards belong together.",
     "reference": {
@@ -74,7 +74,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 170.73,
-    "member": 157.07,
+    "member": 157,
     "description": "Tangela is easy to overlook until an illustration like this asks you to slow down. Erika and a tangle of flowers turn a familiar little Pokémon into a whole garden worth exploring. We chose it for the collector who finds as much joy in the quieter characters as the headline names.",
     "collectorNote": "Tangela is easy to overlook until an illustration like this asks you to slow down.",
     "reference": {
@@ -101,7 +101,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 61,
-    "member": 56.12,
+    "member": 56,
     "description": "There’s something comforting about a card that isn’t trying too hard. This Psyduck gives an ordinary moment room to breathe, with soft light and water doing as much of the storytelling as the Pokémon. It belongs on the shelf because a collection needs a few cards that simply make you smile.",
     "collectorNote": "There’s something comforting about a card that isn’t trying too hard.",
     "reference": {
@@ -128,7 +128,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 182.81,
-    "member": 168.19,
+    "member": 168,
     "description": "Dragonite has always managed to feel powerful and friendly at the same time. This Mega Attack Rare leans into the power, giving the familiar face a bright, larger-than-life stage. We picked it for collectors who like their favorites with a little extra energy.",
     "collectorNote": "Dragonite has always managed to feel powerful and friendly at the same time.",
     "reference": {
@@ -155,7 +155,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Promos",
     "retail": 111.02,
-    "member": 102.14,
+    "member": 102,
     "description": "Every collecting journey has a first partner. This cheerful Charmander promo brings that feeling back with a playful illustration that feels made to be enjoyed. We like it as a reminder that a card doesn’t need to be imposing to deserve a favorite spot.",
     "collectorNote": "Every collecting journey has a first partner.",
     "reference": {
@@ -182,7 +182,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 105,
-    "member": 96.6,
+    "member": 96,
     "description": "Before all the evolutions, there’s Eevee. The crystalline setting gives this Japanese special art a little celebration of its own, with plenty to notice beyond the familiar face. We chose it for anyone whose Eevee collection starts with affection rather than a checklist.",
     "collectorNote": "Before all the evolutions, there’s Eevee.",
     "reference": {
@@ -236,7 +236,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 189,
-    "member": 173.88,
+    "member": 173,
     "description": "It’s hard not to love Machamp getting on with the shopping. The busy market scene turns all that strength into something wonderfully everyday, with small details that reward a second look. This is here for collectors who love seeing Pokémon living in their world, not just battling in it.",
     "collectorNote": "It’s hard not to love Machamp getting on with the shopping.",
     "reference": {
@@ -290,7 +290,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 40,
-    "member": 36.8,
+    "member": 36,
     "description": "Some of the best Pokémon cards feel like taking a deep breath. Hop and Wooloo share a quiet hillside moment, with the landscape making their small friendship feel part of a much bigger world. We chose it for the calm it brings to a shelf full of louder cards.",
     "collectorNote": "Some of the best Pokémon cards feel like taking a deep breath.",
     "reference": {
@@ -317,7 +317,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 80,
-    "member": 73.6,
+    "member": 73,
     "description": "Yamper makes an ordinary room feel like somewhere you’d want to be. The little domestic scene has the warmth of a companion waiting for you at home. This is a shelf pick for collectors who love the everyday side of the Pokémon world.",
     "collectorNote": "Yamper makes an ordinary room feel like somewhere you’d want to be.",
     "reference": {
@@ -344,7 +344,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 135,
-    "member": 124.2,
+    "member": 124,
     "description": "Eevee doesn’t need an evolution to hold your attention. This Japanese illustration gives its curious little face and lively surroundings the whole card to themselves. We chose it for the kind of collector who can always find room for one more Eevee, as long as it feels different.",
     "collectorNote": "Eevee doesn’t need an evolution to hold your attention.",
     "reference": {
@@ -371,7 +371,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 64.99,
-    "member": 59.79,
+    "member": 59,
     "description": "Growlithe has that rare ability to feel like an old friend. This illustration lets its warm, loyal personality lead, giving the card an easy charm that doesn’t depend on a dramatic pose. We chose it because favorites deserve to be collected for how they make you feel.",
     "collectorNote": "Growlithe has that rare ability to feel like an old friend.",
     "reference": {
@@ -387,7 +387,7 @@ export const launchCards: LaunchCard[] = [
   {
     "slug": "launch-wailord",
     "image": "/cards/launch/wailord.webp",
-    "name": "Wailord #016/049 · Reverse holo",
+    "name": "Wailord #016/049 · Reverse Holo",
     "year": "2017",
     "set": "Facing a New Trial",
     "language": "Japanese",
@@ -398,7 +398,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 78.02,
-    "member": 71.78,
+    "member": 71,
     "description": "Wailord’s scale is part of the fun, and this illustration never loses that sense of wonder. The bright water and loose, playful lines give a huge Pokémon a surprisingly gentle presence. We picked this Japanese reverse holo for collectors who enjoy finding personality in cards beyond the usual chase list.",
     "collectorNote": "Wailord’s scale is part of the fun, and this illustration never loses that sense of wonder.",
     "reference": {
@@ -425,7 +425,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 172.5,
-    "member": 158.7,
+    "member": 158,
     "description": "Three legendary birds, one wonderfully over-the-top card. The rainbow finish gives this Hidden Fates Tag Team a different kind of nostalgia from the original holos. We chose it as a joyful meeting point between the Pokémon many of us grew up with and a later era of collecting.",
     "collectorNote": "Three legendary birds, one wonderfully over-the-top card.",
     "reference": {
@@ -452,7 +452,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 94,
-    "member": 86.48,
+    "member": 86,
     "description": "Pikachu is at its best when the illustration gives it a world to explore. This Chinese Gem Pack card feels lively and full of company, inviting you to look past the familiar face and into the scene around it. We chose it as a small invitation to collect across languages, following the artwork you love.",
     "collectorNote": "Pikachu is at its best when the illustration gives it a world to explore.",
     "reference": {
@@ -479,7 +479,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Promos",
     "retail": 292,
-    "member": 268.64,
+    "member": 268,
     "description": "Ditto has never needed to take itself too seriously. This Korean Metamong Project promo turns its transformations into a cheerful little gathering, the sort of scene that gets better the longer you look. It belongs here for collectors who leave room for humor as well as nostalgia.",
     "collectorNote": "Ditto has never needed to take itself too seriously.",
     "reference": {
@@ -506,7 +506,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 315,
-    "member": 289.8,
+    "member": 289,
     "description": "Mewtwo has a way of making a card feel important before you read a word. This anniversary illustration gives that familiar intensity room to carry the scene. We chose it for collectors who want a connection to Pokémon’s history while still finding something new in the artwork.",
     "collectorNote": "Mewtwo has a way of making a card feel important before you read a word.",
     "reference": {
@@ -522,7 +522,7 @@ export const launchCards: LaunchCard[] = [
   {
     "slug": "launch-gyarados",
     "image": "/cards/launch/gyarados.webp",
-    "name": "Dark Gyarados #8/82 · 1st Edition holo",
+    "name": "Dark Gyarados #8/82 · 1st Edition Holo",
     "year": "2000",
     "set": "Team Rocket",
     "language": "English",
@@ -533,7 +533,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Vintage",
     "retail": 396,
-    "member": 364.32,
+    "member": 364,
     "description": "Team Rocket gave familiar Pokémon a sharper edge, and Dark Gyarados still captures that feeling beautifully. The compact vintage layout leaves all the drama to the holo artwork. We chose this first-edition copy for the collector who remembers when seeing a Dark Pokémon in a pack felt like a whole new possibility.",
     "collectorNote": "Team Rocket gave familiar Pokémon a sharper edge, and Dark Gyarados still captures that feeling beautifully.",
     "reference": {
@@ -586,18 +586,18 @@ export const launchCards: LaunchCard[] = [
     "quantity": 1,
     "physicalCount": 1,
     "category": "Modern",
-    "retail": 1025,
-    "member": 943,
+    "retail": 700.47,
+    "member": 644,
     "description": "Flareon, Jolteon, and Vaporeon make this feel less like a solo card and more like a reunion. The soft colors and affectionate composition are a lovely reminder of what the Radiant Collection did so well. We chose it for collectors who want a little warmth at the center of an Eeveelution shelf.",
     "collectorNote": "Flareon, Jolteon, and Vaporeon make this feel less like a solo card and more like a reunion.",
     "reference": {
-      "url": "https://www.pricecharting.com/game/pokemon-generations/flareon-ex-rc28",
-      "source": "PriceCharting · eBay sale",
-      "soldAt": "2026-10-19",
+      "url": "https://www.psacard.com/cert/26367670/psa",
+      "source": "PSA Auction Prices Realized",
+      "soldAt": "2026-11-15",
       "checkedAt": "2026-11-27",
-      "value": 1025,
+      "value": 700.47,
       "grade": "PSA 9",
-      "basis": "Matched English Radiant Collection Full Art #RC28 PSA 9; RC6 and other grades excluded."
+      "basis": "Recent matched English RC28 PSA 9 sale; accepted offer, eBay lot 407313935237. Replaces the older $1,025 October high outlier; neighboring November PSA 9 sales $578.15–$711.22."
     }
   },
   {
@@ -614,7 +614,7 @@ export const launchCards: LaunchCard[] = [
     "physicalCount": 1,
     "category": "Modern",
     "retail": 177,
-    "member": 162.84,
+    "member": 162,
     "description": "Snorlax doesn’t have to do much to make a scene memorable. The gentle illustration gives a resting favorite and a little Pikachu companion all the space they need. We chose it for collectors who know that sometimes the card you keep looking at is simply the one that makes you feel at ease.",
     "collectorNote": "Snorlax doesn’t have to do much to make a scene memorable.",
     "reference": {
