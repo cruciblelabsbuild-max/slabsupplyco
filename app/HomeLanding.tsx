@@ -58,6 +58,11 @@ const faqs = [
     a: "Sold-out cards are no longer available to purchase. Check Member deals and Grail drops for the next listings and releases. Membership does not reserve a specific card or guarantee an allocation.",
   },
   {
+    label: "Member benefits",
+    q: "What other member perks are included?",
+    a: "We’ll be adding exclusive member perks from time to time. At launch, every member gets one free general-admission Collect-A-Con ticket per membership year.",
+  },
+  {
     label: "Independent by design",
     q: "Is Slab Supply affiliated with Pokémon or a grading company?",
     a: "No. Slab Supply Co. is independent and is not affiliated with, endorsed by, or sponsored by Pokémon, Nintendo, The Pokémon Company, Game Freak, Creatures, or any grading company.",
@@ -204,7 +209,7 @@ export default function Home() {
         <div className="hero-copy">
           <p className="eyebrow"><Sparkles size={14} /> THE POKÉMON COLLECTORS’ BUYING CLUB</p>
           <h1>Collect more.<br /><em>Spend less.</em></h1>
-          <p className="hero-lede">Buy graded Pokémon cards below market prices. Trade eligible slabs for up to 100% of fair market value in club credit.</p>
+          <p className="hero-lede">Buy graded Pokémon cards below market prices. Trade eligible slabs for up to 100% of fair market value in club credit. Unlock exclusive drops and member benefits.</p>
           <div className="hero-actions"><Link className="button" href="/shop">Explore member deals <ArrowRight size={16} /></Link><a className="text-button" href="#how">How membership works <ArrowRight size={15} /></a></div>
           <p className="hero-membership-note">{annualMembership.display}/year founding membership · Card purchases sold separately</p>
         </div>
@@ -226,7 +231,7 @@ export default function Home() {
       </section>
 
       <section className="principle-strip" aria-label="Our operating principles">
-        <span>Below-retail member pricing</span><i>✦</i><span>Up to full value in trade credit</span><i>✦</i><span>Exclusive monthly grail drops</span>
+        <span>BELOW-RETAIL MEMBER PRICING</span><i>✦</i><span>UP TO FULL VALUE IN TRADE CREDIT</span><i>✦</i><span>EXCLUSIVE MONTHLY GRAIL DROPS + MEMBER BENEFITS</span>
       </section>
 
       <section className="shelf-section" id="sample-shelf">
@@ -353,16 +358,16 @@ export default function Home() {
           <div className="membership-copy">
             <p className="eyebrow">Slab Supply Co. · Founding membership</p>
             <h2>One membership.<br /><em>More from every card.</em></h2>
-            <p className="section-lede">One annual membership designed to put more value back into your collection.</p>
+            <p className="section-lede">One annual membership designed to deliver more value across the hobby.</p>
           </div>
           <div className="price-card">
             <div className="price-card-top"><span className="status-pill coral">founding annual price</span><div className="membership-emblem" aria-hidden="true"><i /><b>✦</b></div></div>
             <div className="price"><sup>$</sup><strong>{annualMembership.amount}</strong><span>/ year</span></div>
-            <p>Member pricing, premium trade-in value, and exclusive drops—built around your collection.</p>
+            <p>Member pricing, premium trade-in value, exclusive drops, and member benefits—built around collectors.</p>
             <ul>
               <li><Check /> Below-retail member pricing on eligible graded Pokémon cards.</li>
-              <li><Check /> Premium trade-in credit, up to 100% of fair market value on select eligible Pokémon slabs.</li>
-              <li><Check /> Exclusive monthly grail drops.</li>
+              <li><Check /> Premium trade-in credit, up to 100% of fair market value on eligible graded slabs.</li>
+              <li><Check /> Exclusive monthly grail drops and member benefits—including one Collect-A-Con general-admission ticket each year.</li>
             </ul>
             <div className="membership-promise">
               <span>The Slab Supply Co. Promise</span>
@@ -379,7 +384,7 @@ export default function Home() {
           <div className="faq-intro">
             <p className="eyebrow">The collector’s guide</p>
             <h2>Know exactly<br /><em>how it works.</em></h2>
-            <p>Membership, pricing, and trade-ins—clear from the start.</p>
+            <p>Membership, pricing, trade-ins, and member benefits—clear from the start.</p>
             <div className="faq-controls" aria-label="Browse questions">
               <button type="button" onClick={() => moveFaq(-1)} aria-label="Previous question"><ArrowLeft /></button>
               <button type="button" onClick={() => moveFaq(1)} aria-label="Next question"><ArrowRight /></button>
@@ -409,7 +414,7 @@ export default function Home() {
         <div className="final-orbit" />
         <div className="section-shell final-content">
           <p className="eyebrow">The collection should keep moving</p><h2>Be there for<br /><em>the first drop.</em></h2>
-          <p>Join the Pokémon collectors’ club for better card prices, premium trade-in value, and exclusive monthly grail drops.</p>
+          <p>Join the Pokémon collectors’ club for better card prices, premium trade-in value, exclusive monthly grail drops, and other member benefits.</p>
           <div className="final-actions"><a className="button button-light" href="/join">Become a member <ArrowRight size={17} /></a><Link className="button button-ghost" href="/shop">Explore member deals</Link></div>
         </div>
       </section>

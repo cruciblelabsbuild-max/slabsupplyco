@@ -54,11 +54,12 @@ export default function MembershipValueCalculator(){
      <dl className={styles.breakdown}>
       <div><dt>Buy for less</dt><dd>+{money(value.purchaseSavings)}</dd></div>
       <div><dt>Trade for more</dt><dd>+{money(value.additionalCredit)}</dd></div>
+      <div><dt>Member benefits</dt><dd>+{money(value.memberBenefits)}</dd></div>
       <div><dt>Membership</dt><dd>−{money(value.membershipFee)}</dd></div>
      </dl>
     </div>
    </div>
-   <p className={styles.disclosure}>Illustrative comparison using {purchaseDiscount}% purchase savings and qualifying trade-ins at {memberTradePercent}% of market value versus an assumed {traditionalTradePercent}% elsewhere. Actual prices and offers vary. Trade credit is not cash.</p>
+   <p className={styles.disclosure}>Illustrative comparison using {purchaseDiscount}% purchase savings, qualifying trade-ins at {memberTradePercent}% of market value versus an assumed {traditionalTradePercent}% elsewhere, and a $40 Collect-A-Con general-admission ticket. Actual prices and offers vary. Trade credit is not cash.</p>
   </div>
  </section>;
 }

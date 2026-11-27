@@ -25,7 +25,8 @@ export function membershipValue(input: ValueAssumptions) {
   const traditionalCredit = Math.round(trades * percent(input.traditionalTradePercent) / 100);
   const memberCredit = Math.round(trades * percent(input.memberTradePercent, Number.POSITIVE_INFINITY) / 100);
   const additionalCredit = memberCredit - traditionalCredit;
-  const totalBenefit = purchaseSavings + additionalCredit;
+  const memberBenefits = 4000; // One annual Collect-A-Con general-admission ticket, in cents.
+  const totalBenefit = purchaseSavings + additionalCredit + memberBenefits;
   const membershipFee = annualMembership.amountCents;
-  return { retailPurchases, memberPurchases: retailPurchases - purchaseSavings, purchaseSavings, traditionalCredit, memberCredit, additionalCredit, totalBenefit, membershipFee, netBenefit: totalBenefit - membershipFee };
+  return { retailPurchases, memberPurchases: retailPurchases - purchaseSavings, purchaseSavings, traditionalCredit, memberCredit, additionalCredit, memberBenefits, totalBenefit, membershipFee, netBenefit: totalBenefit - membershipFee };
 }
