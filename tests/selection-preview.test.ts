@@ -23,7 +23,7 @@ test("every launch card has whole-dollar eight-percent pricing rounded down, a m
   assert.equal(new URL(card.reference.url).protocol,"https:");assert.ok(card.reference.basis);
   assert.ok(card.description.split(/[.!?](?:\s|$)/).filter(Boolean).length>=3);
   assert.ok(!/illustrative|example listing|placeholder/i.test(card.description));
-  assert.ok(existsSync(`public${card.image}`));assert.equal(safeCardSlug(card.slug),card.slug);
+  assert.ok(existsSync(`public${new URL(card.image,"https://www.slabsupply.co").pathname}`));assert.equal(safeCardSlug(card.slug),card.slug);
  }
 });
 test("duplicate copies remain separate checkout identities while sharing one listing",()=>{

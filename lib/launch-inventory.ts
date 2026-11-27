@@ -62,7 +62,7 @@ export const launchCards: LaunchCard[] = [
   },
   {
     "slug": "launch-tangela",
-    "image": "/cards/launch/tangela.webp",
+    "image": "/cards/launch/tangela.webp?v=20261127",
     "name": "Erika’s Tangela #743",
     "year": "2025",
     "set": "Start Deck 100 Battle Collection",
@@ -116,7 +116,7 @@ export const launchCards: LaunchCard[] = [
   },
   {
     "slug": "launch-dragonite",
-    "image": "/cards/launch/dragonite.webp",
+    "image": "/cards/launch/dragonite.webp?v=20261127",
     "name": "Mega Dragonite ex #271",
     "year": "2026",
     "set": "Ascended Heroes",
@@ -143,7 +143,7 @@ export const launchCards: LaunchCard[] = [
   },
   {
     "slug": "launch-charmander",
-    "image": "/cards/launch/charmander.webp",
+    "image": "/cards/launch/charmander.webp?v=20261127",
     "name": "Charmander #038",
     "year": "2026",
     "set": "MEP Black Star Promos",
@@ -197,7 +197,7 @@ export const launchCards: LaunchCard[] = [
   },
   {
     "slug": "launch-ivysaur",
-    "image": "/cards/launch/ivysaur.webp",
+    "image": "/cards/launch/ivysaur.webp?v=20261127",
     "name": "Ivysaur #134",
     "year": "2025",
     "set": "Mega Evolution",
@@ -386,7 +386,7 @@ export const launchCards: LaunchCard[] = [
   },
   {
     "slug": "launch-wailord",
-    "image": "/cards/launch/wailord.webp",
+    "image": "/cards/launch/wailord.webp?v=20261127",
     "name": "Wailord #016/049 · Reverse Holo",
     "year": "2017",
     "set": "Facing a New Trial",
@@ -602,7 +602,7 @@ export const launchCards: LaunchCard[] = [
   },
   {
     "slug": "launch-snorlax",
-    "image": "/cards/launch/snorlax.webp",
+    "image": "/cards/launch/snorlax.webp?v=20261127",
     "name": "Snorlax #076/095 · Holo",
     "year": "2019",
     "set": "Double Blaze",
