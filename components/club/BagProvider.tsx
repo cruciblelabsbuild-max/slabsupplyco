@@ -4,6 +4,7 @@ import {annualMembership} from "@/lib/membership-plan";
 import {createContext,useCallback,useContext,useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {ShoppingBag,X,Check,ArrowRight,Trash2,LockKeyhole} from "lucide-react";
 import {usePathname} from "next/navigation";
+import {inventoryUnitsFor} from "../../lib/member-selection";
 import {bagTotals,maxBagCards,normalizeBag} from "../../lib/bag";
 import {displayMemberMoney as money} from "../../lib/member-home-metrics";
 import type {StockRecord} from "../../lib/inventory";
@@ -36,14 +37,20 @@ export function BagTrigger({compact=false}:{compact?:boolean}){
  const bag=useBag();return <button className={`bag-trigger${compact?" bag-trigger-compact":""}`} type="button" title={compact?"Shopping bag":undefined} onClick={bag.open} aria-label={`Shopping bag, ${bag.slugs.length} ${bag.slugs.length===1?"card":"cards"}`}><ShoppingBag size={19} strokeWidth={1.5}/><span className="bag-trigger-label">Bag</span>{bag.slugs.length>0&&<b>{bag.slugs.length}</b>}</button>;
 }
 export function CardBagBadge({slug}:{slug:string}){
- const bag=useBag(),stock=bag.stock.find(item=>item.slug===slug);
- const own=bag.slugs.includes(slug);
- const label=stock?.status==="sold"?"Sold":stock?.status==="reserved"?"In checkout":own?"In your bag":stock?.inAnotherBag?"In a bag":null;
- return label?<span className={`card-bag-badge${own?" is-yours":""}`} title={stock?.status==="available"&&!own?"Available until checkout starts":undefined}>{own?<Check size={11}/>:stock?.status==="reserved"?<LockKeyhole size={11}/>:<ShoppingBag size={11}/>} {label}</span>:null;
+ const bag=useBag(),units=inventoryUnitsFor(slug),ids=units.length?units.map(card=>card.slug):[slug];
+ const own=ids.some(id=>bag.slugs.includes(id));
+ const records=ids.map(id=>bag.stock.find(item=>item.slug===id));
+ const sold=records.every(item=>item?.status==="sold");
+ const reserved=records.every(item=>item?.status==="sold"||item?.status==="reserved");
+ const label=sold?"Sold":own?"In your bag":reserved?"In checkout":records.some(item=>item?.inAnotherBag)?"In a bag":null;
+ return label?<span className={`card-bag-badge${own?" is-yours":""}`} title={label==="In a bag"?"Available until checkout starts":undefined}>{own?<Check size={11}/>:reserved?<LockKeyhole size={11}/>:<ShoppingBag size={11}/>} {label}</span>:null;
 }
 export function AddToBag({slug}:{slug:string}){
- const bag=useBag(),stock=bag.stock.find(item=>item.slug===slug),own=bag.slugs.includes(slug);
- return <div className="card-buy-control"><button className={`button club-wide${own?" bag-added":""}`} type="button" disabled={stock?.status==="sold"||stock?.status==="reserved"} onClick={()=>own?bag.open():bag.add(slug)}>{stock?.status==="sold"?"Sold":stock?.status==="reserved"?"In checkout":own?"View bag":"Add to bag"}{own?<Check size={15}/>:<ShoppingBag size={15}/>}</button></div>;
+ const bag=useBag(),units=inventoryUnitsFor(slug),own=units.filter(card=>bag.slugs.includes(card.slug));
+ const next=units.find(card=>!bag.slugs.includes(card.slug)&&!["sold","reserved"].includes(bag.stock.find(item=>item.slug===card.slug)?.status||""));
+ const sold=units.length>0&&units.every(card=>bag.stock.some(item=>item.slug===card.slug&&item.status==="sold"));
+ const reserved=!next&&!own.length&&!sold;
+ return <div className="card-buy-control"><button className={`button club-wide${own.length&&!next?" bag-added":""}`} type="button" disabled={sold||reserved} onClick={()=>next?bag.add(next.slug):bag.open()}>{sold?"Sold":reserved?"In checkout":next?own.length?"Add another":"Add to bag":"View bag"}{own.length&&!next?<Check size={15}/>:<ShoppingBag size={15}/>}</button></div>;
 }
 export function BagItems(){
  const bag=useBag();const {cards}=bagTotals(bag.slugs);

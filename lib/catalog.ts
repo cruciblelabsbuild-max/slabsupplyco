@@ -6,4 +6,4 @@ export const catalog = [
   { slug: "celebrations-umbreon", image: "/cards/umbreon-celebrations-psa10-normalized.webp", name: "Celebrations Umbreon #17", year: "2021", set: "Celebrations", grade: "PSA 10", category: "Modern", retail: 285, member: 242, description: "Gold Star nostalgia in a modern anniversary release. A compact piece of collecting history, reimagined for a new generation." },
   { slug: "grey-felt-pikachu", image: "/cards/pikachu-grey-felt-psa10-normalized.webp", name: "Pikachu with Grey Felt Hat", year: "2023", set: "Art promo", grade: "PSA 10", category: "Promos", retail: 2525, member: 2145, description: "An art-forward promo with a personality all its own. A meeting of collecting and illustration that stands out on any shelf." },
 ] as const;
-export const dollars = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+export const dollars = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: Number.isInteger(value) ? 0 : 2 }).format(value);

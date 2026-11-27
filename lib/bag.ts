@@ -1,6 +1,6 @@
 import {memberSelection} from "./member-selection";
 export const maxBagCards=20;
-export const bagCards=memberSelection.map(({slug,name,grade,image,retail,member})=>({slug,name,grade,image,retail,member}));
+export const bagCards=memberSelection.map(({slug,productSlug,name,grade,image,retail,member,physicalCount})=>({slug,productSlug,name,grade,image,retail,member,physicalCount}));
 export function normalizeBag(value:unknown):string[]{
  if(!Array.isArray(value))return [];
  return [...new Set(value.filter((slug):slug is string=>typeof slug==="string"&&bagCards.some(card=>card.slug===slug)))].slice(0,maxBagCards);
@@ -15,5 +15,5 @@ export function bagTotals(slugs:readonly string[]){
  const cards=bagCards.filter(card=>slugs.includes(card.slug));
  const retailCents=cards.reduce((sum,card)=>sum+Math.round(card.retail*100),0);
  const memberCents=cards.reduce((sum,card)=>sum+Math.round(card.member*100),0);
- return {cards,retailCents,memberCents,savingsCents:retailCents-memberCents};
+ return {cards,retailCents,memberCents,savingsCents:retailCents-memberCents,physicalCount:cards.reduce((sum,card)=>sum+card.physicalCount,0)};
 }

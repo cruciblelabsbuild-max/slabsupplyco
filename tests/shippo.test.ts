@@ -81,6 +81,11 @@ test('outbound shipping requires paid, inventory-backed identity and excludes me
  for(const invalid of [{...session,payment_status:'unpaid'},{...session,status:'expired'},{...session,livemode:true},{...session,client_reference_id:'other'}])assert.throws(()=>paidOrderInput(invalid as Stripe.Checkout.Session,checkout,true),/verified/);
  assert.throws(()=>paidOrderInput(session,checkout,false),/verified/);assert.throws(()=>paidOrderInput(session,checkout,true,true),/verified/);
  assert.equal(paidOrderInput({...session,collected_information:null},checkout,true).addressValid,false);
+ const bundledCheckout={...checkout,payload:{...checkout.payload,metadata:{...checkout.payload.metadata,physical_card_count:'5'}}};
+ const bundledSession={...session,metadata:{...session.metadata,physical_card_count:'5'}};
+ assert.equal(paidOrderInput(bundledSession,bundledCheckout,true).count,5);
+ assert.throws(()=>paidOrderInput({...bundledSession,metadata:{...bundledSession.metadata,physical_card_count:'3'}},bundledCheckout,true),/card count/);
+
 });
 
 test('test PDFs are available only in an explicitly enabled test application',()=>{

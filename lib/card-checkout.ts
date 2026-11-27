@@ -11,14 +11,14 @@ export async function createCardCheckout(stripe: Stripe, input: { slug: string; 
     const price = await stripe.prices.retrieve(input.priceId);
     if (price.livemode || !validAnnualPrice(price)) throw new Error("Annual membership price is unavailable.");
   }
-  const metadata = { kind: "card-order-v1", phase: "test", clerk_user_id: input.userId, card_slug: card.slug, card_name: card.name, card_grade: card.grade, card_image: card.image, retail_cents: String(card.retail * 100), card_cents: String(card.member * 100), membership_cents: String(input.membership ? annualMembership.amountCents : 0), ...(input.membership ? { membership: "founding-annual", membership_price: input.priceId } : {}) };
+  const metadata = { kind: "card-order-v1", phase: "test", clerk_user_id: input.userId, card_slug: card.slug, card_name: card.name, card_grade: card.grade, card_image: card.image, retail_cents: String(Math.round(card.retail * 100)), card_cents: String(Math.round(card.member * 100)), membership_cents: String(input.membership ? annualMembership.amountCents : 0), ...(input.membership ? { membership: "founding-annual", membership_price: input.priceId } : {}) };
   const session = await stripe.checkout.sessions.create({
     mode: input.membership ? "subscription" : "payment",
     customer: input.customerId,
     client_reference_id: input.userId,
     line_items: [
       ...(input.membership ? [{ price: input.priceId, quantity: 1 }] : []),
-      { price_data: { currency: "usd", unit_amount: card.member * 100, product_data: { name: `${card.name} · ${card.grade}`, images: [`${input.origin}${card.image}`], metadata: { card_slug: card.slug } } }, quantity: 1 },
+      { price_data: { currency: "usd", unit_amount: Math.round(card.member * 100), product_data: { name: `${card.name} · ${card.grade}`, images: [`${input.origin}${card.image}`], metadata: { card_slug: card.slug } } }, quantity: 1 },
     ],
     ...(input.membership ? { subscription_data: { metadata: { membership: "founding-annual", phase: "test", clerk_user_id: input.userId } } } : { payment_intent_data: { setup_future_usage: "off_session" as const, metadata } }),
     metadata,

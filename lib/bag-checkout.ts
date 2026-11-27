@@ -6,7 +6,7 @@ export function bagCheckoutParams(input:BagCheckoutInput):Stripe.Checkout.Sessio
  const slugs=input.slugs.length?checkoutSlugs(input.slugs):[];
  if(!slugs.length&&!input.membership)throw new Error("Your bag is empty.");
  const totals=bagTotals(slugs);
- const metadata={kind:slugs.length?"bag-order-v2":"membership-v2",phase:"test",clerk_user_id:input.userId,reservation_id:input.reservationId,card_count:String(slugs.length),retail_cents:String(totals.retailCents),card_cents:String(totals.memberCents),membership_cents:String(input.membership?annualMembership.amountCents:0),...(input.membership?{membership:"founding-annual",membership_price:input.priceId}:{})};
+ const metadata={kind:slugs.length?"bag-order-v2":"membership-v2",phase:"test",clerk_user_id:input.userId,reservation_id:input.reservationId,card_count:String(slugs.length),physical_card_count:String(totals.physicalCount),retail_cents:String(totals.retailCents),card_cents:String(totals.memberCents),membership_cents:String(input.membership?annualMembership.amountCents:0),...(input.membership?{membership:"founding-annual",membership_price:input.priceId}:{})};
  return {
   mode:input.membership?"subscription":"payment",customer:input.customerId,client_reference_id:input.userId,
   expires_at:input.expiresAt,

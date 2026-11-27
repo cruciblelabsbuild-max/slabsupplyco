@@ -5,7 +5,7 @@ import {createCardCheckout,purchaseCard} from "../lib/card-checkout";
 import {cardOrderFromSession,orderSavings} from "../lib/member-orders";
 import {enrollmentArrivalUrl,memberArrivalDestination} from "../lib/member-arrival";
 import {enrollmentSignInUrl} from "../lib/enrollment-sign-in";
-const slug="selection-sv3pt5-142-psa-9";
+const slug="launch-psyduck";
 const input={slug,membership:false,priceId:"price_annual",origin:"https://www.slabsupply.co",userId:"user_example",customerId:"cus_example",key:"first"};
 const annual={active:true,livemode:false,currency:"usd",unit_amount:14900,type:"recurring",recurring:{interval:"year",interval_count:1,usage_type:"licensed"}};
 test("members buy a card once; new members pay card plus annual fee in a single session",async()=>{
@@ -17,7 +17,7 @@ test("members buy a card once; new members pay card plus annual fee in a single 
   assert.equal(params!.mode,membership?"subscription":"payment");
   assert.equal(params!.line_items!.length,membership?2:1);
   const card=params!.line_items!.at(-1)!;
-  assert.equal(card.price_data!.unit_amount,1500);
+  assert.equal(card.price_data!.unit_amount,Math.round(purchaseCard(slug)!.member*100));
   assert.equal(card.quantity,1);
   assert.equal(card.price_data!.recurring,undefined);
   assert.equal(params!.metadata!.membership_cents,membership?"14900":"0");

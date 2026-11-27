@@ -15,6 +15,11 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import Logo from "./Logo";
 import Link from "next/link";
 import CardPricing from "../components/CardPricing";
+import {dollars} from "../lib/catalog";
+import type {LaunchCard} from "../lib/launch-inventory";
+import {inventoryUnitsFor} from "../lib/member-selection";
+import {useBag,CardBagBadge,AddToBag} from "../components/club/BagProvider";
+import GradedCardImage from "../components/club/GradedCardImage";
 import TradeJourney from "../components/TradeJourney";
 import MembershipValueCalculator from "../components/MembershipValueCalculator";
 import { ClubHeader, MobileAccountBar } from "../components/club/ClubShell";
@@ -70,15 +75,6 @@ const faqs = [
 ];
 
 
-const shelfCards = [
-  { image: "/cards/snorlax-psa9-normalized.webp", alt: "1999 Jungle Snorlax holo graded PSA 9", kicker: "1999 · Vintage holo · PSA 9", name: "Jungle Snorlax #11", retail: "$700", member: "$595", savings: "$105", interest: "Vintage holos like 1999 Jungle Snorlax" },
-  { image: "/cards/lugia-psa8-normalized.webp", alt: "2000 Neo Genesis Lugia holo graded PSA 8", kicker: "2000 · Neo-era holo · PSA 8", name: "Neo Genesis Lugia #9", retail: "$1,550", member: "$1,395", savings: "$155", interest: "Neo-era holos like 2000 Neo Genesis Lugia" },
-  { image: "/cards/charizard-151-psa10-normalized.webp", alt: "2023 151 Charizard ex special illustration graded PSA 10", kicker: "2023 · Special illustration · PSA 10", name: "151 Charizard ex #199", retail: "$1,275", member: "$1,084", savings: "$191", interest: "Modern special illustrations like 2023 151 Charizard ex" },
-  { image: "/cards/charizard-evolutions-psa9-normalized.webp", alt: "2016 Evolutions Charizard holo graded PSA 9", kicker: "2016 · Classic reissue holo · PSA 9", name: "Evolutions Charizard #11", retail: "$210", member: "$179", savings: "$31", interest: "Classic Charizard holos like 2016 Evolutions" },
-  { image: "/cards/umbreon-celebrations-psa10-normalized.webp", alt: "2021 Celebrations Umbreon Gold Star graded PSA 10", kicker: "2021 · Gold Star · PSA 10", name: "Celebrations Umbreon #17", retail: "$285", member: "$242", savings: "$43", interest: "Gold Star cards like Celebrations Umbreon" },
-  { image: "/cards/pikachu-grey-felt-psa10-normalized.webp", alt: "2023 Pikachu with Grey Felt Hat promo graded PSA 10", kicker: "2023 · Art promo · PSA 10", name: "Pikachu with Grey Felt Hat", retail: "$2,525", member: "$2,145", savings: "$380", interest: "Art promos like Pikachu with Grey Felt Hat" },
-];
-
 function track(event: string, metadata: Record<string, unknown> = {}) {
   const sessionKey = "pc_session";
   let sessionId = sessionStorage.getItem(sessionKey);
@@ -94,7 +90,9 @@ function track(event: string, metadata: Record<string, unknown> = {}) {
   }
 }
 
-export default function Home() {
+export default function Home({shelfSelection}:{shelfSelection:LaunchCard[]}) {
+  const bag=useBag();
+  const shelfCards=shelfSelection.filter(card=>inventoryUnitsFor(card.slug).some(unit=>!bag.stock.some(item=>item.slug===unit.slug&&item.status==="sold"))).slice(0,6);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteState, setNoteState] = useState<SubmitState>("idle");
   const [noteMessage, setNoteMessage] = useState("");
@@ -178,12 +176,6 @@ export default function Home() {
     }
   }
 
-  function expressShelfInterest(label: string) {
-    track("shelf_interest", { label });
-    try { sessionStorage.setItem("ssc_join_preferences",JSON.stringify({interest:"buying",collectingFocus:label,consent:false})); } catch { /* Enrollment remains available. */ }
-    window.location.assign("/join");
-  }
-
   function scrollShelf(direction: -1 | 1) {
     const shelf = shelfRef.current;
     const firstCard = shelf?.querySelector<HTMLElement>(".shelf-card");
@@ -241,13 +233,14 @@ export default function Home() {
             <div className="shelf-heading-side"><div className="shelf-controls" aria-label="Browse member shelf"><button type="button" onClick={() => scrollShelf(-1)} aria-label="Previous cards" disabled={shelfIndex === 0}><ArrowLeft /></button><button type="button" onClick={() => scrollShelf(1)} aria-label="Next cards" disabled={shelfIndex >= shelfCards.length - shelfPageSize}><ArrowRight /></button></div></div>
           </div>
           <div className="shelf-grid" ref={shelfRef} onScroll={syncShelfIndex}>
-            {shelfCards.map((card) => <article className="shelf-card" key={card.name}>
-              <div className="shelf-art"><img src={card.image} alt={card.alt} /><span className="shelf-badge">Member shelf</span></div>
-              <div className="shelf-meta"><span className="shelf-kicker">{card.kicker}</span><h3>{card.name}</h3><CardPricing retail={card.retail} member={card.member} savings={card.savings} /></div>
-              <button className="button button-outline" type="button" onClick={() => expressShelfInterest(card.interest)}>Get member access <ArrowRight size={15} /></button>
+            {shelfCards.map((card) => <article className="shelf-card" key={card.slug}>
+              <Link className="shelf-art" href={`/shop/${card.slug}`} aria-label={`View ${card.name}, ${card.grade}`}><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grader}/><CardBagBadge slug={card.slug}/></Link>
+              <div className="shelf-meta"><span className="shelf-kicker">{card.year} · {card.language} · {card.grade}</span><h3><Link href={`/shop/${card.slug}`}>{card.name}</Link></h3><CardPricing retail={dollars(card.retail)} member={dollars(card.member)} savings={dollars(Math.round((card.retail-card.member)*100)/100)} /></div>
+              <p className="collector-card-note">{card.collectorNote} <Link href={`/shop/${card.slug}`}>Why it’s on the shelf <ArrowRight size={12}/></Link></p>
+              <AddToBag slug={card.slug}/>
             </article>)}
           </div>
-          <p className="shelf-note">Illustrative member-pricing examples, not available inventory or live offers. Market reference snapshot: November 15, 2026. Values are rounded from recent completed-sale data and current market estimates from <a href="https://www.pricecharting.com/game/pokemon-jungle/snorlax-11" target="_blank" rel="noreferrer">PriceCharting</a> and <a href="https://slabline.ai/cards/2023-scarlet-violet-151-charizard-ex-199-psa-10" target="_blank" rel="noreferrer">Slabline</a>. Exact grades, copies, and values vary by drop.</p>
+          <p className="shelf-note">From our launch selection. Member prices are 8% below the documented retail reference. Each card’s page includes its collector’s note and sale reference. Artwork shown; certification numbers vary by copy.</p>
         </div>
       </section>
 

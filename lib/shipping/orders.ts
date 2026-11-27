@@ -16,7 +16,9 @@ export function paidOrderInput(session:Stripe.Checkout.Session,checkout:Inventor
  if(refunded||session.status!=="complete"||session.payment_status!=="paid"||checkout.status!=="paid"||!inventorySold||session.currency!=="usd"||data?.kind!=="bag-order-v2"||data.reservation_id!==checkout.id||data.clerk_user_id!==checkout.user_id||session.client_reference_id!==checkout.user_id||session.id!==checkout.session_id||session.customer!==checkout.payload.customer||data.phase!=="test"||session.livemode||Number(data.card_count)!==count||Number(data.card_cents)!==valueCents||!Number.isSafeInteger(valueCents)||valueCents<1||session.amount_subtotal!==valueCents+Number(meta?.membership_cents))throw new ShippingBlocked("payment","Paid order, reserved inventory and payment identity must be verified before shipping.");
  const shipping=session.collected_information?.shipping_details,a=shipping?.address;
  const address:ShippingAddress=addressOverride||{name:shipping?.name||"",line1:a?.line1||"",line2:a?.line2||undefined,city:a?.city||"",region:a?.state||"",postalCode:a?.postal_code||"",country:a?.country||"",phone:session.customer_details?.phone||undefined,email:session.customer_details?.email||undefined};
- return {address,addressValid:completeAddress(address),count,valueCents,test:!session.livemode};
+ const physicalCount=Number(meta?.physical_card_count||count);
+ if(!Number.isSafeInteger(physicalCount)||physicalCount<count||physicalCount>count*3||(data.physical_card_count||String(count))!==String(physicalCount))throw new ShippingBlocked("payment","The paid shipment card count could not be verified.");
+ return {address,addressValid:completeAddress(address),count:physicalCount,valueCents,test:!session.livemode};
 }
 async function orderContext(session:Stripe.Checkout.Session){
  const db=inventoryDb(),rows=await db`SELECT * FROM ssc_checkouts WHERE id=${session.metadata?.reservation_id||"00000000-0000-0000-0000-000000000000"}::uuid`,checkout=rows[0] as InventoryCheckout|undefined;
