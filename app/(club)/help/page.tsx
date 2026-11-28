@@ -7,7 +7,7 @@ export const metadata = { title: "A little help · Slab Supply Co." };
 const questions = () => [
   [listingImageryFaq.q, listingImageryFaq.a],
   ["How do I become a member?", "Choose Become a member and complete enrollment. Checkout currently runs in test mode and does not charge real money."],
-  ["Are member deals available to purchase?", "Available cards can be added to your bag and purchased at member pricing. Cards are reserved when checkout starts and leave available inventory once purchased."],
+  ["Are member deals available to purchase?", "Available cards can be added to your bag and purchased at member pricing. Adding cards to a bag or starting checkout does not reserve them. Availability is confirmed when payment completes."],
   [`How does the ${annualMembership.display} annual membership work?`, `${annualMembership.renewalCopy} Cards are purchased separately. Membership is designed to include member pricing, trade-in opportunities, and monthly drops; it does not reserve a specific card.`],
   ["How do I manage renewal?", "Stripe’s billing portal handles payment details, invoices, renewal dates, and cancellation. Open My membership and use the email address from checkout."],
   ["Does submitting a trade-in commit me to anything?", "No. Interest is not a quote or an agreement to sell. Review and accept a written offer before shipping anything."],

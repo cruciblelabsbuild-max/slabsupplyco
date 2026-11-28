@@ -15,4 +15,4 @@ export function ensureInventory(){
   await db`INSERT INTO ssc_inventory(slug) SELECT unnest(${memberSelection.map(c=>c.slug)}::text[]) ON CONFLICT(slug) DO NOTHING`;
  })().catch(error=>{initialized=undefined;throw error;});
 }
-export type InventoryCheckout={id:string;user_id:string;cart_hash:string;slugs:string[];payload:import("stripe").default.Checkout.SessionCreateParams;status:"creating"|"open"|"paid"|"released";session_id:string|null;expires_at:number};
+export type InventoryCheckout={id:string;user_id:string;cart_hash:string;slugs:string[];payload:import("stripe").default.Checkout.SessionCreateParams;status:"creating"|"open"|"paid"|"released"|"conflict"|"refunded";session_id:string|null;expires_at:number};

@@ -1,3 +1,4 @@
+import {inventoryDb} from "./inventory-db";
 import {validProductImage} from "./product-media";
 import {paidMembershipCents} from "./membership-offer";
 import {orderFulfillment} from "./shipping/order-view";
@@ -5,9 +6,12 @@ import { cache } from "react";
 import { clerkClient } from "@clerk/nextjs/server";
 import type Stripe from "stripe";
 import {reconcileCheckout} from "./inventory";
+import {orderCharge} from "./stripe-charge";
+export {orderCharge} from "./stripe-charge";
 import { getStripe } from "./stripe";
 export type OrderCard={slug:string;name:string;grade:string;image:string;cardCents:number;retailCents:number};
 export type CardOrder = {
+  stockConflict?:"refund-pending"|"refunded";
   fulfillment?:Awaited<ReturnType<typeof orderFulfillment>>;
   items:OrderCard[];
   id:string; created:number; name:string; grade:string; slug:string; image:string;
@@ -23,16 +27,6 @@ export function cardOrderFromSession(session:Stripe.Checkout.Session,userId:stri
   if(![cardCents,retailCents,membershipCents].every(n=>Number.isSafeInteger(n)&&n>=0) || !cardCents || session.amount_subtotal!==cardCents+membershipCents || !data.card_name || !/^(?:selection|launch|inventory)-[a-z0-9-]+$/.test(data.card_slug) || !validProductImage(data.card_image))return null;
   return {items:[{slug:data.card_slug,name:data.card_name,grade:data.card_grade,image:data.card_image,cardCents,retailCents}],id:session.id,created:session.created,name:data.card_name,grade:data.card_grade,slug:data.card_slug,image:data.card_image,cardCents,retailCents,membershipCents:paidMembershipCents(session)!,totalCents:session.amount_total??cardCents+membershipCents,status:"paid",shipping:session.collected_information?.shipping_details??null};
 }
-export async function orderCharge(stripe:Stripe,session:Pick<Stripe.Checkout.Session,"payment_intent"|"invoice">) {
-  let intent=session.payment_intent;
-  if(!intent && session.invoice) {
-    const payments=await stripe.invoicePayments.list({invoice:typeof session.invoice==="string"?session.invoice:session.invoice.id,status:"paid",limit:10});
-    intent=payments.data.find(payment=>payment.payment.type==="payment_intent")?.payment.payment_intent??null;
-  }
-  if(!intent)return null;
-  const payment=typeof intent==="string"?await stripe.paymentIntents.retrieve(intent,{expand:["latest_charge"]}):intent;
-  return typeof payment.latest_charge==="object"?payment.latest_charge:null;
-}
 export const ordersForUser=cache(async(userId:string):Promise<CardOrder[]|null>=>{
   try {
     const user=await(await clerkClient()).users.getUser(userId);
@@ -47,7 +41,12 @@ export const ordersForUser=cache(async(userId:string):Promise<CardOrder[]|null>=
       if(session.metadata?.kind==="bag-order-v2"&&session.metadata.clerk_user_id===userId){
        const lines=await stripe.checkout.sessions.listLineItems(session.id,{limit:100,expand:["data.price.product"]});
        order=bagOrderFromSession(session,lines.data,userId);
-       if(order)await reconcileCheckout(session);
+       if(order){
+        let failed:unknown;try{await reconcileCheckout(session);}catch(error){failed=error;}
+        const state=(await inventoryDb()`SELECT status FROM ssc_checkouts WHERE session_id=${session.id}`)[0]?.status;
+        if(state==="conflict"||state==="refunded")order.stockConflict=state==="refunded"?"refunded":"refund-pending";
+        else if(failed)throw failed;
+       }
       }
       if(!order)continue;
       const charge=await orderCharge(stripe,session);
@@ -59,7 +58,7 @@ export const ordersForUser=cache(async(userId:string):Promise<CardOrder[]|null>=
     return orders;
   } catch {return null;}
 });
-export const orderSavings=(orders:CardOrder[]|null)=>orders===null?null:orders.reduce((total,order)=>total+(order.status==="paid"?Math.max(0,order.retailCents-order.cardCents):0),0);
+export const orderSavings=(orders:CardOrder[]|null)=>orders===null?null:orders.reduce((total,order)=>total+(order.status==="paid"&&!order.stockConflict?Math.max(0,order.retailCents-order.cardCents):0),0);
 
 export function bagOrderFromSession(session:Stripe.Checkout.Session,lines:Stripe.LineItem[],userId:string):CardOrder|null{
  const data=session.metadata;
