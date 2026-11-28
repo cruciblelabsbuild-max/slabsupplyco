@@ -1,6 +1,6 @@
 "use client";
 
-import {annualMembership,membershipPromotionActive} from "../lib/membership-plan";
+import {membershipPromotionActive} from "../lib/membership-plan";
 import {useRef,useState,type CSSProperties,type KeyboardEvent} from "react";
 import {membershipValue,membershipValueDefaults} from "../lib/membership-value";
 import styles from "./membership-value.module.css";
@@ -51,17 +51,16 @@ export default function MembershipValueCalculator(){
      </div>
     </div>
     <div className={styles.result} aria-live="polite" aria-atomic="true">
-     <strong className={`${styles.benefit} ${money(value.netBenefit).length>7?styles.longAmount:""}`}>{money(value.netBenefit)}</strong>
-     <p className={styles.afterFee}>{membershipPromotionActive()?"First year, after membership":"After membership"}</p>
+     <strong className={styles.benefit}>{money(value.netBenefit)}</strong>
+     <p className={styles.afterFee}>{membershipPromotionActive()?"First year, after membership fees":"After membership fees"}</p>
      <dl className={styles.breakdown}>
       <div className={styles.trailRow}><dt>Buy for less</dt><dd>+{money(value.purchaseSavings)}</dd><dd className={styles.trail} aria-hidden="true"><span style={{width:trailWidth(value.purchaseSavings)}}/></dd></div>
       <div className={styles.trailRow}><dt>Trade for more</dt><dd>+{money(value.additionalCredit)}</dd><dd className={styles.trail} aria-hidden="true"><span style={{width:trailWidth(value.additionalCredit)}}/></dd></div>
       <div className={styles.trailRow}><dt>Member benefits</dt><dd>+{money(value.memberBenefits)}</dd><dd className={styles.trail} aria-hidden="true"><span style={{width:trailWidth(value.memberBenefits)}}/></dd></div>
-      <div><dt>Membership</dt><dd>{membershipPromotionActive()&&<s className={styles.regularFee}>−{annualMembership.regularDisplay}</s>}−{money(value.membershipFee)}</dd></div>
      </dl>
     </div>
    </div>
-   <p className={styles.disclosure}>Illustrative comparison using {purchaseDiscount}% purchase savings, qualifying trade-ins at {memberTradePercent}% of market value versus an assumed {traditionalTradePercent}% elsewhere, and a $40 Collect-A-Con general-admission ticket. Actual prices and offers vary. Trade credit is not cash.</p>
+   <p className={styles.disclosure}>Illustrative comparison using {purchaseDiscount}% purchase savings, qualifying trade-ins at {memberTradePercent}% of market value versus an assumed {traditionalTradePercent}% elsewhere, and a $40 Collect-A-Con general-admission ticket. <span className={styles.disclosureTail}>Actual prices and offers vary. Trade credit is not cash.</span></p>
   </div>
  </section>;
 }
