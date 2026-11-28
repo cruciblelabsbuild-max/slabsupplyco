@@ -6,7 +6,7 @@ import {collectEmailEvents} from './events';
 import {buildEmailContent,SkipEmail} from './content';
 import {definitions,emailOrigin,promotional,renderEmail,type EmailType} from './templates';
 import {sendingAllowed,unsubscribeToken} from './security';
-export type ResendMessage={from:string;to:string[];reply_to:string;subject:string;html:string;text:string;headers?:Record<string,string>};
+export type ResendMessage={attachments?:Array<{filename:string;content:string}>;from:string;to:string[];reply_to:string;subject:string;html:string;text:string;headers?:Record<string,string>};
 export class EmailTransportError extends Error{constructor(public retryable:boolean,public status:number){super(`Resend request failed (${status}).`);}}
 export async function sendResend(message:ResendMessage,id:string,apiKey=process.env.RESEND_API_KEY){
  if(!apiKey)throw Error('Resend is not configured.');
@@ -35,7 +35,7 @@ export async function processEmailQueue(){
    const built=await buildEmailContent(row.type as EmailType,row.user_id,row.source);
    if((await db`SELECT 1 FROM ssc_email_suppression WHERE address=${built.to.toLowerCase()}`).length)throw new SkipEmail('Recipient is suppressed.');
    let message=row.request as ResendMessage|null;
-   if(!message){message=resendMessage(row.type,built.to,built.data,row.user_id);await db`UPDATE ssc_email_outbox SET request=${JSON.stringify(message)}::jsonb WHERE id=${row.id}`;}
+   if(!message){message={...resendMessage(row.type,built.to,built.data,row.user_id),...(built.attachments?{attachments:built.attachments}:{})};await db`UPDATE ssc_email_outbox SET request=${JSON.stringify(message)}::jsonb WHERE id=${row.id}`;}
    // A recipient change must never send an old frozen payload to a previous mailbox.
    if(message.to[0]!==built.to)throw new SkipEmail('Recipient changed during delivery.');
    if(promotional(row.type)&&message.html!==resendMessage(row.type,built.to,built.data,row.user_id).html)throw new SkipEmail('Drop inventory or prices changed during delivery.');

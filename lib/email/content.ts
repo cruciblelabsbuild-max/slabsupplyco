@@ -14,7 +14,7 @@ export class SkipEmail extends Error {}
 const date=(seconds:number)=>new Intl.DateTimeFormat('en-US',{dateStyle:'long',timeZone:'America/New_York'}).format(new Date(seconds*1000));
 function skip(message:string):never{throw new SkipEmail(message);}
 export const emailContentDependencies={user:async(id:string)=>(await clerkClient()).users.getUser(id),stripe:getStripe,db:inventoryDb,trade:getTrade,balance:tradeCreditBalance,membership:membershipForUser,drop:confirmedGrailDrop,preference:emailPreference};
-export async function buildEmailContent(type:EmailType,userId:string,source:Record<string,string>,deps=emailContentDependencies):Promise<{to:string;data:EmailContent}>{
+export async function buildEmailContent(type:EmailType,userId:string,source:Record<string,string>,deps=emailContentDependencies):Promise<{to:string;data:EmailContent;attachments?:Array<{filename:string;content:string}>}>{
  const user=await deps.user(userId);
  const email=user.emailAddresses.find(e=>e.id===user.primaryEmailAddressId&&e.verification?.status==='verified')?.emailAddress;
  if(!email)skip('No verified recipient.');const name=user.firstName||user.fullName||'Member';
@@ -29,6 +29,11 @@ export async function buildEmailContent(type:EmailType,userId:string,source:Reco
   // A member who already purchased any confirmed card from this month receives no further purchase prompt.
   const purchased=await deps.db()`SELECT 1 FROM ssc_checkouts c WHERE c.user_id=${userId} AND c.status='paid' AND c.slugs && ${drop.cards.map(c=>c.slug)}::text[] LIMIT 1`;if(purchased.length)skip('Monthly grail already purchased.');
   data.cards=cards.map(c=>({name:c.name,grade:c.grade,image:c.image,paidCents:Math.round(c.member*100),retailCents:Math.round(c.retail*100)}));data.date=grailDateLabel(drop.starts_at!);data.ctaUrl=origin+'/drops';
+ }else if(type==='member_ticket_ready'){
+  const ticket=(await deps.db()`SELECT holder_name,event_label,encode(file_data,'base64') AS content FROM ssc_member_tickets WHERE id=${source.ticketId}::uuid AND user_id=${userId} AND delivered_at IS NOT NULL`)[0];
+  if(!ticket?.content)skip('No delivered ticket owned by this member.');
+  data.ticketEvent=ticket.event_label;data.ctaUrl=origin+'/account/profile#membership';
+  return {to:email!,data,attachments:[{filename:'collect-a-con-ticket.pdf',content:ticket.content}]};
  }else if(type.startsWith('trade_')){
   const trade=await deps.trade(source.tradeId,userId);data.reference=trade.reference;data.ctaUrl=`${origin}/trade-ins?view=trades&trade=${trade.id}`;
   if(type==='trade_submitted'){if(trade.state==='draft')skip('Trade not submitted.');}
