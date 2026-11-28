@@ -94,7 +94,7 @@ function track(event: string, metadata: Record<string, unknown> = {}) {
 
 export default function Home({shelfSelection}:{shelfSelection:LaunchCard[]}) {
   const bag=useBag();
-  const shelfCards=shelfSelection.filter(card=>inventoryUnitsFor(card.slug).some(unit=>!bag.stock.some(item=>item.slug===unit.slug&&item.status==="sold"))).slice(0,6);
+  const shelfCards=shelfSelection.filter(card=>inventoryUnitsFor(card.slug,bag.selection).some(unit=>!bag.stock.some(item=>item.slug===unit.slug&&item.status==="sold"))).slice(0,6);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteState, setNoteState] = useState<SubmitState>("idle");
   const [noteMessage, setNoteMessage] = useState("");

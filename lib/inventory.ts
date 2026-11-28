@@ -1,3 +1,4 @@
+import {catalogSnapshot} from "./inventory-catalog";
 import {verifyMembershipOffer,paidMembershipCents} from "./membership-offer";
 import {annualMembership} from "./membership-plan";
 import {randomUUID,createHash} from "node:crypto";
@@ -87,7 +88,7 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
   }
  }
  const prices=await pricingSnapshot();
- const totals=bagTotals(input.slugs,prices);
+ const selection=(await catalogSnapshot()).units;const totals=bagTotals(input.slugs,prices,selection);
  const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin,input.membership?annualMembership.termsVersion:null,totals.memberCents,totals.retailCents])).digest("hex");
  const prior=await db`SELECT * FROM ssc_checkouts WHERE user_id=${input.userId} AND status IN ('creating','open')` as InventoryCheckout[];
  if(prior[0]&&prior[0].cart_hash!==hash){
@@ -95,7 +96,7 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
   if(state!=="released")throw new Error("Your previous checkout has not been canceled. Please check Orders before trying again.");
  }
  const id=randomUUID(),expiresAt=Math.floor(Date.now()/1000)+35*60;
- const payload=bagCheckoutParams({...input,prices,reservationId:id,expiresAt});
+ const payload=bagCheckoutParams({...input,prices,selection,reservationId:id,expiresAt});
  let checkout:InventoryCheckout;
  try{
   const rows=await db`SELECT ssc_reserve(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt}) AS checkout`;

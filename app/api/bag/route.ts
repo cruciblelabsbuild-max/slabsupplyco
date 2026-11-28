@@ -1,3 +1,4 @@
+import {catalogSnapshot} from "../../../lib/inventory-catalog";
 import {randomUUID} from "node:crypto";
 import {NextResponse,type NextRequest} from "next/server";
 import {checkoutOrigin} from "../../../lib/billing-config";
@@ -8,7 +9,7 @@ export async function POST(request:NextRequest){
  if(Number(request.headers.get("content-length")||0)>4000)return NextResponse.json({message:"Bag is too large."},{status:413});
  try{
   const body=await request.json() as {slugs?:unknown};
-  const slugs=normalizeBag(body.slugs);
+  const slugs=normalizeBag(body.slugs,(await catalogSnapshot()).units);
   const saved=request.cookies.get("ssc_bag_id")?.value;
   const id=/^[a-f0-9-]{36}$/.test(saved||"")?saved!:randomUUID();
   await ensureInventory();const db=inventoryDb();

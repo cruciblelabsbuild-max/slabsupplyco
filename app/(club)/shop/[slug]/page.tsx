@@ -5,7 +5,7 @@ import {CardBagBadge} from "../../../../components/club/BagProvider";
 import {LaunchCardPrices} from "../../../../components/LaunchShelfCard";
 import styles from "../../../../components/LaunchCardDetail.module.css";
 import BuyCardButton from "../../../../components/club/BuyCardButton";
-import {memberSelection} from "../../../../lib/member-selection";
+import {catalogSnapshot} from "../../../../lib/inventory-catalog";
 import {launchCards} from "../../../../lib/launch-inventory";
 import {getMember} from "../../../../lib/member-session";
 import {membershipForUser} from "../../../../lib/member-subscription";
@@ -14,9 +14,9 @@ import {notFound} from "next/navigation";
 import {ArrowLeft,BadgeCheck} from "lucide-react";
 export const dynamic="force-dynamic";
 export function generateStaticParams(){return launchCards.map(card=>({slug:card.slug}));}
-export async function generateMetadata({params}:{params:Promise<{slug:string}>}){const {slug}=await params;return {title:`${memberSelection.find(card=>card.slug===slug)?.name||"Card"} · Slab Supply Co.`};}
+export async function generateMetadata({params}:{params:Promise<{slug:string}>}){const {slug}=await params;return {title:`${(await catalogSnapshot()).units.find(card=>card.slug===slug)?.name||"Card"} · Slab Supply Co.`};}
 export default async function CardPage({params}:{params:Promise<{slug:string}>}){
- const {slug}=await params,prices=await pricingSnapshot().catch(()=>defaultCardPrices()),card=applyCardPrices(memberSelection,prices).find(card=>card.slug===slug);
+ const {slug}=await params,prices=await pricingSnapshot().catch(()=>defaultCardPrices()),card=applyCardPrices((await catalogSnapshot()).units,prices).find(card=>card.slug===slug);
  if(!card)notFound();
  const member=await getMember(),hasAccess=Boolean(member&&(await membershipForUser(member.id)).state==="active-test");
  return <div className="section-shell club-section-bottom">

@@ -5,11 +5,11 @@ import {membershipOfferMetadata} from "./membership-plan";
 import type Stripe from "stripe";
 import { annualMembership } from "./membership-plan";
 import { validAnnualPrice } from "./billing-config";
-import { memberSelection } from "./member-selection";
+import { memberSelection,type InventoryCard } from "./member-selection";
 import { safeCardSlug } from "./card-intent";
-export const purchaseCard = (slug: unknown,prices:CardPrices=defaultCardPrices()) => safeCardSlug(slug) ? applyCardPrices(memberSelection,prices).find(card => card.slug === slug) : undefined;
-export async function createCardCheckout(stripe: Stripe, input: { slug: string; membership: boolean; priceId: string; origin: string; userId: string; customerId: string; key: string },prices?:CardPrices) {
-  const card = purchaseCard(input.slug,prices||await pricingSnapshot());
+export const purchaseCard = (slug: unknown,prices:CardPrices=defaultCardPrices(),selection:readonly InventoryCard[]=memberSelection) => safeCardSlug(slug) ? applyCardPrices(selection,prices).find(card => card.slug === slug) : undefined;
+export async function createCardCheckout(stripe: Stripe, input: { slug: string; membership: boolean; priceId: string; origin: string; userId: string; customerId: string; key: string },prices?:CardPrices,selection:readonly InventoryCard[]=memberSelection) {
+  const card = purchaseCard(input.slug,prices||await pricingSnapshot(),selection);
   if (!card) throw new Error("Card unavailable.");
   if (input.membership) {
     const price = await stripe.prices.retrieve(input.priceId);

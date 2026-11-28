@@ -14,7 +14,7 @@ export default function Catalog({ selection, hasAccess }: { selection: readonly 
   const [grader, setGrader] = useState("All graders");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("savings");
-  const listings = [...new Map(selection.filter(card=>!sold.has(card.slug)).map(card=>[card.productSlug,card])).values()];
+  const listings = [...new Map((bag.selection.length?bag.selection:selection).filter(card=>!sold.has(card.slug)).map(card=>[card.productSlug,card])).values()];
   const cards = applyCardPrices(listings,bag.prices).filter(card => (grader === "All graders" || card.grader === grader) && `${card.name} ${card.set} ${card.grade} ${card.language}`.toLowerCase().includes(search.toLowerCase())).sort((a,b)=>compareCatalogCards(a,b,sort));
   return <>
     {!hasAccess && <div className="catalog-member-access"><span><LockKeyhole size={17} /> Member access</span><Link className="button button-small" href="/join">Become a member <ArrowRight size={15} /></Link></div>}

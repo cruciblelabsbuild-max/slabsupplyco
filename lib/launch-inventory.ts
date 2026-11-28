@@ -1,11 +1,11 @@
 export type LaunchCard = {
  slug:string; image:string; name:string; year:string; set:string; language:string; grade:string; grader:string; gradeNumber:number; quantity:number; physicalCount:number; category:string; retail:number; member:number; description:string; collectorNote:string;
- reference:{url:string;source:string;soldAt:string;checkedAt:string;value:number;grade:string;basis:string};
+ reference?:{url:string;source:string;soldAt:string;checkedAt:string;value:number;grade:string;basis:string};
 };
 
 // Each reference documents a matched completed sale, not an unsold asking price.
 // Member prices apply the 8% reduction, then round down to whole dollars.
-export const launchCards: LaunchCard[] = [
+export const launchCards: (LaunchCard & {reference:NonNullable<LaunchCard["reference"]>})[] = [
   {
     "slug": "launch-starters",
     "image": "/cards/launch/starters.webp",

@@ -3,7 +3,7 @@ import {inventoryDb} from "./inventory-db";
 import {defaultGrailCandidates,grailFeatures,type GrailTier} from "./grail-selection";
 import {pricingSnapshot} from "./card-pricing-store";
 import {applyCardPrices} from "./card-pricing";
-import {memberSelection} from "./member-selection";
+import {catalogSnapshot} from "./inventory-catalog";
 import {inventorySnapshot} from "./inventory";
 import {grailCycle,maxInterestPrice,suggestionDetails} from "./grail-cycle";
 export type GrailCandidate={id:string;name:string;set:string;grade:string;image:string;tier:GrailTier};
@@ -41,7 +41,7 @@ export async function confirmedGrailDrop(month:string):Promise<GrailDrop|null>{
  const row=drops[0];const entries=await db`SELECT inventory_slug FROM ssc_grail_drop_cards WHERE drop_month=${row.month} AND source_verified ORDER BY position,inventory_slug`;
  if(!entries.length)return preview;
  const stock=await inventorySnapshot();
- const pricedSelection=applyCardPrices(memberSelection,await pricingSnapshot());
+ const pricedSelection=applyCardPrices((await catalogSnapshot()).units,await pricingSnapshot());
  const cards=entries.flatMap(entry=>{const card=pricedSelection.find(c=>c.slug===entry.inventory_slug),item=stock.find(c=>c.slug===entry.inventory_slug);return card&&item?[{...card,stock:item.status}]:[];});
  return cards.length?{month:row.month,starts_at:new Date(row.starts_at).toISOString(),ends_at:row.ends_at?new Date(row.ends_at).toISOString():null,cards}:preview;
 }

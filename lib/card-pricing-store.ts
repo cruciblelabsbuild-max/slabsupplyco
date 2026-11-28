@@ -1,3 +1,4 @@
+import {catalogSnapshot} from "./inventory-catalog";
 import {cache} from "react";
 import {inventoryDb,ensureInventory} from "./inventory-db";
 import {defaultPricingRecords,pricesFromRecords,pricingInput,type PricingRecord} from "./card-pricing";
@@ -14,20 +15,20 @@ export function ensureCardPricing(){return initialized||=(async()=>{await ensure
 const projection=`slug,retail_cents AS "retailCents",discount_bps AS "discountBps",revision,updated_at::text AS "updatedAt"`;
 export async function readPricingRecords():Promise<PricingRecord[]>{
  await ensureCardPricing();const rows=await inventoryDb().query(`SELECT ${projection} FROM ssc_card_prices`) as PricingRecord[];
- const overrides=new Map(rows.map(row=>[row.slug,row]));return defaultPricingRecords().map(row=>overrides.get(row.slug)||row);
+ const overrides=new Map(rows.map(row=>[row.slug,row]));return defaultPricingRecords((await catalogSnapshot()).products).map(row=>overrides.get(row.slug)||row);
 }
 // Request-scoped only: new storefront requests always read the saved prices.
 export const pricingSnapshot=cache(async()=>pricesFromRecords(await readPricingRecords()));
 export async function saveCardPricing(body:Record<string,unknown>,actorId:string){
  if(!actorId)throw Error("Admin identity is required.");
- const input=pricingInput(body);await ensureCardPricing();
- const rows=await pricingWriteQuery(input,actorId) as PricingRecord[];
+ const products=(await catalogSnapshot()).products;const input=pricingInput(body,products);await ensureCardPricing();
+ const rows=await pricingWriteQuery(input,actorId,defaultPricingRecords(products).find(row=>row.slug===input.slug)) as PricingRecord[];
  if(!rows.length)return null;
  return rows[0];
 }
-export function pricingWriteQuery(input:ReturnType<typeof pricingInput>,actorId:string){
+export function pricingWriteQuery(input:ReturnType<typeof pricingInput>,actorId:string,defaultRecord?:PricingRecord){
  const db=inventoryDb();
- const fallback=defaultPricingRecords().find(row=>row.slug===input.slug)!;
+ const fallback=defaultRecord||defaultPricingRecords().find(row=>row.slug===input.slug)!;
  return db`WITH previous AS (SELECT to_jsonb(p) AS value FROM ssc_card_prices p WHERE slug=${input.slug}),
  saved AS (
   INSERT INTO ssc_card_prices(slug,retail_cents,discount_bps,revision,updated_by)

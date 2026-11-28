@@ -1,3 +1,4 @@
+import {catalogSnapshot} from "../../../../lib/inventory-catalog";
 import { NextResponse } from "next/server";
 import { billingConfig, checkoutOrigin } from "../../../../lib/billing-config";
 import { getMember } from "../../../../lib/member-session";
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json() as {slug?:unknown;slugs?:unknown;acceptRenewal?:unknown}|null;
     let slugs:string[];
-    try{slugs=checkoutSlugs(body?.slugs??(body?.slug?[body.slug]:[]));}catch(error){return NextResponse.json({message:error instanceof Error?error.message:"Please check your bag."},{status:400});}
+    try{slugs=checkoutSlugs(body?.slugs??(body?.slug?[body.slug]:[]),(await catalogSnapshot()).units);}catch(error){return NextResponse.json({message:error instanceof Error?error.message:"Please check your bag."},{status:400});}
     const member = await getMember();
     if (!member) return NextResponse.json({ message: "Sign in to continue." }, { status: 401 });
     if (!member.email) return NextResponse.json({ message: "Verify your email to continue." }, { status: 403 });

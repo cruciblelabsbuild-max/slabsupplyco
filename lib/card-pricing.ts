@@ -1,4 +1,4 @@
-import {launchCards} from "./launch-inventory";
+import {launchCards,type LaunchCard} from "./launch-inventory";
 export type CardPrice={retail:number;member:number};
 export type CardPrices=Record<string,CardPrice>;
 export type PricingRecord={slug:string;retailCents:number;discountBps:number;revision:number;updatedAt:string|null};
@@ -10,9 +10,9 @@ export function calculateCardPrice(retailCents:number,discountBps:number):CardPr
  if(member<1)throw new PricingError("The member price must be at least $1. Reduce the discount or increase retail.");
  return {retail:retailCents/100,member};
 }
-export function pricingInput(body:Record<string,unknown>){
+export function pricingInput(body:Record<string,unknown>,products:readonly LaunchCard[]=launchCards){
  const slug=typeof body.slug==="string"?body.slug:"";
- if(!launchCards.some(card=>card.slug===slug))throw new PricingError("Choose a card from the member selection.");
+ if(!products.some(card=>card.slug===slug))throw new PricingError("Choose a card from the member selection.");
  const retail=String(body.retail??""),discount=String(body.discount??"");
  if(!/^\d{1,7}$/.test(retail))throw new PricingError("Retail must be a whole-dollar amount.");
  if(!/^\d{1,2}(?:\.\d{1,2})?$/.test(discount))throw new PricingError("Discount must be between 0% and 99%, with at most two decimals.");
@@ -21,7 +21,7 @@ export function pricingInput(body:Record<string,unknown>){
  if(!Number.isSafeInteger(body.revision)||Number(body.revision)<0)throw new PricingError("Refresh the editor before saving.");
  return {slug,retailCents,discountBps,revision:Number(body.revision)};
 }
-export const defaultPricingRecords=():PricingRecord[]=>launchCards.map(card=>({slug:card.slug,retailCents:Math.floor(card.retail)*100,discountBps:800,revision:0,updatedAt:null}));
+export const defaultPricingRecords=(products:readonly LaunchCard[]=launchCards):PricingRecord[]=>products.map(card=>({slug:card.slug,retailCents:Math.floor(card.retail)*100,discountBps:800,revision:0,updatedAt:null}));
 export const pricesFromRecords=(records:PricingRecord[]):CardPrices=>Object.fromEntries(records.map(row=>[row.slug,calculateCardPrice(row.retailCents,row.discountBps)]));
 export const defaultCardPrices=()=>pricesFromRecords(defaultPricingRecords());
 export function applyCardPrices<T extends {slug:string;productSlug?:string;retail:number;member:number}>(cards:readonly T[],prices:CardPrices):T[]{
