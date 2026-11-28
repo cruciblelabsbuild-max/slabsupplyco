@@ -5,7 +5,7 @@ import type Stripe from "stripe";
 import {getStripe} from "./stripe";
 import {bagOrderFromSession,cardOrderFromSession,orderCharge} from "./member-orders";
 import {paidMembershipCents} from "./membership-offer";
-import {analyticsRange,summarizeSales,dayMs,type AnalyticsRange,type AnalyticsSale} from "./analytics-core";
+import {analyticsRange,summarizeSales,dayMs,type AnalyticsRange,type AnalyticsSale,matchesInventoryOrder} from "./analytics-core";
 import {ensureAnalytics} from "./analytics-store";
 import {inventoryDb} from "./inventory-db";
 import {catalogSnapshot} from "./inventory-catalog";
@@ -13,7 +13,13 @@ import {ensureShipping} from "./shipping/store";
 import {listTrades,tradeSummary} from "./trades/store";
 import {ensureGrails} from "./grail-data";
 
-async function paymentSales(range:AnalyticsRange){
+// Use the same inventory-backed order scope for revenue and fulfillment.
+// Historical test checkouts stay in the order history, outside launch reporting.
+async function currentInventoryOrders(){
+ await catalogSnapshot();const db=inventoryDb();
+ return db`SELECT c.id,c.session_id,c.user_id,c.slugs FROM ssc_checkouts c WHERE c.status='paid' AND cardinality(c.slugs)>0 AND cardinality(c.slugs)=(SELECT count(DISTINCT i.slug) FROM ssc_inventory i JOIN ssc_catalog_units u ON u.slug=i.slug WHERE i.slug=ANY(c.slugs) AND i.status='sold' AND i.sold_session=c.session_id)`;
+}
+async function paymentSales(range:AnalyticsRange,orders:Awaited<ReturnType<typeof currentInventoryOrders>>){
  const stripe=getStripe(),sales:AnalyticsSale[]=[],seen=new Set<string>();let unverified=0;
  const sessions:Stripe.Checkout.Session[]=[];
  for await(const session of stripe.checkout.sessions.list({status:"complete",created:{gte:range.previousFrom/1000,lt:range.to/1000},limit:100}))sessions.push(session);
@@ -22,7 +28,10 @@ async function paymentSales(range:AnalyticsRange){
   if(!userId||session.payment_status!=="paid"||session.currency!=="usd"||session.client_reference_id!==userId)return;
   const isCard=["bag-order-v2","card-order-v1"].includes(m.kind||"");
   if(!isCard&&m.membership!=="founding-annual")return;
+  const inventoryOrder=isCard?orders.find(row=>row.session_id===session.id&&row.user_id===userId&&String(row.id)===m.reservation_id):null;
+  if(isCard&&!inventoryOrder)return;
   const order=isCard?(m.kind==="bag-order-v2"?bagOrderFromSession(session,(await stripe.checkout.sessions.listLineItems(session.id,{limit:100,expand:["data.price.product"]})).data,userId):cardOrderFromSession(session,userId)):null;
+  if(isCard&&order&&!matchesInventoryOrder(order.items.map(item=>item.slug),inventoryOrder!.slugs as string[])){unverified++;return;}
   const membership=isCard?paidMembershipCents(session):session.amount_total;
   if((isCard&&!order)||membership===null||!isCard&&session.amount_total!==membership){unverified++;return;}
   const charge=await orderCharge(stripe,session);if(!charge){unverified++;return;}
@@ -57,24 +66,26 @@ async function traffic(range:AnalyticsRange){
  ]);
  return {views:Number(totals[0].views),visits:Number(totals[0].visits),bagVisits:Number(totals[0].bag_visits),joinVisits:Number(totals[0].join_visits),previousVisits:Number(totals[0].previous_visits),pages:pages.map(row=>({path:String(row.path),views:Number(row.views),visits:Number(row.visits)})),cards:cards.map(row=>({slug:String(row.slug),views:Number(row.views),adds:Number(row.adds)}))};
 }
-async function operations(range:AnalyticsRange){
+async function operations(range:AnalyticsRange,orders:Awaited<ReturnType<typeof currentInventoryOrders>>){
  await Promise.all([ensureShipping(),ensureGrails()]);const db=inventoryDb(),[catalog,trades,stock,credit,shipping,grails]=await Promise.all([
  catalogSnapshot(),listTrades(),db`SELECT u.product_slug,i.status,count(*)::int AS units FROM ssc_catalog_units u JOIN ssc_inventory i ON i.slug=u.slug GROUP BY u.product_slug,i.status`,
  db`SELECT coalesce(sum(amount_cents),0)::text AS cents FROM ssc_trade_credit WHERE status='posted' AND currency='usd'`,
- db`SELECT count(*) FILTER(WHERE s.status IS NULL OR s.approved_at IS NULL)::int AS review,count(*) FILTER(WHERE s.approved_at IS NOT NULL AND s.status IN ('pending','preparing','creating','provider_created'))::int AS pending,count(*) FILTER(WHERE s.status IN ('blocked','error','unknown'))::int AS exceptions,count(*) FILTER(WHERE s.status IN ('label_created','sandbox_ready'))::int AS labels,count(*) FILTER(WHERE s.status='in_transit')::int AS transit FROM ssc_checkouts c LEFT JOIN ssc_order_shipping s ON s.session_id=c.session_id WHERE c.status='paid'`,
+ db`SELECT count(*) FILTER(WHERE s.status IS NULL OR s.approved_at IS NULL)::int AS review,count(*) FILTER(WHERE s.approved_at IS NOT NULL AND s.status IN ('pending','preparing','creating','provider_created'))::int AS pending,count(*) FILTER(WHERE s.status IN ('blocked','error','unknown'))::int AS exceptions,count(*) FILTER(WHERE s.status IN ('label_created','sandbox_ready'))::int AS labels,count(*) FILTER(WHERE s.status='in_transit')::int AS transit FROM ssc_checkouts c LEFT JOIN ssc_order_shipping s ON s.session_id=c.session_id WHERE c.status='paid' AND c.session_id=ANY(${orders.map(row=>String(row.session_id))}::text[])`,
  db`SELECT coalesce(c.name,i.details->>'name','Member suggestion') AS name,coalesce(c.grade,i.details->>'grade','') AS grade,i.target_month,count(*)::int AS votes FROM ssc_grail_interests i LEFT JOIN ssc_grail_candidates c ON c.id=i.candidate_id WHERE i.active AND i.target_month=${grailCycle().next} GROUP BY coalesce(c.name,i.details->>'name','Member suggestion'),coalesce(c.grade,i.details->>'grade',''),i.target_month ORDER BY votes DESC LIMIT 10`,
  ]);
  const summary=tradeSummary(trades);
  return {products:catalog.products.map(card=>({slug:card.slug,name:card.name,grade:card.grade,image:card.image})),canonical:Object.fromEntries(catalog.units.map(unit=>[unit.slug,unit.productSlug])),stock:stock.map(row=>({slug:String(row.product_slug),status:String(row.status),units:Number(row.units)})),trade:{active:summary.active.length,pendingCents:summary.pendingCents,availableCents:Number(credit[0].cents),submitted:trades.filter(t=>t.state!=="draft"&&Date.parse(t.createdAt)>=range.from&&Date.parse(t.createdAt)<range.to).length},shipping:{review:Number(shipping[0].review),pending:Number(shipping[0].pending),exceptions:Number(shipping[0].exceptions),labels:Number(shipping[0].labels),transit:Number(shipping[0].transit)},grails:grails.map(row=>({name:String(row.name),grade:String(row.grade),month:String(row.target_month),votes:Number(row.votes)}))};
 }
 async function buildAnalytics(range:AnalyticsRange){
- const sources=await Promise.allSettled([paymentSales(range),memberships(range),operations(range),traffic(range)]);
+ const orderScope=await currentInventoryOrders().then(value=>({value,error:null}),error=>({value:null,error}));
+ const scopedOrders=()=>{if(orderScope.error||!orderScope.value)throw orderScope.error||Error("Inventory orders unavailable");return orderScope.value;};
+ const sources=await Promise.allSettled([Promise.resolve().then(()=>paymentSales(range,scopedOrders())),memberships(range),Promise.resolve().then(()=>operations(range,scopedOrders())),traffic(range)]);
  const sales=sources[0].status==="fulfilled"?sources[0].value:null,members=sources[1].status==="fulfilled"?sources[1].value:null,ops=sources[2].status==="fulfilled"?sources[2].value:null,usage=sources[3].status==="fulfilled"?sources[3].value:null;
  const warnings=sources.flatMap((source,index)=>source.status==="rejected"?[`${["Sales","Memberships","Operations","Website activity"][index]} could not load. Refresh to retry.`]:[]);
  const cards=new Map<string,{slug:string;name:string;views:number;adds:number;units:number;revenue:number;available:number;listed:boolean}>();
  for(const product of ops?.products||[])cards.set(product.slug,{slug:product.slug,name:product.name,views:0,adds:0,units:0,revenue:0,listed:true,available:ops!.stock.filter(s=>s.slug===product.slug&&s.status==="available").reduce((n,s)=>n+s.units,0)});
  for(const row of usage?.cards||[]){const card=cards.get(row.slug);if(card){card.views+=row.views;card.adds+=row.adds;}}
- for(const sale of sales?.sales||[]){if(sale.at<range.from||sale.at>=range.to)continue;for(const item of sale.items){const slug=ops?.canonical[item.slug]||item.slug;let card=cards.get(slug);if(!card){card={slug,name:item.name,views:0,adds:0,units:0,revenue:0,available:0,listed:false};cards.set(slug,card);}card.units++;card.revenue+=item.cents;}}
+ for(const sale of sales?.sales||[]){if(sale.at<range.from||sale.at>=range.to)continue;for(const item of sale.items){const slug=ops?.canonical[item.slug]||item.slug;const card=cards.get(slug);if(card){card.units++;card.revenue+=item.cents;}}}
  const daily=Array.from({length:range.days},(_,i)=>{const at=range.from+i*dayMs,values=summarizeSales(sales?.sales||[],at,at+dayMs);return {day:new Date(at).toISOString().slice(0,10),netCents:values.netCents,cardCents:values.cardCents,membershipCents:values.membershipCents};});
  const inventory=ops?{available:ops.stock.filter(s=>s.status==="available").reduce((n,s)=>n+s.units,0),reserved:ops.stock.filter(s=>s.status==="reserved").reduce((n,s)=>n+s.units,0),sold:ops.stock.filter(s=>s.status==="sold").reduce((n,s)=>n+s.units,0)}:null;
  return {range,updatedAt:new Date().toISOString(),sales:sales?{current:sales.current,previous:sales.previous,unverified:sales.unverified}:null,members,traffic:usage?{...usage,cards:undefined}:null,trade:ops?.trade||null,shipping:ops?.shipping||null,grails:ops?.grails||[],grailMonth:grailCycle().next,inventory,cards:[...cards.values()],daily,warnings};

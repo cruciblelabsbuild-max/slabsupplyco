@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {analyticsRange,summarizeSales,validUsage,dayMs,type AnalyticsSale} from "../lib/analytics-core";
+import {analyticsRange,summarizeSales,validUsage,matchesInventoryOrder,dayMs,type AnalyticsSale} from "../lib/analytics-core";
 import {summarizeMemberInterests} from "../lib/member-interest-summary";
 test("analytics ranges include the final day and compare an equally long prior period",()=>{
  const range=analyticsRange("2026-11-01","2026-11-07",new Date("2026-11-27T12:00:00Z"));
@@ -24,4 +24,12 @@ test("usage ingestion accepts only known events and non-sensitive paths",()=>{
 test("member interests count people rather than repeated mentions and group consistent themes",()=>{
  const result=summarizeMemberInterests([{favoritePokemon:"Gengar, gengar & Snorlax",collectingFocus:"Japanese vintage Japanese promos"},{favoritePokemon:"gengar",collectingFocus:"PSA 10 illustration rares and 151"},{}]);
  assert.deepEqual(result.favorites,[{name:"Gengar",count:2},{name:"Snorlax",count:1}]);assert.equal(result.completed,2);assert.equal(result.total,3);assert.equal(result.themes.find(t=>t.name==="Japanese cards")?.count,1);assert.equal(result.themes.find(t=>t.name==="Illustration rares")?.count,1);
+});
+
+test("sales require the exact inventory-backed units, excluding retired and partial orders",()=>{
+ assert.equal(matchesInventoryOrder(["launch-one","launch-two"],["launch-two","launch-one"]),true);
+ assert.equal(matchesInventoryOrder(["retired-card"],["launch-one"]),false);
+ assert.equal(matchesInventoryOrder(["launch-one"],["launch-one","launch-two"]),false);
+ assert.equal(matchesInventoryOrder(["launch-one","launch-one"],["launch-one","launch-two"]),false);
+ assert.equal(matchesInventoryOrder([],[]),false);
 });

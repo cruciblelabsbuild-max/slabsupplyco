@@ -22,3 +22,8 @@ export function validUsage(body:Record<string,unknown>){
  if(!/^\/(?:$|shop(?:\/(?:launch|inventory|selection)-[a-z0-9-]+)?$|drops$|trade-ins$|join$|checkout$|membership(?:\/welcome)?$|promise$|sign-in$|sign-up$|account(?:\/(?:profile|orders))?$)/.test(body.path))return false;
  return body.event!=="bag_add"||typeof body.slug==="string"&&/^(?:launch|inventory|selection)-[a-z0-9-]{1,140}$/.test(body.slug);
 }
+
+/** An order must contain every sold unit exactly once, not merely a matching card name. */
+export function matchesInventoryOrder(items:string[],soldUnits:string[]){
+ return items.length>0&&items.length===soldUnits.length&&new Set(items).size===items.length&&new Set(soldUnits).size===soldUnits.length&&items.every(slug=>soldUnits.includes(slug));
+}
