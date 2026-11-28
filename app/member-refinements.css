@@ -55,3 +55,9 @@
 .profile-sheet .profile-email-choice{padding-block:12px}
 .profile-sheet .profile-email-preferences>p{max-width:none;margin:0;line-height:1.7}
 .profile-sheet .member-payment-section>div:first-child>p{margin-bottom:0}
+
+/* Profile tabs share one heading above their content. */
+.profile-sheet :is(.profile-membership,.member-profile-section,.member-payment-section){grid-template-columns:minmax(0,1fr);gap:18px}
+.profile-sheet :is(.profile-membership,.member-payment-section)>div,.profile-sheet #shipping>div{min-width:0;max-width:680px}
+.profile-sheet .settings-save,.profile-sheet .profile-email-preferences{grid-column:1}
+.profile-sheet .member-profile-save:not(:empty){padding-left:0}
