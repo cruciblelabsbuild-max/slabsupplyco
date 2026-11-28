@@ -6,8 +6,8 @@ import {sendingAllowed,unsubscribeToken,tokenOwner,verifyResendWebhook} from '..
 import {stripeEmailEvent} from '../lib/email/events';
 import type Stripe from 'stripe';
 const content={name:'Alex <script>',reference:'TRADE-ABC',amountCents:18500,balanceCents:26500,totalCents:10000,endDate:'November 20, 2027',date:'December 1, 7 PM EST',ctaUrl:'https://www.slabsupply.co/account',cards:[{name:'Actual selected card',grade:'PSA 10',image:'/cards/grails/umbreon-vmax-215.png',paidCents:10000,retailCents:12000}]};
-test('exactly ten branded templates with matching subject, category, HTML and plaintext',()=>{
- assert.equal(emailTypes.length,11);
+test('all branded templates with matching subject, category, HTML and plaintext',()=>{
+ assert.equal(emailTypes.length,25);
  for(const type of emailTypes){const result=renderEmail(type,content,{unsubscribeUrl:promotional(type)?'https://www.slabsupply.co/api/email/unsubscribe?token=fixture':undefined});assert.equal(result.subject,definitions[type].subject);assert.ok(result.html.includes('/email/logo.png'));assert.ok(result.html.includes(definitions[type].cta));assert.ok(result.text.includes(definitions[type].cta));assert.ok(result.text.includes(`${definitions[type].category}@slabsupply.co`));assert.ok(result.html.includes('viewport'));assert.ok(!result.html.includes('<script>'));assert.equal(result.html.includes('Unsubscribe'),promotional(type));}
 });
 test('preview and development cannot send even if a flag is accidentally enabled',()=>{
@@ -24,11 +24,11 @@ test('delivery webhook verifies exact body, signature and replay window',()=>{
 test('welcome only comes from a successful initial paid membership invoice',()=>{
  const event={type:'invoice.paid',data:{object:{id:'in_fixture',status:'paid',amount_paid:14900,billing_reason:'subscription_create',parent:{subscription_details:{subscription:'sub_fixture',metadata:{clerk_user_id:'user_fixture',membership:'founding-annual'}}}}}} as unknown as Stripe.Event;
  assert.equal(stripeEmailEvent(event)?.id,'membership:sub_fixture');
- const invoice=event.data.object as Stripe.Invoice;invoice.amount_paid=0;assert.equal(stripeEmailEvent(event),null);invoice.amount_paid=14900;invoice.billing_reason='subscription_cycle';assert.equal(stripeEmailEvent(event),null);event.type='checkout.session.completed';assert.equal(stripeEmailEvent(event),null);
+ const invoice=event.data.object as Stripe.Invoice;invoice.amount_paid=0;assert.equal(stripeEmailEvent(event),null);invoice.amount_paid=14900;invoice.billing_reason='subscription_cycle';assert.equal(stripeEmailEvent(event)?.type,'membership_renewed');event.type='checkout.session.completed';assert.equal(stripeEmailEvent(event),null);
 });
-test('cancellation is deduplicated across scheduling and deletion',()=>{
+test('scheduled cancellation deduplicates and final expiration has one distinct notice',()=>{
  const event={type:'customer.subscription.updated',data:{object:{id:'sub_fixture',canceled_at:100,cancel_at_period_end:true,status:'active',metadata:{clerk_user_id:'user_fixture',membership:'founding-annual'}}}} as unknown as Stripe.Event;
- const scheduled=stripeEmailEvent(event);event.type='customer.subscription.deleted';(event.data.object as Stripe.Subscription).status='canceled';assert.equal(stripeEmailEvent(event)?.id,scheduled?.id);
+ const scheduled=stripeEmailEvent(event);event.type='customer.subscription.deleted';(event.data.object as Stripe.Subscription).status='canceled';const ended=stripeEmailEvent(event);assert.equal(ended?.type,'membership_ended');assert.notEqual(ended?.id,scheduled?.id);event.type='customer.subscription.updated';assert.equal(stripeEmailEvent(event)?.id,ended?.id);
 });
 test('cancellation accurately preserves paid-through access',()=>{assert.match(renderEmail('membership_cancelled',content).text,/benefits through November 20, 2027/);assert.match(renderEmail('membership_cancelled',{...content,endDate:undefined}).text,/has ended/);});
 test('transactional links reject unsafe protocols',()=>{assert.throws(()=>renderEmail('trade_label',{...content,ctaUrl:'javascript:alert(1)'}));});

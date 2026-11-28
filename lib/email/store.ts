@@ -5,6 +5,7 @@ export function ensureEmail(){return ready||=(async()=>{const db=inventoryDb();a
  db`SELECT pg_advisory_xact_lock(hashtextextended('ssc-email-schema',0))`,
  db`CREATE TABLE IF NOT EXISTS ssc_email_config(key text PRIMARY KEY,value text NOT NULL)`,
  db`INSERT INTO ssc_email_config(key,value) VALUES('started_at',now()::text) ON CONFLICT DO NOTHING`,
+ db`INSERT INTO ssc_email_config(key,value) VALUES('workflow_v2_started_at',now()::text) ON CONFLICT DO NOTHING`,
  db`CREATE TABLE IF NOT EXISTS ssc_email_outbox(id text PRIMARY KEY,type text NOT NULL,user_id text NOT NULL,source jsonb NOT NULL,status text NOT NULL DEFAULT 'pending',attempts integer NOT NULL DEFAULT 0,next_attempt_at timestamptz NOT NULL DEFAULT now(),lease_at timestamptz,first_attempt_at timestamptz,request jsonb,resend_id text UNIQUE,last_error text,created_at timestamptz NOT NULL DEFAULT now(),sent_at timestamptz)`,
  db`CREATE INDEX IF NOT EXISTS ssc_email_queue ON ssc_email_outbox(status,next_attempt_at)`,
  db`CREATE TABLE IF NOT EXISTS ssc_email_preferences(user_id text PRIMARY KEY,grails boolean NOT NULL DEFAULT false,updated_at timestamptz NOT NULL DEFAULT now())`,
