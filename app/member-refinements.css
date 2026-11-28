@@ -22,3 +22,36 @@
 .trade-submission-notice{display:flex;align-items:center;gap:10px;padding:12px 16px;margin-block:0 20px;background:#edf0e8;border:1px solid var(--line);border-radius:5px;font:400 12px/1.6 Manrope,sans-serif}.trade-submission-notice>svg{flex-shrink:0}.trade-submission-notice button{border:0;background:none;color:inherit;display:grid;place-items:center;width:28px;height:28px;margin-left:auto;cursor:pointer}
 
 @media(min-width:761px) and (max-width:1100px){.member-home-metrics dt{min-height:36px}}
+
+/* Keep account controls consistent without changing the profile layout. */
+.profile-section-nav button{font-size:12px;min-height:44px}
+.profile-sheet .member-profile-form label{font:500 12px/1.5 Manrope,sans-serif;letter-spacing:0;text-transform:none}
+.profile-sheet .member-address-fields input{height:44px;min-height:44px;padding:10px 12px;font:400 14px/1.6 Manrope,sans-serif}
+.profile-sheet .member-collecting-fields input,.profile-sheet .member-collecting-fields textarea{margin-top:0}
+.profile-sheet .member-address-fields label,.profile-sheet .member-collecting-fields label{gap:9px;min-width:0}
+.profile-sheet .button{font-size:12px;max-width:100%;padding-block:12px;line-height:1.5}
+.profile-sheet .button svg,.profile-sheet .saved-payment-cards svg,.profile-membership-status svg{flex-shrink:0}
+.profile-email-preferences{grid-column:2;max-width:460px;padding-top:20px;border-top:1px solid var(--line)}
+.profile-sheet .profile-email-choice{display:flex;flex-direction:row;align-items:flex-start;gap:10px;min-height:44px;cursor:pointer;font-weight:400}
+.profile-sheet .profile-email-choice input[type=checkbox]{appearance:auto;flex:0 0 16px;width:16px;height:16px;min-height:16px;margin:2px 0 0;padding:0;border-radius:3px;accent-color:var(--forest);box-shadow:none;cursor:pointer}
+.profile-email-preferences p{margin:8px 0 0;font:400 12px/1.7 Manrope,sans-serif;color:var(--muted)}
+.profile-address-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:4px}
+.profile-sheet .member-profile-save:not(:empty){padding-left:218px}
+.profile-sheet .member-profile-save>span{font-size:12px}
+.profile-sheet .saved-payment-cards strong{font-size:13px}
+.profile-sheet .saved-payment-cards small,.profile-sheet .payment-card-note{font-size:12px;line-height:1.7}
+.profile-sheet .member-payment-section>div>p{margin:12px 0 20px}
+.profile-sheet .member-payment-section .payment-card-note{margin:15px 0 0}
+.profile-sheet .member-address-fields .club-form-row{gap:14px}
+.profile-sheet .club-form-error{overflow-wrap:anywhere}
+@media(max-width:760px){
+ .profile-email-preferences{grid-column:1}
+ .profile-sheet .member-profile-save:not(:empty){padding-left:0}
+ .profile-sheet .member-address-fields input{font-size:16px}
+}
+.profile-sheet .profile-membership .club-text-link{font-size:12px;line-height:1.6;margin-top:8px;padding-block:10px;min-height:44px}
+.profile-sheet .membership-cancel-dialog p{font-size:14px;line-height:1.8}
+.profile-sheet .member-profile-section:first-child{border-top:0}
+.profile-sheet .profile-email-choice{padding-block:12px}
+.profile-sheet .profile-email-preferences>p{max-width:none;margin:0;line-height:1.7}
+.profile-sheet .member-payment-section>div:first-child>p{margin-bottom:0}
