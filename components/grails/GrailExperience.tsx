@@ -1,11 +1,12 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- Reuse the site’s normalized local card assets. */
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {ArrowRight,ArrowLeft,Check,Plus,X} from "lucide-react";
 import GradedCardImage from "../club/GradedCardImage";
 import GrailDiscovery from "./GrailDiscovery";
+import {nextMonthlyGrailRelease} from "../../lib/grail-release";
+import {grailDateLabel,grailMonthLabel} from "../../lib/grail-presentation";
 import {grailCycle} from "../../lib/grail-cycle";
 import type {GrailCandidate,GrailDrop,GrailInterest} from "../../lib/grail-data";
 import styles from "./grails.module.css";
@@ -15,17 +16,18 @@ async function save(month:string,input:Record<string,unknown>):Promise<GrailInte
  if(!response.ok||!data.interest)throw Error(data.message||"Your interest could not be saved. Please try again.");
  return data.interest;
 }
-export default function GrailExperience({month,monthLabel,drop,candidates,interests,active,unavailable=false,now,seen=[],reminders=false}:{month:string;monthLabel:string;drop:GrailDrop|null;candidates:GrailCandidate[];interests:GrailInterest[];active:boolean;unavailable?:boolean;now:string;seen?:string[];reminders?:boolean}){
+export default function GrailExperience({month,drop,candidates,interests,active,unavailable=false,now,seen=[]}:{month:string;drop:GrailDrop|null;candidates:GrailCandidate[];interests:GrailInterest[];active:boolean;unavailable?:boolean;now:string;seen?:string[]}){
  const router=useRouter(),[clock,setClock]=useState(now),refreshed=useRef("");
  useEffect(()=>{const timer=setInterval(()=>setClock(new Date().toISOString()),1000);return()=>clearInterval(timer);},[]);
  useEffect(()=>{const current=grailCycle(new Date(clock)).next;if(current!==month&&refreshed.current!==current){refreshed.current=current;router.refresh();}},[clock,month,router]);
  useEffect(()=>{if(drop&&drop.starts_at&&Date.parse(clock)>=Date.parse(drop.starts_at)&&Date.parse(now)<Date.parse(drop.starts_at)&&refreshed.current!==drop.starts_at){refreshed.current=drop.starts_at;router.refresh();}},[clock,drop,now,router]);
+ const releaseDate=drop?.starts_at||nextMonthlyGrailRelease(new Date(clock)).startsAt;
  return <div className={`section-shell ${styles.page}`}>
-  <header className={styles.intro}><p className="eyebrow">Monthly grail drops</p><h1>The cards you’ve<br/><em>been waiting for.</em></h1><p>A curated selection of standout graded Pokémon cards, available exclusively to Slab Supply members at member pricing.</p></header>
-  <GrailDiscovery key={`${drop?.month||"calendar"}:${seen.join("|")}`} drop={drop} now={clock} active={active} seen={seen} reminders={reminders} unavailable={unavailable}/>
-  <section className={styles.future} aria-labelledby="next-grails" id="interests"><header className={styles.futureHeading}><div><p className="eyebrow">Help choose what’s next</p><h2 id="next-grails">Help choose <em>{monthLabel}’s grails.</em></h2><p className={styles.votingRules}>Tell us which cards you’d love to see next month. Your picks help shape what we source.</p></div></header>
+  <header className={styles.intro}><p className="eyebrow">Monthly grail drops</p><h1>The cards you’ve<br/><em>been waiting for.</em></h1><p>A curated selection of standout graded Pokémon cards, available exclusively to Slab Supply members at member pricing.</p><p className={styles.logistics}>Monthly releases on the 25th · Next release {grailDateLabel(releaseDate)}</p></header>
+  <GrailDiscovery key={`${drop?.month||"calendar"}:${seen.join("|")}`} drop={drop} now={clock} active={active} seen={seen} unavailable={unavailable}/>
+  <section className={styles.future} aria-labelledby="next-grails" id="interests"><header className={styles.futureHeading}><div><h2 id="next-grails">Your next <em>grail.</em></h2><p className={styles.votingRules}>Vote for the cards you’d like us to find.</p></div></header>
    {!active&&!unavailable&&<p className={styles.access}>An active membership gives you a say in the next drop. <Link href="/join">Become a member<ArrowRight size={13}/></Link></p>}
-   <div className={styles.singleVote}><TierCarousel key={month} label="Member picks" cards={candidates} month={month} interests={interests} enabled={active&&!unavailable}/></div>
+   <div className={styles.voteShelf}><TierCarousel key={month} label="Member picks" cards={candidates} month={month} interests={interests} enabled={active&&!unavailable}/></div>
    {!candidates.length&&active&&!unavailable&&<p className={styles.noCandidates}>Have a particular card in mind? Suggest it below.</p>}
    {active&&!unavailable&&<Suggestions key={month} month={month} initial={interests.filter(i=>i.details&&i.active)}/>}
    <p className={styles.disclaimer}>Member picks help guide sourcing. Final cards, prices, and availability may vary.</p>
@@ -34,12 +36,21 @@ export default function GrailExperience({month,monthLabel,drop,candidates,intere
 }
 function CandidateArt({card}:{card:GrailCandidate}){
  const image=card.image==="/cards/charizard-151-psa10-normalized.webp"?"/cards/grails/charizard-151.webp":card.image==="/cards/pikachu-grey-felt-psa10-normalized.webp"?"/cards/grails/pikachu-grey-felt.webp":card.image;
- return image.startsWith("/cards/grails/")?<GradedCardImage image={image} name={card.name} grade={card.grade} grader={card.grade.split(" ")[0]}/>:<img src={card.image} alt={`${card.name}, target ${card.grade}`}/>;
+ return <GradedCardImage image={image} name={card.name} grade={card.grade} grader={card.grade.split(" ")[0]}/>;
 }
 function TierCarousel({label,cards,month,interests,enabled}:{label:string;cards:GrailCandidate[];month:string;interests:GrailInterest[];enabled:boolean}){
- const [index,setIndex]=useState(0),touch=useRef<{x:number;y:number}|null>(null);
- function move(direction:number){setIndex(current=>Math.max(0,Math.min(cards.length-1,current+direction)));}
- return <section className={styles.tier} aria-label={`${label} grail options`} aria-roledescription="carousel" tabIndex={0} onKeyDown={e=>{if((e.target as HTMLElement).closest("input,textarea,summary"))return;const next=e.key==="ArrowLeft"?Math.max(0,index-1):e.key==="ArrowRight"?Math.min(cards.length-1,index+1):e.key==="Home"?0:e.key==="End"?cards.length-1:-1;if(next>=0){e.preventDefault();setIndex(next);}}}><header className={styles.tierHeading}><h3>{label}</h3><div><span aria-live="polite">{cards.length?index+1:0} of {cards.length}</span><button type="button" onClick={()=>move(-1)} disabled={index===0} aria-label={`Previous ${label} candidate`}><ArrowLeft size={15}/></button><button type="button" onClick={()=>move(1)} disabled={index>=cards.length-1} aria-label={`Next ${label} candidate`}><ArrowRight size={15}/></button></div></header><div className={styles.tierViewport} onTouchStart={e=>{if((e.target as HTMLElement).closest("button,input,textarea,summary")){touch.current=null;return;}const point=e.touches[0];touch.current={x:point.clientX,y:point.clientY};}} onTouchEnd={e=>{const start=touch.current;touch.current=null;if(!start)return;const point=e.changedTouches[0],dx=point.clientX-start.x,dy=point.clientY-start.y;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))move(dx<0?1:-1);}} onTouchCancel={()=>{touch.current=null;}} onDragStart={e=>e.preventDefault()}><div className={styles.tierTrack} style={{transform:`translateX(-${index*100}%)`}}>{cards.map((card,i)=><div className={styles.tierSlide} key={card.id} aria-hidden={i!==index} inert={i!==index}><Candidate card={card} month={month} initial={interests.find(item=>item.candidate_id===card.id)} enabled={enabled}/></div>)}</div></div>{!cards.length&&<p className={styles.noCandidates}>{enabled?"Suggest a card below.":"No candidates are listed for this range."}</p>}</section>;
+ const track=useRef<HTMLDivElement>(null),[index,setIndex]=useState(0),[visible,setVisible]=useState(3);
+ useEffect(()=>{
+  const element=track.current;if(!element)return;
+  const update=()=>{const first=element.firstElementChild as HTMLElement|null;if(!first)return;const gap=parseFloat(getComputedStyle(element).columnGap)||0,step=first.offsetWidth+gap;setVisible(Math.max(1,Math.floor((element.clientWidth+gap)/step+.02)));setIndex(Math.max(0,Math.round(element.scrollLeft/step)));};
+  update();const observer=new ResizeObserver(update);observer.observe(element);element.addEventListener('scroll',update,{passive:true});return()=>{observer.disconnect();element.removeEventListener('scroll',update);};
+ },[cards.length]);
+ function go(position:number){const element=track.current,first=element?.firstElementChild as HTMLElement|null;if(!element||!first)return;const gap=parseFloat(getComputedStyle(element).columnGap)||0;const target=Math.max(0,Math.min(Math.max(0,cards.length-visible),position));element.scrollTo({left:target*(first.offsetWidth+gap),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
+ return <section className={styles.voteCarousel} aria-label={`${label} grail options`} aria-roledescription="carousel" tabIndex={0} onKeyDown={e=>{if((e.target as HTMLElement).closest('button,input,textarea,summary,a'))return;if(e.key==='ArrowLeft'){e.preventDefault();go(index-visible);}else if(e.key==='ArrowRight'){e.preventDefault();go(index+visible);}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(cards.length);}}}>
+  <header className={styles.voteControls}><p>{grailMonthLabel(month)} voting</p><div><span aria-live="polite">{cards.length?visible===1?`${Math.min(index+1,cards.length)} of ${cards.length}`:`${Math.min(index+1,cards.length)}–${Math.min(index+visible,cards.length)} of ${cards.length}`:'0 cards'}</span><button type="button" onClick={()=>go(index-visible)} disabled={index===0} aria-label={`Previous ${label} candidates`}><ArrowLeft size={16}/></button><button type="button" onClick={()=>go(index+visible)} disabled={index>=cards.length-visible} aria-label={`Next ${label} candidates`}><ArrowRight size={16}/></button></div></header>
+  <div ref={track} className={styles.voteTrack}>{cards.map(card=><div className={styles.voteSlide} key={card.id}><Candidate card={card} month={month} initial={interests.find(item=>item.candidate_id===card.id)} enabled={enabled}/></div>)}</div>
+  {!cards.length&&<p className={styles.noCandidates}>{enabled?'Suggest a card below.':'No cards are listed for this vote.'}</p>}
+ </section>;
 }
 
 function Candidate({card,month,initial,enabled}:{card:GrailCandidate;month:string;initial?:GrailInterest;enabled:boolean}){

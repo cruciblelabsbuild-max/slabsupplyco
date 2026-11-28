@@ -28,3 +28,33 @@
 .future{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:28px 0 0;margin-top:40px}.singleVote .candidateBody .meta{min-height:0}.singleVote .candidateBody h3{min-height:0}
 
 @media(max-width:640px){.singleVote .candidateArt>div{width:170px}}
+
+/* A native, multi-card shelf: same browsing rhythm as the homepage. */
+.intro>p.logistics{font:400 10px/1.7 Manrope,sans-serif;color:var(--muted);max-width:none;margin-top:14px}
+.futureHeading{margin-bottom:20px}.futureHeading h2{margin:0}.futureHeading h2 em{display:inline}.futureHeading .votingRules{font-size:12px;line-height:1.7;margin:12px 0 0;color:var(--muted)}
+.voteCarousel{min-width:0}.voteCarousel:focus-visible{outline:1px solid var(--coral);outline-offset:4px}
+.voteControls{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:18px}
+.voteControls>p{font:600 9px/1.6 Manrope,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
+.voteControls>div{display:flex;align-items:center;gap:9px}
+.voteControls span{font:400 10px/1.5 Manrope,sans-serif;color:var(--muted);margin-right:6px}
+.voteControls button{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--line);border-radius:50%;background:none;color:var(--forest);cursor:pointer;transition:background .2s,color .2s}
+.voteControls button:hover:not(:disabled){background:var(--forest);color:var(--paper)}
+.voteControls button:disabled{opacity:.3}
+.voteTrack{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 40px)/3);grid-template-rows:repeat(6,auto);gap:0 20px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-inline:contain;padding-bottom:3px}
+.voteTrack::-webkit-scrollbar{display:none}
+.voteSlide{display:grid;grid-template-rows:subgrid;grid-row:span 6;min-width:0;scroll-snap-align:start}
+.voteShelf .candidate{display:grid;grid-template-rows:subgrid;grid-row:span 6;min-width:0;border:0;padding:0}
+.voteShelf .candidateBody,.voteShelf .candidate[data-selected=true] .candidateBody{display:contents}
+.voteShelf .candidateArt{aspect-ratio:4/5;border:1px solid rgba(48,50,92,.1);border-radius:0;padding:0;max-height:none;background:#eee9e0}
+.voteShelf .candidateArt>div{width:78%;max-width:340px;height:auto;max-height:none;aspect-ratio:.65;transition:transform .25s ease}
+.voteShelf .candidateArt>div img{height:100%;width:100%;max-height:none;object-fit:contain;filter:none}
+.voteShelf .meta{min-height:0;font-size:8px;margin:17px 0 8px}
+.voteShelf .candidate h3{font:600 23px/1.16 Georgia,serif;letter-spacing:-.035em;min-height:0;margin:0 0 9px}
+.voteShelf .targetGrade{margin:0 0 18px;font-size:10px}
+.voteShelf .voteActions{min-height:0}
+.voteShelf .interestButton{width:100%;min-width:0;min-height:45px}
+.voteShelf .withdraw{margin:10px auto 0}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){.voteShelf .candidate:hover .candidateArt>div{transform:translateY(-4px)}}
+@media(max-width:1000px){.voteTrack{grid-auto-columns:calc((100% - 20px)/2)}}
+@media(max-width:560px){.voteTrack{grid-auto-columns:85%;gap:0 16px}.voteShelf .candidate h3{font-size:23px}.voteShelf .candidateArt{aspect-ratio:4/5}.intro>p.logistics{font-size:9px}.voteControls{margin-bottom:15px}}
+@media(prefers-reduced-motion:reduce){.voteControls button,.voteShelf .candidateArt>div{transition:none}}
