@@ -18,7 +18,8 @@ export default function GrailDiscovery({drop,now,active,seen,unavailable}:Props)
  const replaying=useRef(false);
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null),revealButton=useRef<HTMLButtonElement>(null),cardTitle=useRef<HTMLHeadingElement>(null);
  const bag=useBag(),card=drop?.cards[index],release=drop?.starts_at?{month:drop.month,startsAt:drop.starts_at}:nextMonthlyGrailRelease(new Date(now));
- const remaining=countdown(release.startsAt,new Date(now)),hasLaunched=Date.parse(now)>=Date.parse(release.startsAt);
+ const nextRelease=nextMonthlyGrailRelease(new Date(now));
+ const remaining=countdown(nextRelease.startsAt,new Date(now));
  const revealed=!!card&&(opened.includes(card.slug)||phase==='open');
  const state=card&&drop?grailCardState(drop,card,new Date(now),bag.stock.find(s=>s.slug===card.slug)?.status||card.stock):'unavailable';
  useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);},[]);
@@ -31,17 +32,16 @@ export default function GrailDiscovery({drop,now,active,seen,unavailable}:Props)
  }
  function reveal(){
   if(!card||phase==='opening')return;
-  const finish=()=>{setOpened(current=>current.includes(card.slug)?current:[...current,card.slug]);setPhase('open');setLetterOpen(true);void remember(card.slug);cardTitle.current?.focus({preventScroll:true});};
+  const finish=()=>{setOpened(current=>current.includes(card.slug)?current:[...current,card.slug]);setPhase('open');void remember(card.slug);cardTitle.current?.focus({preventScroll:true});};
   if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return;}
   setPhase('opening');timer.current=setTimeout(finish,2200);
  }
  return <section className={styles.discovery} aria-labelledby="current-grails">
-  <header className={styles.heading}>
-   <h2 id="current-grails">{grailMonthLabel(release.month)}’s grail.</h2>
-  </header>
+  {(unavailable||!card)&&<header className={styles.heading}><h2 id="current-grails">{grailMonthLabel(release.month)}’s grail.</h2></header>}
   {unavailable?<p className={styles.notice} role="status">Release details couldn’t load. Please refresh to try again.</p>:card?<>
    <div className={styles.feature} data-revealed={revealed}>
-{!unavailable&&<div className={styles.countdown} role="timer" aria-live="off" aria-label={hasLaunched?'Release time reached':`Countdown to ${grailDateLabel(release.startsAt)}`}><span>{hasLaunched?'The drop':'Opens in'}</span>{hasLaunched?<strong className={styles.liveLabel}>{state==='live'?'Available now':state==='sold-out'?'Sold out':state==='reserved'?'In checkout':state==='ended'?'Drop closed':'Release day'}</strong>:<dl>{Object.entries(remaining).map(([label,value])=><div key={label}><dd>{String(value).padStart(2,'0')}</dd><dt><span aria-hidden="true">{label[0]}</span><span className="sr-only">{label}</span></dt></div>)}</dl>}</div>}
+    <header className={styles.heading}><h2 id="current-grails">{grailMonthLabel(release.month)}’s grail.</h2></header>
+<div className={styles.countdown} role="timer" aria-live="off" aria-label={`Countdown to ${grailDateLabel(nextRelease.startsAt)}`}><span>Next drop in</span><dl>{Object.entries(remaining).map(([label,value])=><div key={label}><dd>{String(value).padStart(2,'0')}</dd><dt><span aria-hidden="true">{label[0]}</span><span className="sr-only">{label}</span></dt></div>)}</dl></div>
     <div className={styles.art} data-phase={revealed?'open':phase}>
      <div className={styles.card} aria-hidden={!revealed&&phase!=='opening'}><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grade.split(' ')[0]} eager/></div>
      {!revealed&&<button ref={revealButton} className={styles.revealButton} onClick={reveal} disabled={phase==='opening'} aria-label={`Discover ${grailMonthLabel(release.month)}’s grail`}>
@@ -52,13 +52,13 @@ export default function GrailDiscovery({drop,now,active,seen,unavailable}:Props)
     </div>
     <div className={styles.story}>
      {revealed?<><p className={styles.meta}>{[card.year,card.set,card.grade].filter(Boolean).join(' · ')}</p><h3 ref={cardTitle} tabIndex={-1}>{card.name}</h3>
-      <p className={styles.excerpt}>{card.description?.split('\n\n')[0]||'A card chosen for the artwork, the history, and the feeling of finding a new favorite.'}</p>
-      <button ref={readLetterButton} className={styles.readLetter} onClick={()=>setLetterOpen(true)}><MailOpen size={22} strokeWidth={1.2}/><span>Read our letter<span>A note to our members</span></span><ArrowRight size={17}/></button>
+      <div className={styles.letterPreview}><p className={styles.previewSalutation}>Dear members,</p><p className={styles.excerpt}>{card.description?.split('\n\n')[0]||'A card chosen for the artwork, the history, and the feeling of finding a new favorite.'}</p></div>
+      <button ref={readLetterButton} className={styles.readLetter} onClick={()=>setLetterOpen(true)}><MailOpen size={22} strokeWidth={1.2}/><span>Read our letter<span>From the Slab Supply Co. team</span></span><ArrowRight size={17}/></button>
       <div className={styles.cardActions}>
       {!drop.preview_only&&<LaunchCardPrices slug={card.slug} retail={card.retail} member={card.member}/>}
       {state==='live'?(active?<button className="button" onClick={()=>bag.add(card.slug)}>{bag.slugs.includes(card.slug)?'View bag':'Add to bag'}<ArrowRight size={16}/></button>:<Link className="button" href="/join">Become a member<ArrowRight size={16}/></Link>):state==='sold-out'?<p className={styles.notice}>This grail has found its collector.</p>:state==='reserved'?<p className={styles.notice}>This grail is in checkout.</p>:state==='ended'?<p className={styles.notice}>This drop has closed.</p>:null}
-      <button className={styles.replay} onClick={()=>{replaying.current=true;setOpened(current=>current.filter(slug=>slug!==card.slug));setPhase('closed');revealButton.current?.focus();}}><RotateCcw size={12}/>Replay reveal</button>
-     </div></>:<div className={styles.invitation}><span className="eyebrow">Why we chose it</span><h3>A card with<br/><em>a story.</em></h3><p>Open this month’s selection and read our letter to members.</p></div>}
+      <button className={styles.replay} onClick={()=>{if(timer.current)clearTimeout(timer.current);replaying.current=true;setOpened(current=>current.filter(slug=>slug!==card.slug));setPhase('closed');revealButton.current?.focus();}}><RotateCcw size={12}/>Replay reveal</button>
+     </div></>:<div className={styles.invitation}><p>Reveal this month’s selection, and read why we chose it.</p></div>}
     </div>
    </div>
    {revealed&&<dialog ref={letterDialog} className={styles.letterDialog} aria-labelledby="grail-letter-title" onClose={()=>{setLetterOpen(false);readLetterButton.current?.focus({preventScroll:true});}} onClick={event=>{const box=event.currentTarget.getBoundingClientRect();if(event.target===event.currentTarget&&(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom))setLetterOpen(false);}}>

@@ -25,7 +25,7 @@
 .singleVote .tier{padding:0;border:0;background:none}.singleVote .tierHeading{min-height:0}.singleVote .tierHeading h3{font-size:18px;width:auto}.singleVote .tierHeading>div{margin-left:auto}.singleVote .candidate{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1fr);align-items:center;gap:32px;border:0;background:none}.singleVote .candidateArt{height:330px;padding:16px;background:#eee9e0}.singleVote .candidateBody,.singleVote .candidate[data-selected=true] .candidateBody{padding:0;max-width:380px}.singleVote .candidate h3{min-height:0;font-size:28px}.singleVote .meta{min-height:0}.singleVote .voteActions{min-height:0}.singleVote .interestButton{width:auto;min-width:190px}.singleVote .candidateArt>div{width:70%;height:auto;max-height:none;max-width:215px}.singleVote .candidateArt>div img{height:100%!important}.singleVote .withdraw{margin-left:0}.singleVote .tierTrack{overflow:visible}.singleVote .tierSlide{align-self:stretch}
 @media(max-width:640px){.singleVote .candidate{grid-template-columns:minmax(0,1fr);gap:20px}.singleVote .candidateArt{height:300px}.singleVote .candidateBody{max-width:none}.singleVote .candidate h3{font-size:25px}.singleVote .interestButton{width:100%}}
 
-.future{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:28px 0 0;margin-top:40px}.singleVote .candidateBody .meta{min-height:0}.singleVote .candidateBody h3{min-height:0}
+.future{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:28px 0 0;margin-top:0}.singleVote .candidateBody .meta{min-height:0}.singleVote .candidateBody h3{min-height:0}
 
 @media(max-width:640px){.singleVote .candidateArt>div{width:170px}}
 
