@@ -1,3 +1,4 @@
+import {collectMemberMarketing} from './marketing';
 import {ensureCredit} from "../store-credit";
 import {matchesStripeMode,matchesStripePhase} from "../stripe-mode";
 import type Stripe from 'stripe';
@@ -97,6 +98,7 @@ export async function collectEmailEvents(){
  SELECT 'order-shipped:'||s.id,'order_shipped',s.user_id,jsonb_build_object('sessionId',s.session_id) FROM ssc_order_shipping s JOIN ssc_checkouts c ON c.id=s.checkout_id WHERE s.status='in_transit' AND c.status='paid' AND s.updated_at>=${start}::timestamptz ON CONFLICT DO NOTHING`;
  await db`INSERT INTO ssc_email_outbox(id,type,user_id,source) SELECT 'credit-refund:'||o.order_id,'order_refunded',o.user_id,jsonb_build_object('sessionId',o.order_id) FROM ssc_credit_orders o JOIN ssc_checkouts c ON c.id=o.checkout_id JOIN ssc_wallet_entries w ON w.id='refund-credit:'||o.order_id WHERE c.status='refunded' AND w.created_at>=${workflowStart}::timestamptz ON CONFLICT DO NOTHING`;
  // The Stripe event log recovers notifications even if immediate webhook enqueueing failed.
+ try{await collectMemberMarketing();}catch{console.error('Member marketing collection deferred.');}
  const stripe=getStripe();const cursor=await db`SELECT value FROM ssc_email_config WHERE key='stripe_cursor'`;const since=cursor[0]?.value||start;
  const scanStarted=new Date().toISOString();
  for await(const event of stripe.events.list({created:{gte:Math.max(Math.floor(Date.parse(start)/1000),Math.floor(Date.parse(since)/1000)-600)},limit:100,types:['invoice.paid','invoice.payment_failed','customer.subscription.updated','customer.subscription.deleted','refund.created','refund.updated']}))await captureStripeEmail(event);

@@ -2,12 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import {emailTypes,definitions,renderEmail,promotional} from '../lib/email/templates';
-import {sendingAllowed,unsubscribeToken,tokenOwner,verifyResendWebhook} from '../lib/email/security';
+import {sendingAllowed,unsubscribeToken,tokenOwner,tokenPreference,verifyResendWebhook} from '../lib/email/security';
 import {stripeEmailEvent} from '../lib/email/events';
 import type Stripe from 'stripe';
 const content={name:'Alex <script>',reference:'TRADE-ABC',amountCents:18500,balanceCents:26500,totalCents:10000,endDate:'November 20, 2027',date:'December 1, 7 PM EST',ctaUrl:'https://www.slabsupply.co/account',cards:[{name:'Actual selected card',grade:'PSA 10',image:'/cards/grails/umbreon-vmax-215.png',paidCents:10000,retailCents:12000}]};
 test('all branded templates with matching subject, category, HTML and plaintext',()=>{
- assert.equal(emailTypes.length,26);
+ assert.equal(emailTypes.length,28);
  for(const type of emailTypes){const result=renderEmail(type,content,{unsubscribeUrl:promotional(type)?'https://www.slabsupply.co/api/email/unsubscribe?token=fixture':undefined});assert.equal(result.subject,definitions[type].subject);assert.ok(result.html.includes('/email/logo.png'));assert.ok(result.html.includes(definitions[type].cta));assert.ok(result.text.includes(definitions[type].cta));assert.ok(result.text.includes(`${definitions[type].category}@slabsupply.co`));assert.ok(result.html.includes('viewport'));assert.ok(!result.html.includes('<script>'));assert.equal(result.html.includes('Unsubscribe'),promotional(type));}
 });
 test('preview and development cannot send even if a flag is accidentally enabled',()=>{
@@ -43,4 +43,23 @@ test('welcome addresses the member safely and includes the annual ticket benefit
  assert.match(result.text,/Hi Alex <script>,/);assert.match(result.html,/Hi Alex &lt;script&gt;,/);assert.doesNotMatch(result.html,/<script>/);
  assert.match(result.text,/one general-admission Collect-A-Con ticket each membership year/);assert.match(result.text,/request in your membership profile/);assert.match(result.text,/just reply to this email/);assert.match(result.text,/The Slab Supply Co. team/);
  for(const name of ['','  ','Member']){const fallback=renderEmail('membership_confirmed',{...content,name});assert.match(fallback.text,/Hello,/);assert.doesNotMatch(fallback.text,/Hi Member|Hi ,/);}
+});
+
+test('marketing opt-out tokens are bound to both the member and the email topic',()=>{
+ process.env.EMAIL_UNSUBSCRIBE_SECRET='only-for-unit-tests-long-secret-key';
+ for(const topic of ['grails','referrals','member_deals'] as const){const token=unsubscribeToken('user_fixture',topic);assert.deepEqual(tokenPreference(token),{userId:'user_fixture',topic});assert.throws(()=>tokenPreference(token+'x'));}
+ const token=unsubscribeToken('user_fixture','referrals');assert.throws(()=>tokenPreference(token.replace('.referrals.','.member_deals.')));
+});
+test('featured deal email includes its collector narrative, exact purchase CTA and browse CTA',()=>{
+ const result=renderEmail('member_deal_feature',{...content,name:'Jamie',collectorNote:'A quiet scene with a familiar favorite. A card worth coming back to.',ctaLabel:'Buy Psyduck #199',ctaUrl:'https://www.slabsupply.co/checkout?card=launch-psyduck',secondaryCtaUrl:'https://www.slabsupply.co/shop',secondaryCtaLabel:'Explore member deals'});
+ assert.match(result.html,/Hi Jamie,/);assert.match(result.html,/Why we chose it/);assert.match(result.html,/A quiet scene/);assert.match(result.html,/Buy Psyduck #199/);assert.match(result.html,/Explore member deals/);assert.match(result.html,/Save \$20.00/);
+});
+
+test('member-deal email CTAs preserve the exact card and the browse destination through sign-in',async()=>{
+ const {emailDestination}=await import('../lib/email/links');const {resendMessage}=await import('../lib/email/worker');
+ process.env.EMAIL_UNSUBSCRIBE_SECRET='only-for-unit-tests-long-secret-key';
+ assert.equal(emailDestination('/checkout?card=launch-psyduck'),'/checkout?card=launch-psyduck');
+ for(const path of ['/checkout?card=launch-psyduck&continue=1','/checkout?card=../admin','/checkout?card=https://example.com'])assert.equal(emailDestination(path),null);
+ const message=resendMessage('member_deal_feature','delivered@resend.dev',{...content,ctaUrl:'https://www.slabsupply.co/checkout?card=launch-psyduck',secondaryCtaUrl:'https://www.slabsupply.co/shop',secondaryCtaLabel:'Explore member deals'},'user_fixture');
+ assert.match(message.html,/path=%2Fcheckout%3Fcard%3Dlaunch-psyduck/);assert.match(message.html,/path=%2Fshop/);assert.match(message.headers!['List-Unsubscribe'],/member_deals/);
 });

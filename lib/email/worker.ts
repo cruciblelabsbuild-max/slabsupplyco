@@ -16,9 +16,9 @@ export async function sendResend(message:ResendMessage,id:string,apiKey=process.
 }
 export function resendMessage(type:EmailType,to:string,data:Parameters<typeof renderEmail>[1],userId:string):ResendMessage{
  const category=definitions[type].category,address=process.env[`EMAIL_${category.toUpperCase()}`]||`${category}@${process.env.EMAIL_DOMAIN||'slabsupply.co'}`;
- const unsubscribeUrl=promotional(type)?`${emailOrigin()}/api/email/unsubscribe?token=${encodeURIComponent(unsubscribeToken(userId))}`:undefined;
- const target=new URL(data.ctaUrl,emailOrigin());const protectedPath=emailDestination(target.pathname+target.search+target.hash);
- const linked=protectedPath?{...data,ctaUrl:`${emailOrigin()}/api/email/open?path=${encodeURIComponent(protectedPath)}`}:data;
+ const unsubscribeUrl=promotional(type)?`${emailOrigin()}/api/email/unsubscribe?token=${encodeURIComponent(unsubscribeToken(userId,type==='referral_reminder'?'referrals':type==='member_deal_feature'?'member_deals':'grails'))}`:undefined;
+ const protectedLink=(value:string)=>{const target=new URL(value,emailOrigin());const path=target.origin===emailOrigin()?emailDestination(target.pathname+target.search+target.hash):null;return path?`${emailOrigin()}/api/email/open?path=${encodeURIComponent(path)}`:value;};
+ const linked={...data,ctaUrl:protectedLink(data.ctaUrl),...(data.secondaryCtaUrl?{secondaryCtaUrl:protectedLink(data.secondaryCtaUrl)}:{})};
  const content=renderEmail(type,linked,{unsubscribeUrl,mailingAddress:promotional(type)?process.env.EMAIL_BUSINESS_MAILING_ADDRESS:undefined});
  return {from:`${process.env.EMAIL_FROM_NAME||'Slab Supply Co.'} <${address}>`,to:[to],reply_to:address,...content,...(unsubscribeUrl?{headers:{'List-Unsubscribe':`<${unsubscribeUrl}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}:{})};
 }
@@ -27,7 +27,7 @@ export async function processEmailQueue(){
  if(!sendingAllowed())return {enabled:false,sent:0};
  const db=inventoryDb();let sent=0;const deadline=Date.now()+240000;
  for(let i=0;i<20&&Date.now()<deadline;i++){
-  const rows=await db`UPDATE ssc_email_outbox SET status='processing',lease_at=now(),attempts=attempts+1 WHERE id=(SELECT id FROM ssc_email_outbox WHERE ((status='pending' AND next_attempt_at<=now()) OR (status='processing' AND lease_at<now()-interval '10 minutes')) ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *`;
+  const rows=await db`UPDATE ssc_email_outbox SET status='processing',lease_at=now(),attempts=attempts+1 WHERE id=(SELECT id FROM ssc_email_outbox WHERE ((status='pending' AND next_attempt_at<=now()) OR (status='processing' AND lease_at<now()-interval '10 minutes')) ORDER BY CASE WHEN type IN ('referral_reminder','member_deal_feature') THEN 1 ELSE 0 END,created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *`;
   const row=rows[0];if(!row)break;
   try{
    // Resend's idempotency window is 24h. Never risk a second delivery after an ambiguous, expired attempt.
@@ -38,7 +38,7 @@ export async function processEmailQueue(){
    if(!message){message={...resendMessage(row.type,built.to,built.data,row.user_id),...(built.attachments?{attachments:built.attachments}:{})};await db`UPDATE ssc_email_outbox SET request=${JSON.stringify(message)}::jsonb WHERE id=${row.id}`;}
    // A recipient change must never send an old frozen payload to a previous mailbox.
    if(message.to[0]!==built.to)throw new SkipEmail('Recipient changed during delivery.');
-   if(promotional(row.type)&&message.html!==resendMessage(row.type,built.to,built.data,row.user_id).html)throw new SkipEmail('Drop inventory or prices changed during delivery.');
+   if(promotional(row.type)&&message.html!==resendMessage(row.type,built.to,built.data,row.user_id).html)throw new SkipEmail('Promotional content or availability changed during delivery.');
    await db`UPDATE ssc_email_outbox SET first_attempt_at=coalesce(first_attempt_at,now()) WHERE id=${row.id}`;
    const id=await sendResend(message,row.id);
    await db.transaction([db`UPDATE ssc_email_outbox SET status='sent',resend_id=${id},sent_at=now(),last_error=NULL WHERE id=${row.id}`,db`INSERT INTO ssc_email_attempts(notification_id,attempt,result) VALUES(${row.id},${row.attempts},'accepted')`]);sent++;

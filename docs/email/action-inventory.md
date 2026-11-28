@@ -1,6 +1,6 @@
 # Email action inventory — November 28, 2026
 
-All 11 existing templates were connected to source actions. Fifteen additional notices close lifecycle gaps, bringing the total to 26. A lack of sent messages for a template does not itself mean its trigger is missing.
+All 11 existing templates were connected to source actions. Fifteen lifecycle notices and two scheduled member campaigns bring the total to 28. A lack of sent messages for a template does not itself mean its trigger is missing.
 
 | Activity | Coverage | Source action | Guard / behavior |
 |---|---|---|---|
@@ -13,6 +13,8 @@ All 11 existing templates were connected to source actions. Fifteen additional n
 | Order shipped | Existing | Actual carrier transit | Creating a label is insufficient. |
 | Order delivered | New | Persisted carrier delivery | Verified delivery tracking event. |
 | Order refunded | New | Successful refund of verified card-order charge | Includes cards plus membership checkout; exact refunded amount. |
+| Monthly referral reminder | New | Paid-member day-seven anniversary, then monthly | Actual member code; active membership and topic preference; no catch-up blast. |
+| Weekly featured member deal | New | Paid-member day three, then weekly | Real available card, current pricing, collector narrative and purchase/browse CTAs; stock rechecked. |
 | Referral rewarded | New | Verified first membership payment with attributed referral and committed $30 wallet entry | One reward per new member; refunds/disputes reverse the reward. |
 | Trade submitted | Existing | Committed member submission | No fabricated valuation. |
 | Trade offer | Existing | Current initial actionable offer | Actual offered credit. |

@@ -1,8 +1,10 @@
 import {createHmac,timingSafeEqual} from 'node:crypto';
 function equal(a:string,b:string){const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);}
 function tokenSecret(){const secret=process.env.EMAIL_UNSUBSCRIBE_SECRET;if(!secret||secret.length<32)throw Error('Email preference signing is not configured.');return secret;}
-export function unsubscribeToken(userId:string){const encoded=Buffer.from(userId).toString('base64url');return `${encoded}.${createHmac('sha256',tokenSecret()).update('grails:'+encoded).digest('base64url')}`;}
-export function tokenOwner(token:string){const [id,signature,...rest]=token.split('.');if(!id||!signature||rest.length||!equal(unsubscribeToken(Buffer.from(id,'base64url').toString()),token))throw Error('Invalid preference link.');return Buffer.from(id,'base64url').toString();}
+export type UnsubscribeTopic='grails'|'referrals'|'member_deals';
+export function unsubscribeToken(userId:string,topic:UnsubscribeTopic='grails'){const encoded=Buffer.from(userId).toString('base64url');const signature=createHmac('sha256',tokenSecret()).update(topic+':'+encoded).digest('base64url');return topic==='grails'?`${encoded}.${signature}`:`${encoded}.${topic}.${signature}`;}
+export function tokenPreference(token:string){const parts=token.split('.');const topic=parts.length===2?'grails':parts.length===3?parts[1]:'';if(!['grails','referrals','member_deals'].includes(topic)||!parts[0])throw Error('Invalid preference link.');const userId=Buffer.from(parts[0],'base64url').toString();if(!userId||!equal(unsubscribeToken(userId,topic as UnsubscribeTopic),token))throw Error('Invalid preference link.');return {userId,topic:topic as UnsubscribeTopic};}
+export function tokenOwner(token:string){return tokenPreference(token).userId;}
 export function verifyResendWebhook(body:string,headers:Headers,secret:string,now=Date.now()){
  const id=headers.get('svix-id'),timestamp=headers.get('svix-timestamp'),signatures=headers.get('svix-signature');
  if(!id||!timestamp||!signatures||!/^\d+$/.test(timestamp)||Math.abs(now/1000-Number(timestamp))>300)throw Error('Invalid webhook.');

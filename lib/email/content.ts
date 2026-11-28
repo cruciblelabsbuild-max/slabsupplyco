@@ -1,3 +1,6 @@
+import {availableFeaturedDeal} from './marketing';
+import {memberReferral} from '../referrals';
+import {campaignOccurrence} from './cadence';
 import {getCreditOrder,validCreditOrderId} from "../credit-orders";
 import {matchesStripeMode} from "../stripe-mode";
 import {clerkClient} from '@clerk/nextjs/server';
@@ -16,15 +19,30 @@ import {emailOrigin,promotional,type EmailType,type EmailContent} from './templa
 export class SkipEmail extends Error {}
 const date=(seconds:number)=>new Intl.DateTimeFormat('en-US',{dateStyle:'long',timeZone:'America/New_York'}).format(new Date(seconds*1000));
 function skip(message:string):never{throw new SkipEmail(message);}
-export const emailContentDependencies={user:async(id:string)=>(await clerkClient()).users.getUser(id),stripe:getStripe,db:inventoryDb,trade:getTrade,balance:tradeCreditBalance,membership:membershipForUser,drop:confirmedGrailDrop,preference:emailPreference};
+export const emailContentDependencies={user:async(id:string)=>(await clerkClient()).users.getUser(id),stripe:getStripe,db:inventoryDb,trade:getTrade,balance:tradeCreditBalance,membership:membershipForUser,drop:confirmedGrailDrop,preference:emailPreference,deal:availableFeaturedDeal,referral:memberReferral};
 export async function buildEmailContent(type:EmailType,userId:string,source:Record<string,string>,deps=emailContentDependencies):Promise<{to:string;data:EmailContent;attachments?:Array<{filename:string;content:string}>}>{
  const user=await deps.user(userId);
  const email=user.emailAddresses.find(e=>e.id===user.primaryEmailAddressId&&e.verification?.status==='verified')?.emailAddress;
  if(!email)skip('No verified recipient.');const name=user.firstName||user.fullName||'Member';
  const origin=emailOrigin(),data:EmailContent={name,ctaUrl:origin+'/account'};
  if(promotional(type)){
-  if(!await deps.preference(userId))skip('Promotional email opted out.');
+  if(!await deps.preference(userId,type==='referral_reminder'?'referrals':type==='member_deal_feature'?'member_deals':'grails'))skip('Promotional email opted out.');
   const membership=await deps.membership(userId);if(membership.state==='unavailable')throw Error('Membership verification unavailable.');if(membership.state!=='active-test')skip('Paid membership not active.');
+  if(type==='referral_reminder'||type==='member_deal_feature'){
+   const joined=(await deps.db()`SELECT min(confirmed_at)::text AS joined_at FROM ssc_membership_activation WHERE user_id=${userId}`)[0]?.joined_at;
+   const started=(await deps.db()`SELECT value FROM ssc_email_config WHERE key='member_marketing_started_at'`)[0]?.value;
+   const occurrence=joined&&started?campaignOccurrence(type,new Date(joined).toISOString(),started):null;
+   if(!occurrence||occurrence.dueAt!==source.dueAt||occurrence.expiresAt!==source.expiresAt)skip('Outside member campaign window.');
+   if(type==='referral_reminder'){
+    const referral=await deps.referral(userId);if(referral.code!==source.code)skip('Referral code changed.');
+    data.referralCode=referral.code;data.inviteUrl=origin+'/join?ref='+encodeURIComponent(referral.code);data.ctaUrl=origin+'/account/profile#membership';
+   }else{
+    const card=await deps.deal(source.productSlug);if(!card)skip('Featured card is unavailable.');
+    const purchased=await deps.db()`SELECT 1 FROM ssc_checkouts c JOIN ssc_catalog_units u ON u.slug=ANY(c.slugs) WHERE c.user_id=${userId} AND c.status='paid' AND u.product_slug=${source.productSlug} LIMIT 1`;if(purchased.length)skip('Featured card already purchased.');
+    data.cards=[{name:card.name,grade:card.grade,image:'/api/email/card-image?slug='+encodeURIComponent(card.slug),paidCents:Math.round(card.member*100),retailCents:Math.round(card.retail*100)}];data.collectorNote=card.description;
+    data.ctaLabel='Buy '+card.name;data.ctaUrl=origin+'/checkout?card='+encodeURIComponent(card.unitSlug);data.secondaryCtaUrl=origin+'/shop';data.secondaryCtaLabel='Explore member deals';
+   }
+  }else{
   const drop=await deps.drop(source.month);if(!drop||drop.preview_only||!drop.starts_at||drop.month!==source.month||drop.starts_at!==source.startsAt)skip('Drop is not confirmed.');
   const days=(Date.parse(drop.starts_at!)-Date.now())/86400000;
   if(type==='grail_upcoming'&&(days<5||days>7)||type==='grail_live'&&(days>0||drop.ends_at&&Date.parse(drop.ends_at)<=Date.now()))skip('Outside announcement window.');
@@ -32,6 +50,7 @@ export async function buildEmailContent(type:EmailType,userId:string,source:Reco
   // A member who already purchased any confirmed card from this month receives no further purchase prompt.
   const purchased=await deps.db()`SELECT 1 FROM ssc_checkouts c WHERE c.user_id=${userId} AND c.status='paid' AND c.slugs && ${drop.cards.map(c=>c.slug)}::text[] LIMIT 1`;if(purchased.length)skip('Monthly grail already purchased.');
   data.cards=cards.map(c=>({name:c.name,grade:c.grade,image:c.image,paidCents:Math.round(c.member*100),retailCents:Math.round(c.retail*100)}));data.date=grailDateLabel(drop.starts_at!);data.ctaUrl=origin+'/drops';
+  }
  }else if(type==='referral_reward'){
   const reward=(await deps.db()`SELECT amount_cents FROM ssc_referral_rewards WHERE invoice_id=${source.invoiceId} AND referrer_id=${userId} AND reversed_at IS NULL AND EXISTS(SELECT 1 FROM ssc_wallet_entries w WHERE w.id='referral:'||invoice_id AND w.user_id=referrer_id AND w.amount_cents=3000)`)[0];if(!reward||Number(reward.amount_cents)!==3000)skip('Referral credit is not posted.');data.amountCents=3000;data.balanceCents=await deps.balance(userId);data.ctaUrl=origin+'/account';
  }else if(type==='member_ticket_requested'){

@@ -1,6 +1,6 @@
 # Member email system
 
-Twenty-five templates live in `lib/email/templates.ts`. Four reusable PNG graphic families and the raster export of the **existing** logo live in `public/email`. Product thumbnails are converted from the existing catalog photographs for email-client compatibility. No website logo source changes.
+Twenty-eight templates live in `lib/email/templates.ts`. Four reusable PNG graphic families and the raster export of the **existing** logo live in `public/email`. Product thumbnails are converted from the existing catalog photographs for email-client compatibility. No website logo source changes.
 
 ## Configuration
 
@@ -20,6 +20,7 @@ Preview/development never invoke delivery. Use a separate preview database for i
 - Orders: shipped and delivered notices require actual persisted carrier transit/delivery. Successful card-order refunds use the verified original charge, including combined card-and-membership checkout. Pending refunds never trigger a confirmation.
 - Trades: submission, current initial/revised offer, information request, missing return address, accepted approved label, physical check-in, decline, finalized return decision, return transit/delivery, and posted credit each have contextual notices. Carrier movement and administrative receipt are distinct. Verified manually attached exception labels remain supported.
 - Tickets: a newly committed request receives an acknowledgement; actual admin delivery receives the existing private-download notice.
+- Member marketing: monthly referral reminders beginning day seven, and separate weekly featured member deals beginning day three. See [member-marketing.md](./member-marketing.md) for timing, selection, eligibility and preferences.
 - Grails: confirmed source-verified inventory, upcoming 5–7-day window/live availability, paid member eligibility and explicit email opt-in; all checked again at send time. Already-purchased monthly grails are excluded. Editorial preview inventory never qualifies.
 
 The existing site remains in Stripe/Shippo **test** mode. Email integration does not enable live payments or shipping. Email delivery itself is real Resend delivery on production. Business events in the deployed test experience therefore generate the corresponding real email to the signed-in verified recipient, as requested.
@@ -42,7 +43,7 @@ Do not print stored message bodies or recipients in routine logs. These are cust
 
 ## Preferences and links
 
-Profile → Collector preferences contains the grail email checkbox. Opt-out does not disable essential notices. Unsubscribe links are member-bound HMAC tokens; GET displays confirmation without changing state, POST supports one-click unsubscribe without sign-in. Keep the unsubscribe signing secret stable so old links remain valid.
+Profile → Collector preferences contains separate grail, weekly member-deal and monthly referral controls. Opt-out does not disable essential notices. Unsubscribe links are member-bound HMAC tokens; GET displays confirmation without changing state, POST supports one-click unsubscribe without sign-in. Keep the unsubscribe signing secret stable so old links remain valid.
 
 Email member links pass through `/api/email/open`; unauthenticated visitors sign in and return to an allowlisted member destination. Label files retain existing owner/admin checks. Support mailto links are added to existing signed-in page footers with trade/order references.
 
@@ -54,6 +55,6 @@ Clerk authentication/security email behavior and Stripe-managed receipts are unc
 
 ## Action inventory
 
-See [action-inventory.md](./action-inventory.md) for the complete 26-template mapping and intentionally excluded activities. Newly introduced notices start at the immutable `workflow_v2_started_at` boundary; the original welcome/cancellation boundary is preserved. No historical lifecycle activity is mass-emailed when this release is deployed. The five-minute recovery scan supplements immediate dispatch. Every message rechecks the actual record and current relevance before sending.
+See [action-inventory.md](./action-inventory.md) for the complete 28-template mapping and intentionally excluded activities. Newly introduced notices start at the immutable `workflow_v2_started_at` boundary; the original welcome/cancellation boundary is preserved. No historical lifecycle activity is mass-emailed when this release is deployed. The five-minute recovery scan supplements immediate dispatch. Every message rechecks the actual record and current relevance before sending.
 
 The membership artwork now reads **Your next find. Starts here.** The versioned `membership-v2.png` URL avoids stale artwork in email image caches. Email layout, type, colors, buttons, and footer are unchanged.
