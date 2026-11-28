@@ -52,7 +52,7 @@ export default function MembershipValueCalculator(){
     </div>
     <div className={styles.result} aria-live="polite" aria-atomic="true">
      <strong className={styles.benefit}>{money(value.netBenefit)}</strong>
-     <p className={styles.afterFee}>{membershipPromotionActive()?"First year, after membership fees":"After membership fees"}</p>
+     <p className={styles.afterFee}>{membershipPromotionActive()?"First year value, after membership fees":"After membership fees"}</p>
      <dl className={styles.breakdown}>
       <div className={styles.trailRow}><dt>Buy for less</dt><dd>+{money(value.purchaseSavings)}</dd><dd className={styles.trail} aria-hidden="true"><span style={{width:trailWidth(value.purchaseSavings)}}/></dd></div>
       <div className={styles.trailRow}><dt>Trade for more</dt><dd>+{money(value.additionalCredit)}</dd><dd className={styles.trail} aria-hidden="true"><span style={{width:trailWidth(value.additionalCredit)}}/></dd></div>
