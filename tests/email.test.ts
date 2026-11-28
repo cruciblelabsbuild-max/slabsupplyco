@@ -36,3 +36,11 @@ test('transactional links reject unsafe protocols',()=>{assert.throws(()=>render
 test('email return links allow only known authenticated destinations',async()=>{const {emailDestination}=await import('../lib/email/links');assert.equal(emailDestination('/account'),'/account');assert.equal(emailDestination('/api/trades/11111111-1111-4111-a111-111111111111/files/22222222-2222-4222-a222-222222222222'),'/api/trades/11111111-1111-4111-a111-111111111111/files/22222222-2222-4222-a222-222222222222');for(const value of ['https://evil.example','//evil.example','/api/admin','/account?redirect=https://evil.example','/account/../api/admin'])assert.equal(emailDestination(value),null);});
 
 test('email bodies, headings and CTAs use lowercase member deals and grail drops',()=>{for(const type of emailTypes){const result=renderEmail(type,content);assert.doesNotMatch(result.html,/Member Deals|Grail Drops?/);assert.doesNotMatch(result.text,/Member Deals|Grail Drops?/);}});
+
+
+test('welcome addresses the member safely and includes the annual ticket benefit',()=>{
+ const result=renderEmail('membership_confirmed',content);
+ assert.match(result.text,/Hi Alex <script>,/);assert.match(result.html,/Hi Alex &lt;script&gt;,/);assert.doesNotMatch(result.html,/<script>/);
+ assert.match(result.text,/one general-admission Collect-A-Con ticket each membership year/);assert.match(result.text,/request in your membership profile/);assert.match(result.text,/just reply to this email/);assert.match(result.text,/The Slab Supply Co. team/);
+ for(const name of ['','  ','Member']){const fallback=renderEmail('membership_confirmed',{...content,name});assert.match(fallback.text,/Hello,/);assert.doesNotMatch(fallback.text,/Hi Member|Hi ,/);}
+});
