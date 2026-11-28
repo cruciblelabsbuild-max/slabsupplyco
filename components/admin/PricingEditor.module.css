@@ -17,3 +17,8 @@
 .editor button { padding:9px 16px;background:var(--forest);border:1px solid var(--forest);border-radius:3px;color:white;cursor:pointer;font-size:12px; }
 .editor button:disabled { opacity:.4;cursor:default; }
 .status { display:block;font-size:10px;max-width:220px;margin-top:5px;line-height:1.5; }
+.toolbar { display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:24px;flex-wrap:wrap; }
+.toolbar .search { margin-bottom:0;flex:1;min-width:220px; }
+.saveAll { min-width:220px; }
+.saveAll .status { max-width:380px;min-height:15px; }
+.editor input[aria-invalid="true"] { border-color:var(--coral,#d76756); }
