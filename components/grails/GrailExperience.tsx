@@ -26,7 +26,7 @@ export default function GrailExperience({month,drop,candidates,interests,active,
    <div className={styles.voteShelf}><TierCarousel key={month} label="Member picks" cards={candidates} month={month} interests={interests} enabled={active&&!unavailable}/></div>
    {!candidates.length&&active&&!unavailable&&<p className={styles.noCandidates}>Have a particular card in mind? Suggest it below.</p>}
    {active&&!unavailable&&<Suggestions key={month} month={month} initial={interests.filter(i=>i.details&&i.active)}/>}
-   <p className={styles.disclaimer}>Member picks help guide sourcing. Final cards, prices, and availability may vary.</p>
+   <p className={styles.disclaimer}>Member picks help guide sourcing. Final cards, prices, and availability may vary.{" "}<a href="mailto:drops@slabsupply.co">Need a hand? drops@slabsupply.co</a></p>
   </section>
  </div>;
 }

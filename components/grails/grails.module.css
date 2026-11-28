@@ -58,3 +58,5 @@
 @media(max-width:1000px){.voteTrack{grid-auto-columns:calc((100% - 20px)/2)}}
 @media(max-width:560px){.voteTrack{grid-auto-columns:85%;gap:0 16px}.voteShelf .candidate h3{font-size:23px}.voteShelf .candidateArt{aspect-ratio:4/5}.intro>p.logistics{font-size:9px}.voteControls{margin-bottom:15px}}
 @media(prefers-reduced-motion:reduce){.voteControls button,.voteShelf .candidateArt>div{transition:none}}
+
+.disclaimer a{text-decoration:underline;text-underline-offset:3px}
