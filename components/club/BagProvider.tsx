@@ -1,4 +1,5 @@
 "use client";
+import {recordUsage} from "../../lib/usage-client";
 import MembershipPrice from "../MembershipPrice";
 import {defaultCardPrices,type CardPrices} from "../../lib/card-pricing";
 import Link from "next/link";
@@ -33,7 +34,7 @@ export default function BagProvider({children,initialPrices=defaultCardPrices(),
   const sync=async()=>{if(document.visibilityState==="hidden")return;try{await fetch("/api/bag",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slugs:read()})});}catch{}await refresh();};
   void sync();const timer=setInterval(()=>void sync(),30000);window.addEventListener("focus",sync);return()=>{clearInterval(timer);window.removeEventListener("focus",sync);};
  },[key,path,refresh]);
- function add(slug:string){const current=read();if(current.length>=maxBagCards&&!current.includes(slug)){setMessage(`You can check out with up to ${maxBagCards} cards at a time.`);setOpened(true);return;}write([...current,slug]);setMessage("");setOpened(true);}
+ function add(slug:string){const current=read();if(current.length>=maxBagCards&&!current.includes(slug)){setMessage(`You can check out with up to ${maxBagCards} cards at a time.`);setOpened(true);return;}if(!current.includes(slug))recordUsage("bag_add",selection.find(card=>card.slug===slug)?.productSlug||slug);write([...current,slug]);setMessage("");setOpened(true);}
  function remove(slug:string){write(read().filter(value=>value!==slug));}
  return <BagContext.Provider value={{slugs,add,remove,removePurchased:values=>write(read().filter(slug=>!values.includes(slug))),open:()=>setOpened(true),close:()=>setOpened(false),stock,stockReady,prices,selection,refresh}}>{children}<BagDrawer opened={opened} onClose={()=>setOpened(false)} message={message}/></BagContext.Provider>;
 }

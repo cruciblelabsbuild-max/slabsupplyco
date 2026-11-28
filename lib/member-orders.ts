@@ -23,7 +23,7 @@ export function cardOrderFromSession(session:Stripe.Checkout.Session,userId:stri
   if(![cardCents,retailCents,membershipCents].every(n=>Number.isSafeInteger(n)&&n>=0) || !cardCents || session.amount_subtotal!==cardCents+membershipCents || !data.card_name || !/^(?:selection|launch|inventory)-[a-z0-9-]+$/.test(data.card_slug) || !validProductImage(data.card_image))return null;
   return {items:[{slug:data.card_slug,name:data.card_name,grade:data.card_grade,image:data.card_image,cardCents,retailCents}],id:session.id,created:session.created,name:data.card_name,grade:data.card_grade,slug:data.card_slug,image:data.card_image,cardCents,retailCents,membershipCents:paidMembershipCents(session)!,totalCents:session.amount_total??cardCents+membershipCents,status:"paid",shipping:session.collected_information?.shipping_details??null};
 }
-export async function orderCharge(stripe:Stripe,session:Stripe.Checkout.Session) {
+export async function orderCharge(stripe:Stripe,session:Pick<Stripe.Checkout.Session,"payment_intent"|"invoice">) {
   let intent=session.payment_intent;
   if(!intent && session.invoice) {
     const payments=await stripe.invoicePayments.list({invoice:typeof session.invoice==="string"?session.invoice:session.invoice.id,status:"paid",limit:10});
