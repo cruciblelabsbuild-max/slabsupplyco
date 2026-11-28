@@ -1,3 +1,4 @@
+import {stripeMode} from "../../../lib/stripe-mode";
 import {pendingActivation} from "../../../lib/membership-activation";
 import {redirect} from "next/navigation";
 import {confirmedGrailDrop} from "../../../lib/grail-data";
@@ -18,7 +19,7 @@ export default async function MemberArea() {
  if(membership.state!=="active-test")redirect("/join?checkout=continue");
  const activation=await pendingActivation(member.id);if(activation)redirect(activation);
  const [user,orders,grails] = await Promise.all([(await clerkClient()).users.getUser(member.id).catch(()=>null),ordersForUser(member.id),confirmedGrailDrop(grailCycle().current).then(drop=>({drop,unavailable:false})).catch(()=>({drop:null,unavailable:true}))]);
- const metrics=memberHomeMetrics(user?.privateMetadata??null);
+ const metrics=memberHomeMetrics(user?(stripeMode()==='live'?{}:user.privateMetadata):null);
  let pendingCents:number|null=null;let pendingStage="Status unavailable";
  try{if(!user)throw Error("Member unavailable");await importLegacyTrades(member.id,user.privateMetadata);const [trades,issued]=await Promise.all([listTrades(member.id),tradeCreditBalance(member.id)]);const summary=tradeSummary(trades);pendingCents=summary.pendingCents;pendingStage=pendingTradeStage(trades);metrics.activeTrades=summary.active.length;if(metrics.creditCents!==null)metrics.creditCents+=issued;}catch{metrics.creditCents=null;metrics.activeTrades=null;}
  const savings=orderSavings(orders);

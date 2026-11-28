@@ -1,3 +1,4 @@
+import {stripeMode} from "../stripe-mode";
 import {visibleShippingDocument} from "../shipping/mode";
 import {defaultOfferInput,carrierTrackingUrl} from "./policies";
 import {shippingView} from "../shipping/service";
@@ -10,7 +11,7 @@ import {TradeError,validId,text,cents,parseOffer,parseSubmission,pendingCredit,t
 let initialized:Promise<void>|undefined;
 export function ensureTrades(){return initialized ||= (async()=>{const db=inventoryDb();await db.transaction([db`SELECT pg_advisory_xact_lock(hashtextextended('ssc-trades-schema',0))`,...tradeSchema.split("-- statement").map(sql=>db.query(sql))]);})().catch(error=>{initialized=undefined;throw error;});}
 export async function importLegacyTrades(userId:string,metadata:Record<string,unknown>){
- await ensureTrades();const db=inventoryDb();const legacy=memberTrades(metadata.tradeRequests);if(!legacy.length)return;
+ if(stripeMode()==='live')return;await ensureTrades();const db=inventoryDb();const legacy=memberTrades(metadata.tradeRequests);if(!legacy.length)return;
  await db.transaction(legacy.map(trade=>{
  const state=({submitted:"submitted",reviewing:"reviewing",quoted:"legacy_quoted",declined:"declined",completed:"legacy_completed"} as const)[trade.status];
  const submission:Submission={mode:"quick",cards:trade.cards.map((c,i)=>({id:`legacy-${i}`,description:[c.cardName,c.set,c.year].filter(Boolean).join(" · "),grader:c.grader,grade:c.grade,notes:[c.condition,c.certification?`Certification: ${c.certification}`:""].filter(Boolean).join(" · ")})),description:trade.goal,cardCount:trade.cards.length,notes:trade.preference==="cash"?"Original preference: cash.":trade.preference==="either"?"Original preference: cash or credit.":"Original preference: store credit.",legacy:trade};
@@ -38,7 +39,7 @@ export async function listTrades(userId?:string,tradeId?:string):Promise<Trade[]
  return trades.map(trade=>({...trade,shipping:shippingView(trade,shipping.find(job=>job.trade_id===trade.id&&job.offer_id===trade.currentOfferId&&job.direction===(trade.state.startsWith("return")?"return":"inbound")),!userId)}));
 }
 export async function getTrade(id:string,userId?:string){if(!validId(id))throw new TradeError("Trade not found.");const trade=(await listTrades(userId,id)).find(t=>t.id===id);if(!trade)throw new TradeError("Trade not found.");return trade;}
-export async function tradeCreditBalance(userId:string){await ensureTrades();const rows=await inventoryDb()`SELECT coalesce(sum(amount_cents),0)::text AS balance FROM ssc_trade_credit WHERE user_id=${userId} AND status='posted' AND currency='usd'`;const value=Number(rows[0].balance);if(!Number.isSafeInteger(value)||value<0)throw Error("Credit ledger unavailable.");return value;}
+export async function tradeCreditBalance(userId:string){return (await import('../store-credit')).storeCreditBalance(userId);}
 export function tradeSummary(trades:Trade[]){const active=trades.filter(t=>t.state!=="draft"&&!terminalStates.has(t.state));return {active,pendingCents:active.reduce((sum,t)=>sum+pendingCredit(t),0)};}
 export async function applyTradeCommand(trade:Trade,actor:string,owner:string|null,action:string,data:Record<string,unknown>,commandId:string){
  if(!validId(commandId))throw new TradeError("Please retry this action.");await ensureTrades();

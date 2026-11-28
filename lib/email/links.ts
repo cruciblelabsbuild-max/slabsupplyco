@@ -4,6 +4,6 @@ export function emailDestination(value:unknown):string|null{
  if(['/account','/account/profile#membership','/account/profile#preferences','/account/profile#shipping','/shop','/drops'].includes(value))return value;
  if(/^\/trade-ins\?view=trades&trade=[0-9a-f-]{36}$/.test(value))return value;
  if(/^\/api\/trades\/[0-9a-f-]{36}\/files\/[0-9a-f-]{36}$/.test(value))return value;
- if(/^\/account\/orders\?session_id=cs_[a-zA-Z0-9_]+$/.test(value))return value;
+ if(/^\/account\/orders\?session_id=(?:cs_[a-zA-Z0-9_]+|credit_[a-f0-9-]{36})$/.test(value))return value;
  return null;
 }

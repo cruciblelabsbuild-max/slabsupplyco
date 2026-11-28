@@ -1,3 +1,4 @@
+import {billingConfig} from "./billing-config";
 type Environment = Record<string, string | undefined>;
 export type ReadinessCheck = { id: string; configured: boolean; requirement: string };
 
@@ -8,8 +9,8 @@ export function productionReadiness(env: Environment): ReadinessCheck[] {
   const yes = (...names: string[]) => names.every(name => env[name] === "true");
   return [
     { id: "clerk-live", configured: !!env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith("pk_live_") && !!env.CLERK_SECRET_KEY?.startsWith("sk_live_"), requirement: "Clerk production instance, verified domain and Google OAuth configuration" },
-    { id: "stripe-live-code", configured: false, requirement: "Migrate test-only membership, customer ownership, checkout, order, webhook and email guards together; live billing is not implemented" },
-    { id: "stripe-live-config", configured: !!env.STRIPE_SECRET_KEY?.startsWith("sk_live_") && present("STRIPE_ANNUAL_PRICE_ID", "STRIPE_WEBHOOK_SECRET") && /^https:\/\/billing\.stripe\.com\/p\/login\/(?!test_)[A-Za-z0-9]+$/.test(env.STRIPE_CUSTOMER_PORTAL_URL || ""), requirement: "Separate live Stripe price, first-year coupon, webhook and customer portal; do not install live keys before code migration" },
+    { id: "stripe-live-code", configured: env.STRIPE_MODE === "live" && billingConfig(env).ready, requirement: "Mode-aware membership, checkout, credit and webhook code with explicit live activation" },
+    { id: "stripe-live-config", configured: env.STRIPE_MODE === "live" && billingConfig(env).ready, requirement: "Separate live Stripe key, price, verified first-year coupon, webhook, customer portal and isolated live database" },
     { id: "canonical-origin", configured: env.APP_URL === "https://www.slabsupply.co", requirement: "Canonical customer origin https://www.slabsupply.co" },
     { id: "inventory-database", configured: present("INVENTORY_DATABASE_URL") || present("INVENTORY_POSTGRES_URL") || present("INVENTORY_URL"), requirement: "Dedicated customer database; separately verify isolation, backups and restore" },
     { id: "public-forms-database", configured: present("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_D1_DATABASE_ID", "CLOUDFLARE_D1_API_TOKEN"), requirement: "Persistent public contact/analytics database" },

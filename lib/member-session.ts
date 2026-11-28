@@ -1,3 +1,4 @@
+import {matchesStripeMode} from "./stripe-mode";
 import { headers } from "next/headers";
 import { publicGuestHeader } from "./public-guest";
 import { cache } from "react";
@@ -15,7 +16,7 @@ export const getMember = cache(async () => {
   const name = await resolveMemberName(user, {
     billingName: async (customerId, userId) => {
       const customer = await getStripe().customers.retrieve(customerId);
-      return !customer.deleted && !customer.livemode && customer.metadata.clerk_user_id === userId ? customer.name ?? null : null;
+      return !customer.deleted && matchesStripeMode(customer) && customer.metadata.clerk_user_id === userId ? customer.name ?? null : null;
     },
     saveFirstName: async (userId, firstName) => (await clerkClient()).users.updateUser(userId, { firstName }),
   });

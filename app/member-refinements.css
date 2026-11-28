@@ -61,3 +61,7 @@
 .profile-sheet :is(.profile-membership,.member-payment-section)>div,.profile-sheet #shipping>div{min-width:0;max-width:680px}
 .profile-sheet .settings-save,.profile-sheet .profile-email-preferences{grid-column:1}
 .profile-sheet .member-profile-save:not(:empty){padding-left:0}
+
+/* Membership referrals and payment balance use the existing profile surfaces. */
+.referral-code{margin-block:20px}.referral-code>strong{display:block;font:700 17px Manrope,sans-serif;letter-spacing:.06em;overflow-wrap:anywhere}.referral-code>div{display:flex;flex-wrap:wrap;gap:20px;margin-top:12px}.referral-code button{border:0;background:none;padding:0;cursor:pointer}.referral-entry{margin-bottom:20px;font:400 13px/1.6 Manrope,sans-serif}.referral-entry summary{cursor:pointer;color:var(--forest)}.referral-entry label{display:grid;gap:8px;margin-top:12px}.referral-entry input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--forest);font:500 14px Manrope,sans-serif;padding:12px}.bag-credit{border-top:1px solid var(--line);padding-top:18px;margin-bottom:20px}.bag-credit .club-consent input{width:16px;height:16px;flex:0 0 16px;accent-color:var(--forest)}
+.referral-code>.club-small,.referral-benefit .club-small{display:block;text-align:left;justify-content:flex-start}.referral-code>.club-small:first-child{margin:0 0 8px}.referral-code>.club-small:last-child:empty{display:none}

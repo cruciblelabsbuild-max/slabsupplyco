@@ -54,6 +54,6 @@ Clerk authentication/security email behavior and Stripe-managed receipts are unc
 
 ## Action inventory
 
-See [action-inventory.md](./action-inventory.md) for the complete 25-template mapping and intentionally excluded activities. Newly introduced notices start at the immutable `workflow_v2_started_at` boundary; the original welcome/cancellation boundary is preserved. No historical lifecycle activity is mass-emailed when this release is deployed. The five-minute recovery scan supplements immediate dispatch. Every message rechecks the actual record and current relevance before sending.
+See [action-inventory.md](./action-inventory.md) for the complete 26-template mapping and intentionally excluded activities. Newly introduced notices start at the immutable `workflow_v2_started_at` boundary; the original welcome/cancellation boundary is preserved. No historical lifecycle activity is mass-emailed when this release is deployed. The five-minute recovery scan supplements immediate dispatch. Every message rechecks the actual record and current relevance before sending.
 
 The membership artwork now reads **Your next find. Starts here.** The versioned `membership-v2.png` URL avoids stale artwork in email image caches. Email layout, type, colors, buttons, and footer are unchanged.

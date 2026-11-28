@@ -9,10 +9,11 @@ export function analyticsRange(start?:string|null,end?:string|null,now=new Date(
  return {start:first,end:last,from,to,previousFrom,days:(to-from)/dayMs};
 }
 export type AnalyticsRange=ReturnType<typeof analyticsRange>;
-export type AnalyticsSale={id:string;at:number;cardCents:number;membershipCents:number;refundCents:number;userId:string;items:{slug:string;name:string;cents:number}[]};
+export type AnalyticsSale={id:string;at:number;creditCents?:number;cardCents:number;membershipCents:number;refundCents:number;userId:string;items:{slug:string;name:string;cents:number}[]};
 export function summarizeSales(sales:AnalyticsSale[],from:number,to:number){
  const rows=sales.filter(s=>s.at>=from&&s.at<to),cardCents=rows.reduce((n,s)=>n+s.cardCents,0),membershipCents=rows.reduce((n,s)=>n+s.membershipCents,0),refundCents=rows.reduce((n,s)=>n+s.refundCents,0),orders=rows.filter(s=>s.items.length>0);
- return {cardCents,membershipCents,refundCents,netCents:cardCents+membershipCents-refundCents,orders:orders.length,units:orders.reduce((n,s)=>n+s.items.length,0),averageOrderCents:orders.length?Math.round(cardCents/orders.length):0,buyers:new Set(orders.map(s=>s.userId)).size,newMembers:new Set(rows.filter(s=>s.membershipCents>0&&!s.id.startsWith("renewal:")).map(s=>s.userId)).size};
+ const creditCents=rows.reduce((n,s)=>n+(s.creditCents||0),0);
+ return {cardCents,membershipCents,refundCents,creditCents,netCents:cardCents+membershipCents-refundCents-creditCents,orders:orders.length,units:orders.reduce((n,s)=>n+s.items.length,0),averageOrderCents:orders.length?Math.round(cardCents/orders.length):0,buyers:new Set(orders.map(s=>s.userId)).size,newMembers:new Set(rows.filter(s=>s.membershipCents>0&&!s.id.startsWith("renewal:")).map(s=>s.userId)).size};
 }
 export function changeLabel(current:number,previous:number){if(previous===0)return current===0?"No change":"Up vs prior period";const percent=(current-previous)/Math.abs(previous)*100;return `${percent>0?"+":""}${percent.toFixed(1)}% vs prior period`;}
 export const usageEvents=new Set(["page_view","bag_add"]);

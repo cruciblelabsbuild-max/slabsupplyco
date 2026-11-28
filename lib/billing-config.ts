@@ -1,16 +1,17 @@
+import {stripeMode,stripeSecret,stripePriceId} from "./stripe-mode";
 import { annualMembership } from "./membership-plan";
 export type BillingMode = "test" | "live";
-// Live billing deliberately remains disabled during the design and test phase.
+// Live billing requires separate credentials, database and explicit activation.
 export function billingConfig(env: Record<string, string | undefined> = process.env) {
-  const key = env.STRIPE_SECRET_KEY || "";
-  const portalUrl = safePortalUrl(env.STRIPE_CUSTOMER_PORTAL_URL);
-  const ready = key.startsWith("sk_test_") && Boolean(env.STRIPE_ANNUAL_PRICE_ID) && Boolean(portalUrl);
-  return { mode: "test" as const, ready, priceId: env.STRIPE_ANNUAL_PRICE_ID || "", portalUrl };
+  const mode=stripeMode(env);let configured=false;try{stripeSecret(env);configured=true;}catch{}
+  const portalUrl=safePortalUrl(mode==='live'?env.STRIPE_LIVE_CUSTOMER_PORTAL_URL:env.STRIPE_CUSTOMER_PORTAL_URL,mode);
+  const ready=configured&&Boolean(stripePriceId(env))&&Boolean(portalUrl||(mode==='live'&&env.STRIPE_LIVE_PORTAL_CONFIGURATION_ID))&&(mode==='test'||Boolean(env.INVENTORY_LIVE_DATABASE_URL&&env.STRIPE_LIVE_WEBHOOK_SECRET&&env.STRIPE_LIVE_ACTIVATION_APPROVED==='true'));
+  return {mode,ready,priceId:stripePriceId(env),portalUrl};
 }
-export function safePortalUrl(value: string | undefined) {
+export function safePortalUrl(value: string | undefined,mode:BillingMode="test") {
   try {
     const url = new URL(value || "");
-    return url.protocol === "https:" && url.hostname === "billing.stripe.com" && url.pathname.startsWith("/p/login/test_") && !url.username && !url.password ? url.toString() : null;
+    return url.protocol === "https:" && url.hostname === "billing.stripe.com" && (mode==="test"?url.pathname.startsWith("/p/login/test_"):/^\/p\/login\/(?!test_)[A-Za-z0-9]+$/.test(url.pathname)) && !url.username && !url.password ? url.toString() : null;
   } catch { return null; }
 }
 export function siteOrigin(env: Record<string, string | undefined> = process.env) {

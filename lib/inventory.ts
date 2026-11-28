@@ -1,10 +1,12 @@
+import {ensureCredit,storeCreditBalance,creditPayment} from "./store-credit";
+import {matchesStripeMode} from "./stripe-mode";
 import {refundConflictingCards} from "./checkout-conflict";
 import {catalogSnapshot} from "./inventory-catalog";
 import {verifyMembershipOffer,paidMembershipCents} from "./membership-offer";
 import {annualMembership} from "./membership-plan";
 import {randomUUID,createHash} from "node:crypto";
 import type Stripe from "stripe";
-import {ensureInventory,inventoryDb,type InventoryCheckout} from "./inventory-db";
+import {inventoryDb,type InventoryCheckout} from "./inventory-db";
 import {getStripe} from "./stripe";
 import {pricingSnapshot} from "./card-pricing-store";
 import {bagTotals} from "./bag";
@@ -14,31 +16,31 @@ import {blocksNewMembership} from "./member-billing";
 export type StockStatus="available"|"reserved"|"sold";
 export type StockRecord={slug:string;status:StockStatus;inAnotherBag:boolean};
 export async function reservationById(id:string){
- await ensureInventory();const rows=await inventoryDb()`SELECT * FROM ssc_checkouts WHERE id=${id}::uuid`;
+ await ensureCredit();const rows=await inventoryDb()`SELECT * FROM ssc_checkouts WHERE id=${id}::uuid`;
  return rows[0] as InventoryCheckout|undefined;
 }
 export async function reconcileCheckout(session:Stripe.Checkout.Session){
  const id=session.metadata?.reservation_id;
- if(!id||!/^[-0-9a-f]{36}$/.test(id)||session.livemode)return;
+ if(!id||!/^[-0-9a-f]{36}$/.test(id)||!matchesStripeMode(session))return;
  const checkout=await reservationById(id);if(!checkout)return;
  if(checkout.user_id!==session.metadata?.clerk_user_id||session.client_reference_id!==checkout.user_id||session.customer!==checkout.payload.customer)throw new Error("Checkout identity mismatch.");
  if(checkout.session_id&&checkout.session_id!==session.id)throw new Error("Checkout session mismatch.");
  const db=inventoryDb();
  if(session.status==="complete"&&session.payment_status==="paid"){
   const expected=Number(checkout.payload.metadata?.card_cents)+Number(checkout.payload.metadata?.membership_cents);
-  if(session.amount_subtotal!==expected||session.currency!=="usd"||paidMembershipCents(session)!==Number(checkout.payload.metadata?.membership_cents)-Number(checkout.payload.metadata?.membership_discount_cents||0))throw new Error("Checkout amount mismatch.");
-  const settled=await db`SELECT ssc_settle_paid_v2(${id}::uuid,${session.id},true) AS status`;
+  if(session.amount_subtotal!==expected-Number(checkout.payload.metadata?.credit_cents||0)||session.currency!=="usd"||paidMembershipCents(session)!==Number(checkout.payload.metadata?.membership_cents)-Number(checkout.payload.metadata?.membership_discount_cents||0))throw new Error("Checkout amount mismatch.");
+  const settled=await db`SELECT ssc_settle_credit_paid(${id}::uuid,${session.id},true) AS status`;
   if(settled[0].status==="conflict"){
    try{
     const prior=await db`SELECT refund_id FROM ssc_checkout_conflicts WHERE checkout_id=${id}::uuid`;
-    const refund=await refundConflictingCards(getStripe(),session,id,Number(checkout.payload.metadata?.card_cents),prior[0]?.refund_id);
+    const refund=await refundConflictingCards(getStripe(),session,id,Number(checkout.payload.metadata?.card_cents)-Number(checkout.payload.metadata?.credit_cents||0),prior[0]?.refund_id);
     await db.transaction([
      db`UPDATE ssc_checkout_conflicts SET refund_id=coalesce(${refund.id},refund_id),refund_status=${refund.status},last_error=NULL,updated_at=now() WHERE checkout_id=${id}::uuid`,
      db`UPDATE ssc_checkouts SET status='refunded' WHERE id=${id}::uuid AND status='conflict' AND ${refund.status}='succeeded'`,
     ]);
    }catch(error){await db`UPDATE ssc_checkout_conflicts SET last_error=${error instanceof Error?error.message:"Refund requires review"},updated_at=now() WHERE checkout_id=${id}::uuid`;throw error;}
   }
- }else if(session.status==="expired")await db`SELECT ssc_settle_paid_v2(${id}::uuid,${session.id},false)`;
+ }else if(session.status==="expired")await db`SELECT ssc_settle_credit_paid(${id}::uuid,${session.id},false)`;
  else await db`UPDATE ssc_checkouts SET session_id=${session.id},status='open' WHERE id=${id}::uuid AND status IN ('creating','open')`;
 }
 async function findSession(stripe:Stripe,checkout:InventoryCheckout){
@@ -49,7 +51,7 @@ async function findSession(stripe:Stripe,checkout:InventoryCheckout){
  return null;
 }
 export async function syncPendingInventory(){
- await ensureInventory();const db=inventoryDb();
+ await ensureCredit();const db=inventoryDb();
  const pending=await db`SELECT c.* FROM ssc_checkouts c LEFT JOIN ssc_checkout_conflicts f ON f.checkout_id=c.id WHERE c.status IN ('creating','open','conflict') ORDER BY coalesce(f.updated_at,c.created_at) LIMIT 30` as InventoryCheckout[];
  if(!pending.length)return;
  const stripe=getStripe();
@@ -64,7 +66,7 @@ export async function syncPendingInventory(){
   }else if(Date.now()/1000>Number(checkout.expires_at)+300){
    // No session exists for this reservation, and its immutable expires_at is
    // already in the past. No delayed create can produce a payable checkout.
-   await db`SELECT ssc_settle_paid_v2(${checkout.id}::uuid,${`uncreated_${checkout.id}`},false)`;
+   await db`SELECT ssc_settle_credit_paid(${checkout.id}::uuid,${`uncreated_${checkout.id}`},false)`;
   }
  }));
  for(let i=0;i<results.length;i++){const result=results[i];if(result.status==="rejected"&&pending[i].status!=="conflict")throw result.reason;}
@@ -86,11 +88,11 @@ export async function cancelReservation(id:string,userId:string){
  await reconcileCheckout(session);
  return session.status==="complete"&&session.payment_status==="paid"?"paid":session.status==="expired"?"released":"pending";
 }
-export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"prices">){
- await syncPendingInventory();const db=inventoryDb(),stripe=getStripe();
+export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"prices"|"creditCents">&{useCredit?:boolean}){
+ await ensureCredit();await syncPendingInventory();const db=inventoryDb(),stripe=getStripe();
  if(input.membership){
   const price=await stripe.prices.retrieve(input.priceId);
-  if(price.livemode||!validAnnualPrice(price))throw new Error("Annual membership price is unavailable.");
+  if(!matchesStripeMode(price)||!validAnnualPrice(price))throw new Error("Annual membership price is unavailable.");
   await verifyMembershipOffer(stripe,price);
   const subscriptions=await stripe.subscriptions.list({customer:input.customerId,status:"all",limit:100});
   if(subscriptions.data.some(s=>blocksNewMembership(s.status)))throw new Error("Your membership needs attention. Manage billing from your profile.");
@@ -101,17 +103,19 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
  }
  const prices=await pricingSnapshot();
  const selection=(await catalogSnapshot()).units;const totals=bagTotals(input.slugs,prices,selection);
- const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin,input.membership?annualMembership.termsVersion:null,totals.memberCents,totals.retailCents])).digest("hex");
  const prior=await db`SELECT * FROM ssc_checkouts WHERE user_id=${input.userId} AND status IN ('creating','open')` as InventoryCheckout[];
+ const creditCents=!input.membership&&input.useCredit?creditPayment(totals.memberCents,await storeCreditBalance(input.userId,prior[0]?.id)).creditCents:0;
+ if(creditCents===totals.memberCents&&totals.memberCents>0)throw Error("Use the credit checkout to complete this order.");
+ const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin,input.membership?annualMembership.termsVersion:null,totals.memberCents,totals.retailCents,creditCents,input.referralCode||null])).digest("hex");
  if(prior[0]&&prior[0].cart_hash!==hash){
   const state=await cancelReservation(prior[0].id,input.userId);
   if(state!=="released")throw new Error("Your previous checkout has not been canceled. Please check Orders before trying again.");
  }
  const id=randomUUID(),expiresAt=Math.floor(Date.now()/1000)+35*60;
- const payload=bagCheckoutParams({...input,prices,selection,reservationId:id,expiresAt});
+ const payload=bagCheckoutParams({...input,creditCents,prices,selection,reservationId:id,expiresAt});
  let checkout:InventoryCheckout;
  try{
-  const rows=await db`SELECT ssc_begin_checkout_v2(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt}) AS checkout`;
+  const rows=await db`SELECT ssc_begin_credit_checkout(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt},${creditCents}) AS checkout`;
   checkout=rows[0].checkout as InventoryCheckout;
  }catch(error){
   if(error instanceof Error&&error.message.includes("CARD_UNAVAILABLE"))throw new Error("One of these cards has sold or is unavailable. Please review your bag.");

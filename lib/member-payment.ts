@@ -1,3 +1,4 @@
+import {matchesStripeMode} from "./stripe-mode";
 import type Stripe from "stripe";
 export async function paymentMethodPortal(stripe:Stripe,customerId:string,origin:string){
  const configurations=await stripe.billingPortal.configurations.list({active:true,limit:100});
@@ -9,7 +10,7 @@ export async function paymentMethodPortal(stripe:Stripe,customerId:string,origin
 }
 export async function savedPaymentCards(stripe:Stripe,customerId:string,userId:string){
  const customer=await stripe.customers.retrieve(customerId);
- if(customer.deleted || customer.livemode || customer.metadata.clerk_user_id!==userId)throw new Error("Payment identity unavailable.");
+ if(customer.deleted || !matchesStripeMode(customer) || customer.metadata.clerk_user_id!==userId)throw new Error("Payment identity unavailable.");
  const methods=await stripe.paymentMethods.list({customer:customerId,type:"card",limit:10});
  return methods.data.filter(m=>m.card).map(m=>({brand:m.card!.brand,last4:m.card!.last4,month:m.card!.exp_month,year:m.card!.exp_year}));
 }

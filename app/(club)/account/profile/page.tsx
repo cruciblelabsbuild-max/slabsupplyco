@@ -1,3 +1,5 @@
+import ReferralBenefit from "../../../../components/club/ReferralBenefit";
+import {stripeCustomerField} from "../../../../lib/stripe-mode";
 import TicketBenefit from "../../../../components/tickets/TicketBenefit";
 import SupportLink from "../../../../components/club/SupportLink";
 import {getTrade} from "../../../../lib/trades/store";
@@ -26,6 +28,6 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
   if(validId(query.trade)){try{const trade=await getTrade(query.trade,member.id);returnTradeId=trade.id;const address=trade.shipping?.address;if(!profile.shipping.line1&&address)profile={...profile,shipping:{recipient:address.name||"",line1:address.line1||"",line2:address.line2||"",city:address.city||"",region:address.region||"",postalCode:address.postalCode||"",country:"US"}};}catch{/* Only owned trades can be resumed. */}}
   let cards: SavedPaymentCard[] = [];
   let paymentUnavailable = false;
-  if (typeof user.privateMetadata.stripeTestCustomerId === "string") { try { cards = await savedPaymentCards(getStripe(),user.privateMetadata.stripeTestCustomerId,member.id); } catch { paymentUnavailable = true; } }
-  return <section className="section-shell profile-page"><header className="profile-page-heading"><h1>Account settings</h1><div className="profile-identity-summary"><strong>{[user.firstName,user.lastName].filter(Boolean).join(" ")||member.name}</strong><span>{member.email}</span></div></header><AccountSettings profile={profile} returnTradeId={returnTradeId} membership={<><ProfileMembership renewsAt={membership.renewsAt} activeUntil={membership.activeUntil} state={membership.state} portalUrl={portalUrl} hasBilling={typeof user.privateMetadata.stripeTestCustomerId === "string"}/><TicketBenefit/></>} payment={<PaymentCard cards={cards} unavailable={paymentUnavailable}/>}/><SupportLink category="members"/><ProfileSignOut/></section>;
+  if (typeof user.privateMetadata[stripeCustomerField()] === "string") { try { cards = await savedPaymentCards(getStripe(),user.privateMetadata[stripeCustomerField()] as string,member.id); } catch { paymentUnavailable = true; } }
+  return <section className="section-shell profile-page"><header className="profile-page-heading"><h1>Account settings</h1><div className="profile-identity-summary"><strong>{[user.firstName,user.lastName].filter(Boolean).join(" ")||member.name}</strong><span>{member.email}</span></div></header><AccountSettings profile={profile} returnTradeId={returnTradeId} membership={<><ProfileMembership renewsAt={membership.renewsAt} activeUntil={membership.activeUntil} state={membership.state} portalUrl={portalUrl} hasBilling={typeof user.privateMetadata[stripeCustomerField()] === "string"}/><TicketBenefit/><ReferralBenefit/></>} payment={<PaymentCard cards={cards} unavailable={paymentUnavailable}/>}/><SupportLink category="members"/><ProfileSignOut/></section>;
 }

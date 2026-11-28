@@ -1,3 +1,5 @@
+import {getCreditOrder,validCreditOrderId} from "../credit-orders";
+import {matchesStripeMode} from "../stripe-mode";
 import {clerkClient} from '@clerk/nextjs/server';
 import {getStripe} from '../stripe';
 import {inventoryDb} from '../inventory-db';
@@ -30,6 +32,8 @@ export async function buildEmailContent(type:EmailType,userId:string,source:Reco
   // A member who already purchased any confirmed card from this month receives no further purchase prompt.
   const purchased=await deps.db()`SELECT 1 FROM ssc_checkouts c WHERE c.user_id=${userId} AND c.status='paid' AND c.slugs && ${drop.cards.map(c=>c.slug)}::text[] LIMIT 1`;if(purchased.length)skip('Monthly grail already purchased.');
   data.cards=cards.map(c=>({name:c.name,grade:c.grade,image:c.image,paidCents:Math.round(c.member*100),retailCents:Math.round(c.retail*100)}));data.date=grailDateLabel(drop.starts_at!);data.ctaUrl=origin+'/drops';
+ }else if(type==='referral_reward'){
+  const reward=(await deps.db()`SELECT amount_cents FROM ssc_referral_rewards WHERE invoice_id=${source.invoiceId} AND referrer_id=${userId} AND reversed_at IS NULL AND EXISTS(SELECT 1 FROM ssc_wallet_entries w WHERE w.id='referral:'||invoice_id AND w.user_id=referrer_id AND w.amount_cents=3000)`)[0];if(!reward||Number(reward.amount_cents)!==3000)skip('Referral credit is not posted.');data.amountCents=3000;data.balanceCents=await deps.balance(userId);data.ctaUrl=origin+'/account';
  }else if(type==='member_ticket_requested'){
   const ticket=(await deps.db()`SELECT event_label,delivered_at FROM ssc_member_tickets WHERE id=${source.ticketId}::uuid AND user_id=${userId}`)[0];
   if(!ticket||ticket.delivered_at)skip('Ticket request missing or already delivered.');data.ticketEvent=ticket.event_label;data.ctaUrl=origin+'/account/profile#membership';
@@ -71,6 +75,17 @@ export async function buildEmailContent(type:EmailType,userId:string,source:Reco
    const credit=(await deps.db()`SELECT amount_cents FROM ssc_trade_credit WHERE id=${source.creditId}::uuid AND user_id=${userId} AND trade_id=${trade.id}::uuid AND status='posted' AND currency='usd'`)[0];
    if(!credit||trade.state!=='credit_issued'||trade.creditTransactionId!==source.creditId)skip('Credit not posted.');data.amountCents=Number(credit.amount_cents);data.balanceCents=await deps.balance(userId);data.ctaUrl=origin+'/account';
   }
+ }else if(type.startsWith('order_')&&validCreditOrderId(source.sessionId)){
+  const {order,checkoutId}=await getCreditOrder(source.sessionId,userId);
+  const entry=(await deps.db()`SELECT amount_cents FROM ssc_wallet_entries WHERE id=${'spend:'+checkoutId} AND user_id=${userId} AND amount_cents=${-order.cardCents}`)[0];if(!entry)skip('Credit payment is not recorded.');
+  if(type==='order_refunded'){
+   const restored=(await deps.db()`SELECT amount_cents FROM ssc_wallet_entries WHERE id=${'refund-credit:'+order.id} AND user_id=${userId}`)[0];
+   if(order.status!=='refunded'||!restored||Number(restored.amount_cents)!==order.creditUsedCents)skip('Credit refund is not recorded.');data.creditOnlyRefund=true;data.creditReturnedCents=Number(restored.amount_cents);
+  }else{
+   if(order.status!=='paid')skip('Credit order was refunded.');data.cards=order.items.map(c=>({name:c.name,grade:c.grade,image:c.image,paidCents:c.cardCents}));data.creditUsedCents=order.creditUsedCents;data.totalCents=0;
+   if(type==='order_shipped'||type==='order_delivered'){const shipping=(await deps.db()`SELECT status,provider_result,tracking FROM ssc_order_shipping WHERE session_id=${order.id} AND user_id=${userId}`)[0];if(!shipping||shipping.status!==(type==='order_shipped'?'in_transit':'delivered')||!shipping.tracking.some((e:{code:string})=>(type==='order_delivered'?['D']:['I','D']).includes(e.code)))skip('Carrier movement not confirmed.');data.carrier=shipping.provider_result.carrier;data.tracking=shipping.provider_result.trackingNumbers[0];}
+  }
+  data.reference=order.id.slice(-12).toUpperCase();data.ctaUrl=origin+'/account/orders?session_id='+order.id;
  }else if(type.startsWith('order_')){
   const stripe=deps.stripe(),session=await stripe.checkout.sessions.retrieve(source.sessionId);let order=cardOrderFromSession(session,userId);
   if(session.metadata?.kind==='bag-order-v2')order=bagOrderFromSession(session,(await stripe.checkout.sessions.listLineItems(session.id,{limit:100,expand:['data.price.product']})).data,userId);
@@ -79,12 +94,12 @@ export async function buildEmailContent(type:EmailType,userId:string,source:Reco
   const inventory=type==='order_refunded'?await deps.db()`SELECT id,status FROM ssc_checkouts WHERE session_id=${session.id} AND user_id=${userId} AND status IN ('paid','conflict','refunded')`:await deps.db()`SELECT c.id FROM ssc_checkouts c WHERE session_id=${session.id} AND user_id=${userId} AND status='paid' AND NOT EXISTS(SELECT 1 FROM unnest(c.slugs) AS required(slug) WHERE NOT EXISTS(SELECT 1 FROM ssc_inventory i WHERE i.slug=required.slug AND i.status='sold' AND i.sold_session=c.session_id))`;
   if(!inventory.length)skip('Paid inventory not committed.');
   data.reference=order!.id.slice(-12).toUpperCase();data.cards=order!.items.map(c=>({name:c.name,grade:c.grade,image:c.image,paidCents:c.cardCents}));data.totalCents=order!.totalCents;data.membershipCents=order!.membershipCents;
-  // Card checkout has no credit-redemption path; zero reflects the actual charged checkout, not an estimated offset.
-  data.creditUsedCents=0;const s=order!.shipping;data.shipping=s?[s.name,s.address?.line1,s.address?.line2,s.address?.city,s.address?.state,s.address?.postal_code].filter(Boolean).join(', '):undefined;data.ctaUrl=`${origin}/account/orders?session_id=${session.id}`;
+  // The verified payment snapshot preserves the actual credit tender separately from cash.
+  data.creditUsedCents=order!.creditUsedCents||0;const s=order!.shipping;data.shipping=s?[s.name,s.address?.line1,s.address?.line2,s.address?.city,s.address?.state,s.address?.postal_code].filter(Boolean).join(', '):undefined;data.ctaUrl=`${origin}/account/orders?session_id=${session.id}`;
   if(type==='order_refunded'){
    const refund=await stripe.refunds.retrieve(source.refundId),chargeId=typeof refund.charge==='string'?refund.charge:refund.charge?.id;
-   if(charge!.livemode||refund.status!=='succeeded'||refund.currency!=='usd'||refund.amount<1||chargeId!==charge!.id||charge!.amount_refunded<refund.amount)skip('Refund is not confirmed for this order.');
-   data.amountCents=refund.amount;data.inventoryConflict=['conflict','refunded'].includes(inventory[0].status)&&refund.metadata?.ssc_checkout_conflict===inventory[0].id&&refund.metadata?.session_id===session.id&&refund.amount===order!.items.reduce((sum,item)=>sum+item.cardCents,0);data.cards=undefined;data.membershipCents=undefined;data.shipping=undefined;
+   if(!matchesStripeMode(charge!)||refund.status!=='succeeded'||refund.currency!=='usd'||refund.amount<1||chargeId!==charge!.id||charge!.amount_refunded<refund.amount)skip('Refund is not confirmed for this order.');
+   const restored=(await deps.db()`SELECT amount_cents FROM ssc_wallet_entries WHERE id=${'refund-credit:'+session.id} AND user_id=${userId}`)[0];data.creditReturnedCents=restored?Number(restored.amount_cents):undefined;data.amountCents=refund.amount;data.inventoryConflict=['conflict','refunded'].includes(inventory[0].status)&&refund.metadata?.ssc_checkout_conflict===inventory[0].id&&refund.metadata?.session_id===session.id&&refund.amount===order!.items.reduce((sum,item)=>sum+item.cardCents,0)-(order!.creditUsedCents||0);data.cards=undefined;data.membershipCents=undefined;data.shipping=undefined;
   }
   if(type==='order_shipped'||type==='order_delivered'){
    const shipping=(await deps.db()`SELECT status,provider_result,tracking FROM ssc_order_shipping WHERE session_id=${session.id} AND user_id=${userId} AND status IN ('in_transit','delivered')`)[0];
@@ -95,7 +110,7 @@ export async function buildEmailContent(type:EmailType,userId:string,source:Reco
   const stripe=deps.stripe();let subscription;
   if(['membership_confirmed','membership_renewed','membership_payment_failed'].includes(type)){
    const invoice=await stripe.invoices.retrieve(source.invoiceId),sub=invoice.parent?.subscription_details?.subscription;
-   if(invoice.livemode||!sub)skip('Membership invoice unavailable.');
+   if(!matchesStripeMode(invoice)||!sub)skip('Membership invoice unavailable.');
    subscription=await stripe.subscriptions.retrieve(typeof sub==='string'?sub:sub.id);
    if(type==='membership_payment_failed'){
     if(invoice.status!=='open'||invoice.amount_remaining<1||!['active','past_due','unpaid','incomplete'].includes(subscription.status))skip('Payment is no longer outstanding.');data.amountCents=invoice.amount_remaining;
@@ -107,7 +122,7 @@ export async function buildEmailContent(type:EmailType,userId:string,source:Reco
     else data.membershipCents=invoice.amount_paid;
    }
   }else{subscription=await stripe.subscriptions.retrieve(source.subscriptionId);const invoices=await stripe.invoices.list({subscription:subscription.id,status:'paid',limit:100});if(!invoices.data.some(i=>i.amount_paid>0))skip('No paid membership to cancel.');}
-  if(subscription.livemode)skip('Membership mode mismatch.');
+  if(!matchesStripeMode(subscription))skip('Membership mode mismatch.');
   if(type==='membership_ended'&&subscription.status!=='canceled')skip('Membership has not ended.');
   if(subscription.metadata.clerk_user_id!==userId||subscription.metadata.membership!=='founding-annual')skip('Membership ownership mismatch.');
   const period=membershipPeriod(subscription);if(type==='membership_cancelled'&&!subscription.cancel_at&&!subscription.cancel_at_period_end&&subscription.status!=='canceled')skip('Cancellation reversed.');

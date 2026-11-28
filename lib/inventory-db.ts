@@ -1,8 +1,9 @@
+import {stripeMode} from "./stripe-mode";
 import {neon} from "@neondatabase/serverless";
 import {inventorySchema} from "../db/inventory/schema";
 import {memberSelection} from "./member-selection";
 export function inventoryDb(){
- const url=process.env.INVENTORY_DATABASE_URL||process.env.INVENTORY_POSTGRES_URL||process.env.INVENTORY_URL;
+ const url=stripeMode()==='live'?process.env.INVENTORY_LIVE_DATABASE_URL:(process.env.INVENTORY_DATABASE_URL||process.env.INVENTORY_POSTGRES_URL||process.env.INVENTORY_URL);
  if(!url)throw new Error("Inventory database is unavailable.");
  return neon(url);
 }

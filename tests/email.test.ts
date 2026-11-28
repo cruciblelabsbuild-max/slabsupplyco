@@ -7,7 +7,7 @@ import {stripeEmailEvent} from '../lib/email/events';
 import type Stripe from 'stripe';
 const content={name:'Alex <script>',reference:'TRADE-ABC',amountCents:18500,balanceCents:26500,totalCents:10000,endDate:'November 20, 2027',date:'December 1, 7 PM EST',ctaUrl:'https://www.slabsupply.co/account',cards:[{name:'Actual selected card',grade:'PSA 10',image:'/cards/grails/umbreon-vmax-215.png',paidCents:10000,retailCents:12000}]};
 test('all branded templates with matching subject, category, HTML and plaintext',()=>{
- assert.equal(emailTypes.length,25);
+ assert.equal(emailTypes.length,26);
  for(const type of emailTypes){const result=renderEmail(type,content,{unsubscribeUrl:promotional(type)?'https://www.slabsupply.co/api/email/unsubscribe?token=fixture':undefined});assert.equal(result.subject,definitions[type].subject);assert.ok(result.html.includes('/email/logo.png'));assert.ok(result.html.includes(definitions[type].cta));assert.ok(result.text.includes(definitions[type].cta));assert.ok(result.text.includes(`${definitions[type].category}@slabsupply.co`));assert.ok(result.html.includes('viewport'));assert.ok(!result.html.includes('<script>'));assert.equal(result.html.includes('Unsubscribe'),promotional(type));}
 });
 test('preview and development cannot send even if a flag is accidentally enabled',()=>{

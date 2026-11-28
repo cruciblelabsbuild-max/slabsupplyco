@@ -1,23 +1,29 @@
 "use client";
 import Link from "next/link";
+import {creditPayment} from "../../lib/credit-math";
+import {bagTotals} from "../../lib/bag";
 import {useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {useBag,BagItems,BagSummary,seedBagCard} from "./BagProvider";
 import {ArrowRight} from "lucide-react";
 export function BagCheckoutButton({active,autoContinue=false}:{active:boolean;autoContinue?:boolean}){
+ const [availableCredit,setAvailableCredit]=useState<number|null>(null),[useCredit,setUseCredit]=useState(true);const requestId=useRef(crypto.randomUUID());
  const bag=useBag(),[pending,setPending]=useState(false),[error,setError]=useState("");const started=useRef(false),router=useRouter();
+ const bagKey=bag.slugs.join(",");
+ useEffect(()=>{if(!active)return;let canceled=false;void fetch("/api/account/credit",{cache:"no-store"}).then(async r=>{if(!r.ok)throw Error();const data=await r.json() as {availableCents:number};if(!canceled)setAvailableCredit(data.availableCents);}).catch(()=>{if(!canceled)setError("We couldn’t check your credit balance. Refresh to try again.");});return()=>{canceled=true;};},[active,bagKey]);
+ const total=bagTotals(bag.slugs,bag.prices,bag.selection).memberCents;const applied=creditPayment(total,availableCredit||0,useCredit).creditCents;const fullyCovered=total>0&&applied===total;
  async function checkout(){setPending(true);setError("");try{
-  const response=await fetch("/api/cards/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slugs:bag.slugs})});
+  const response=await fetch("/api/cards/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slugs:bag.slugs,useCredit,requestId:requestId.current})});
   const result=await response.json() as {url?:string;message?:string};
   if(response.status===401||response.status===400){router.push("/join?bag=1");return;}
   if(!response.ok||!result.url)throw Error(result.message||"Checkout could not open.");
-  const url=new URL(result.url);if(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com")throw Error("Checkout could not open.");window.location.assign(url.toString());
+  const url=new URL(result.url);if(!(url.origin===window.location.origin&&url.pathname==="/account/orders")&&(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com"))throw Error("Checkout could not open.");window.location.assign(url.toString());
  }catch(error){setError(error instanceof Error?error.message:"Please try again.");setPending(false);await bag.refresh();}}
- useEffect(()=>{if(autoContinue&&active&&bag.slugs.length&&!started.current){started.current=true;void checkout();}
+ useEffect(()=>{if(autoContinue&&active&&availableCredit!==null&&!fullyCovered&&bag.slugs.length&&!started.current){started.current=true;void checkout();}
  // The authenticated return consumes this checkout intent once after the bag loads.
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[autoContinue,active,bag.slugs.length]);
- return <>{active?<button className="button club-wide" type="button" onClick={()=>void checkout()} disabled={pending||!bag.slugs.length}>{pending?"Opening checkout…":"Checkout"}<ArrowRight size={16}/></button>:<Link className="button club-wide" href="/join?bag=1">Continue to checkout<ArrowRight size={16}/></Link>}{error&&<p className="club-form-error" role="alert">{error}</p>}</>;
+ },[autoContinue,active,bag.slugs.length,availableCredit,fullyCovered]);
+ return <>{active&&availableCredit!==null&&availableCredit>0&&<div className="bag-credit"><label className="club-consent"><input type="checkbox" checked={useCredit} onChange={e=>setUseCredit(e.target.checked)}/><span>Use store credit · {new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(applied/100)}</span></label><p className="club-small">{new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format((total-applied)/100)} due{fullyCovered?" · No card payment needed":""}</p>{fullyCovered&&<Link className="club-text-link" href="/account/profile#shipping">Confirm shipping address</Link>}</div>}{active?<button className="button club-wide" type="button" onClick={()=>void checkout()} disabled={pending||!bag.slugs.length||availableCredit===null}>{pending?"Preparing your order…":fullyCovered?"Place order with credit":"Checkout"}<ArrowRight size={16}/></button>:<Link className="button club-wide" href="/join?bag=1">Continue to checkout<ArrowRight size={16}/></Link>}{error&&<p className="club-form-error" role="alert">{error}</p>}</>;
 }
 export default function BagCheckout({active,autoContinue=false,canceled,initialSlug}:{active:boolean;autoContinue?:boolean;canceled?:string;initialSlug?:string}){
  useEffect(()=>{if(initialSlug)seedBagCard(initialSlug);},[initialSlug]);

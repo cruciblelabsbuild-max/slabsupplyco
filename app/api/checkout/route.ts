@@ -1,3 +1,4 @@
+import {validatedReferral} from "../../../lib/referrals";
 import { getMember } from "../../../lib/member-session";
 import { membershipForUser } from "../../../lib/member-subscription";
 import { billingCustomer } from "../../../lib/member-billing";
@@ -14,7 +15,7 @@ export async function POST(request: Request) {
     // Prevent another website from creating checkout sessions on a visitor's behalf.
     if (!origin) return NextResponse.json({ message: "Please start checkout from Slab Supply Co." }, { status: 403 });
     if (Number(request.headers.get("content-length") || 0) > 2000) return NextResponse.json({ message: "Request too large." }, { status: 413 });
-    const body = await request.json() as { acceptRenewal?: unknown } | null;
+    const body = await request.json() as { acceptRenewal?: unknown;referralCode?:unknown } | null;
     if (body?.acceptRenewal !== true) return NextResponse.json({ message: "Please confirm the annual renewal terms." }, { status: 400 });
     const member = await getMember();
     if (!member) return NextResponse.json({ message: "Sign in before starting checkout." }, { status: 401 });
@@ -22,12 +23,14 @@ export async function POST(request: Request) {
     const membership = await membershipForUser(member.id);
     if (membership.state === "active-test") return NextResponse.json({ message: "This account already has a membership. Manage it from My account." }, { status: 409 });
     if (membership.state === "unavailable") return NextResponse.json({ message: "Membership status could not be checked. Try again shortly." }, { status: 503 });
+    const referralCode=await validatedReferral(body?.referralCode,member.id);
     const stripe = getStripe();
     const customerId = await billingCustomer(stripe, { id: member.id, email: member.email });
-    const url=await managedCheckout({slugs:[],membership:true,priceId:config.priceId,origin,userId:member.id,customerId});
+    const url=await managedCheckout({slugs:[],membership:true,priceId:config.priceId,origin,userId:member.id,customerId,referralCode});
     return NextResponse.json({ url }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Test checkout creation failed", error instanceof Error ? error.message : "Unknown error");
+    if(error instanceof Error&&/referral code|referral has/.test(error.message))return NextResponse.json({message:error.message},{status:400});
     return NextResponse.json({ message: "Checkout is unavailable just now. Please try again. Your membership is available from My account." }, { status: 503 });
   }
 }

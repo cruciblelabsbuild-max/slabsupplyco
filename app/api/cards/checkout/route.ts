@@ -1,3 +1,14 @@
+import {clerkClient} from '@clerk/nextjs/server';
+import {randomUUID} from 'node:crypto';
+import {validatedReferral} from '../../../../lib/referrals';
+import {storeCreditBalance,creditPayment} from '../../../../lib/store-credit';
+import {getCreditOrder,validCreditOrderId,payCreditOrder} from '../../../../lib/credit-orders';
+import {pricingSnapshot} from '../../../../lib/card-pricing-store';
+import {bagTotals} from '../../../../lib/bag';
+import {inventoryDb} from '../../../../lib/inventory-db';
+import {cancelReservation} from '../../../../lib/inventory';
+import {after} from 'next/server';
+import {dispatchEmails} from '../../../../lib/email/dispatch';
 import {catalogSnapshot} from "../../../../lib/inventory-catalog";
 import { NextResponse } from "next/server";
 import { billingConfig, checkoutOrigin } from "../../../../lib/billing-config";
@@ -15,7 +26,7 @@ export async function POST(request: Request) {
   if (!origin) return NextResponse.json({ message: "Start checkout from Slab Supply Co." }, { status: 403 });
   if (Number(request.headers.get("content-length") || 0) > 2000) return NextResponse.json({ message: "Request too large." }, { status: 413 });
   try {
-    const body = await request.json() as {slug?:unknown;slugs?:unknown;acceptRenewal?:unknown}|null;
+    const body = await request.json() as {slug?:unknown;slugs?:unknown;acceptRenewal?:unknown;referralCode?:unknown;useCredit?:unknown;requestId?:unknown}|null;
     let slugs:string[];
     try{slugs=checkoutSlugs(body?.slugs??(body?.slug?[body.slug]:[]),(await catalogSnapshot()).units);}catch(error){return NextResponse.json({message:error instanceof Error?error.message:"Please check your bag."},{status:400});}
     const member = await getMember();
@@ -25,12 +36,29 @@ export async function POST(request: Request) {
     if (membership.state === "unavailable") return NextResponse.json({ message: "We couldn’t check your membership. Please try again." }, { status: 503 });
     const includeMembership = membership.state !== "active-test";
     if (includeMembership && body?.acceptRenewal !== true) return NextResponse.json({ message: "Confirm the annual membership renewal terms." }, { status: 400 });
+    const referralCode=includeMembership?await validatedReferral(body?.referralCode,member.id):undefined;
+    const useCredit=!includeMembership&&body?.useCredit!==false;
+    if(useCredit){
+      if(typeof body?.requestId==='string'&&validCreditOrderId('credit_'+body.requestId)){
+        const existing=await inventoryDb()`SELECT order_id FROM ssc_credit_orders WHERE order_id=${'credit_'+body.requestId} AND user_id=${member.id}`;
+        if(existing.length){const {order}=await getCreditOrder(existing[0].order_id,member.id);if(order.status!=='paid'||order.items?.length!==slugs.length||!order.items.every(item=>slugs.includes(item.slug)))throw Error('This order has already been placed. Check Orders before trying again.');return NextResponse.json({url:`${origin}/account/orders?session_id=${order.id}`},{headers:{'Cache-Control':'no-store'}});}
+      }
+      const total=bagTotals(slugs,await pricingSnapshot(),(await catalogSnapshot()).units).memberCents;
+      const payment=creditPayment(total,await storeCreditBalance(member.id));
+      if(payment.creditCents===total){
+        const pending=await inventoryDb()`SELECT id FROM ssc_checkouts WHERE user_id=${member.id} AND status IN ('creating','open')`;
+        for(const row of pending)if(await cancelReservation(row.id,member.id)!=='released')throw Error('Check your previous checkout in Orders before trying again.');
+        const user=await (await clerkClient()).users.getUser(member.id);
+        const result=await payCreditOrder({userId:member.id,slugs,requestId:typeof body?.requestId==='string'?body.requestId:randomUUID(),profile:user.privateMetadata.memberProfile,name:member.name,email:member.email});
+        after(dispatchEmails);return NextResponse.json({url:`${origin}/account/orders?session_id=${result.id}`},{headers:{'Cache-Control':'no-store'}});
+      }
+    }
     const stripe = getStripe();
     const customerId = await billingCustomer(stripe, { id: member.id, email: member.email },{useProfileAddress:true});
-    const url=await managedCheckout({slugs,membership:includeMembership,priceId:config.priceId,origin,userId:member.id,customerId});
+    const url=await managedCheckout({slugs,membership:includeMembership,priceId:config.priceId,origin,userId:member.id,customerId,referralCode,useCredit});
     return NextResponse.json({ url }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Card checkout failed", error instanceof Error ? error.message : "Unknown error");
-    return NextResponse.json({ message: error instanceof Error && /already in checkout|has sold|previous checkout|being prepared|membership needs/.test(error.message)?error.message:"Checkout could not open. Please try again." }, { status: 409 });
+    return NextResponse.json({ message: error instanceof Error && /already in checkout|has sold|previous checkout|being prepared|membership needs|referral|shipping address|CREDIT_CHANGED|CARD_UNAVAILABLE|previous checkout/.test(error.message)?error.message:"Checkout could not open. Please try again." }, { status: 409 });
   }
 }

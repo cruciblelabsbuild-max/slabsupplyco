@@ -1,3 +1,5 @@
+import {matchesStripeMode} from "./stripe-mode";
+import {ensureCredit} from "./store-credit";
 import {clerkClient} from "@clerk/nextjs/server";
 import {summarizeMemberInterests} from "./member-interest-summary";
 import {grailCycle} from "./grail-cycle";
@@ -16,8 +18,8 @@ import {ensureGrails} from "./grail-data";
 // Use the same inventory-backed order scope for revenue and fulfillment.
 // Historical test checkouts stay in the order history, outside launch reporting.
 async function currentInventoryOrders(){
- await catalogSnapshot();const db=inventoryDb();
- return db`SELECT c.id,c.session_id,c.user_id,c.slugs FROM ssc_checkouts c WHERE c.status='paid' AND cardinality(c.slugs)>0 AND cardinality(c.slugs)=(SELECT count(DISTINCT i.slug) FROM ssc_inventory i JOIN ssc_catalog_units u ON u.slug=i.slug WHERE i.slug=ANY(c.slugs) AND i.status='sold' AND i.sold_session=c.session_id)`;
+ await ensureCredit();await catalogSnapshot();const db=inventoryDb();
+ return db`SELECT c.id,c.session_id,c.user_id,c.slugs FROM ssc_checkouts c WHERE c.status IN ('paid','refunded') AND cardinality(c.slugs)>0 AND cardinality(c.slugs)=(SELECT count(DISTINCT i.slug) FROM ssc_inventory i JOIN ssc_catalog_units u ON u.slug=i.slug WHERE i.slug=ANY(c.slugs) AND i.status='sold' AND i.sold_session=c.session_id)`;
 }
 async function paymentSales(range:AnalyticsRange,orders:Awaited<ReturnType<typeof currentInventoryOrders>>){
  const stripe=getStripe(),sales:AnalyticsSale[]=[],seen=new Set<string>();let unverified=0;
@@ -25,7 +27,7 @@ async function paymentSales(range:AnalyticsRange,orders:Awaited<ReturnType<typeo
  for await(const session of stripe.checkout.sessions.list({status:"complete",created:{gte:range.previousFrom/1000,lt:range.to/1000},limit:100}))sessions.push(session);
  for(let i=0;i<sessions.length;i+=5)await Promise.all(sessions.slice(i,i+5).map(async session=>{
   const m=session.metadata,userId=m?.clerk_user_id;
-  if(!userId||session.payment_status!=="paid"||session.currency!=="usd"||session.client_reference_id!==userId)return;
+  if(!matchesStripeMode(session)||!userId||session.payment_status!=="paid"||session.currency!=="usd"||session.client_reference_id!==userId)return;
   const isCard=["bag-order-v2","card-order-v1"].includes(m.kind||"");
   if(!isCard&&m.membership!=="founding-annual")return;
   const inventoryOrder=isCard?orders.find(row=>row.session_id===session.id&&row.user_id===userId&&String(row.id)===m.reservation_id):null;
@@ -36,7 +38,7 @@ async function paymentSales(range:AnalyticsRange,orders:Awaited<ReturnType<typeo
   if((isCard&&!order)||membership===null||!isCard&&session.amount_total!==membership){unverified++;return;}
   const charge=await orderCharge(stripe,session);if(!charge){unverified++;return;}
   if(seen.has(charge.id))return;seen.add(charge.id);
-  sales.push({id:session.id,at:session.created*1000,userId,cardCents:order?.cardCents||0,membershipCents:membership,refundCents:charge.amount_refunded,items:(order?.items||[]).map(item=>({slug:item.slug,name:item.name,cents:item.cardCents}))});
+  sales.push({id:session.id,at:session.created*1000,userId,creditCents:order?.creditUsedCents||0,cardCents:order?.cardCents||0,membershipCents:membership,refundCents:charge.amount_refunded,items:(order?.items||[]).map(item=>({slug:item.slug,name:item.name,cents:item.cardCents}))});
  }));
  for await(const invoice of stripe.invoices.list({status:"paid",created:{lt:range.to/1000},limit:100})){
   const m=invoice.parent?.subscription_details?.metadata,at=(invoice.status_transitions.paid_at||invoice.created)*1000;
@@ -44,12 +46,14 @@ async function paymentSales(range:AnalyticsRange,orders:Awaited<ReturnType<typeo
   const charge=await orderCharge(stripe,{invoice:invoice.id,payment_intent:null});if(!charge){unverified++;continue;}if(seen.has(charge.id))continue;seen.add(charge.id);
   sales.push({id:`renewal:${invoice.id}`,at,userId:m.clerk_user_id,cardCents:0,membershipCents:invoice.amount_paid,refundCents:charge.amount_refunded,items:[]});
  }
+ const creditOrders=await inventoryDb()`SELECT o.*,c.status FROM ssc_credit_orders o JOIN ssc_checkouts c ON c.id=o.checkout_id WHERE c.status IN ('paid','refunded') AND o.created_at>=${new Date(range.previousFrom).toISOString()}::timestamptz AND o.created_at<${new Date(range.to).toISOString()}::timestamptz`;
+ for(const row of creditOrders){const order=row.snapshot;if(!orders.some(o=>o.session_id===row.order_id&&o.user_id===row.user_id))continue;sales.push({id:row.order_id,at:new Date(row.created_at).getTime(),userId:row.user_id,cardCents:order.cardCents,creditCents:order.creditUsedCents,membershipCents:0,refundCents:0,items:order.items.map((item:{slug:string;name:string;cardCents:number})=>({slug:item.slug,name:item.name,cents:item.cardCents}))});}
  return {sales,unverified,current:summarizeSales(sales,range.from,range.to),previous:summarizeSales(sales,range.previousFrom,range.from)};
 }
 async function memberships(range:AnalyticsRange){
  const active=new Set<string>(),ending=new Set<string>(),ended=new Set<string>();
  for await(const sub of getStripe().subscriptions.list({status:"all",limit:100})){
-  const id=sub.metadata.clerk_user_id;if(sub.metadata.membership!=="founding-annual"||!id)continue;
+  const id=sub.metadata.clerk_user_id;if(!matchesStripeMode(sub)||sub.metadata.membership!=="founding-annual"||!id)continue;
   if(sub.status==="active"){active.add(id);if(sub.cancel_at_period_end)ending.add(id);}
   if(sub.ended_at&&sub.ended_at*1000>=range.from&&sub.ended_at*1000<range.to)ended.add(id);
  }
@@ -69,7 +73,7 @@ async function traffic(range:AnalyticsRange){
 async function operations(range:AnalyticsRange,orders:Awaited<ReturnType<typeof currentInventoryOrders>>){
  await Promise.all([ensureShipping(),ensureGrails()]);const db=inventoryDb(),[catalog,trades,stock,credit,shipping,grails]=await Promise.all([
  catalogSnapshot(),listTrades(),db`SELECT u.product_slug,i.status,count(*)::int AS units FROM ssc_catalog_units u JOIN ssc_inventory i ON i.slug=u.slug GROUP BY u.product_slug,i.status`,
- db`SELECT coalesce(sum(amount_cents),0)::text AS cents FROM ssc_trade_credit WHERE status='posted' AND currency='usd'`,
+ db`SELECT coalesce(sum(greatest(ssc_wallet_balance(user_id),0)),0)::text AS cents FROM (SELECT user_id FROM ssc_trade_credit UNION SELECT user_id FROM ssc_wallet_entries) owners`,
  db`SELECT count(*) FILTER(WHERE s.status IS NULL OR s.approved_at IS NULL)::int AS review,count(*) FILTER(WHERE s.approved_at IS NOT NULL AND s.status IN ('pending','preparing','creating','provider_created'))::int AS pending,count(*) FILTER(WHERE s.status IN ('blocked','error','unknown'))::int AS exceptions,count(*) FILTER(WHERE s.status IN ('label_created','sandbox_ready'))::int AS labels,count(*) FILTER(WHERE s.status='in_transit')::int AS transit FROM ssc_checkouts c LEFT JOIN ssc_order_shipping s ON s.session_id=c.session_id WHERE c.status='paid' AND c.session_id=ANY(${orders.map(row=>String(row.session_id))}::text[])`,
  db`SELECT coalesce(c.name,i.details->>'name','Member suggestion') AS name,coalesce(c.grade,i.details->>'grade','') AS grade,i.target_month,count(*)::int AS votes FROM ssc_grail_interests i LEFT JOIN ssc_grail_candidates c ON c.id=i.candidate_id WHERE i.active AND i.target_month=${grailCycle().next} GROUP BY coalesce(c.name,i.details->>'name','Member suggestion'),coalesce(c.grade,i.details->>'grade',''),i.target_month ORDER BY votes DESC LIMIT 10`,
  ]);
