@@ -25,7 +25,7 @@ export default function GrailExperience({month,drop,candidates,interests,active,
  return <div className={`section-shell ${styles.page}`}>
   <header className={styles.intro}><p className="eyebrow">Monthly grail drops</p><h1>The cards you’ve<br/><em>been waiting for.</em></h1><p>Iconic cards, remarkable artwork, and pieces of Pokémon history—chosen for our monthly grail drop.</p><p className={styles.logistics}>Monthly releases on the 15th · Next release {grailDateLabel(releaseDate)}</p></header>
   <GrailDiscovery key={`${drop?.month||"calendar"}:${seen.join("|")}`} drop={drop} now={clock} active={active} seen={seen} unavailable={unavailable}/>
-  <section className={styles.future} aria-labelledby="next-grails" id="interests"><header className={styles.futureHeading}><div><h2 id="next-grails">Vote for the cards you’d like us to find.</h2></div></header>
+  <section className={styles.future} aria-labelledby="next-grails" id="interests"><header className={styles.futureHeading}><div><h2 id="next-grails">Which grail should we find next?</h2></div></header>
    {!active&&!unavailable&&<p className={styles.access}>An active membership gives you a say in the next drop. <Link href="/join">Become a member<ArrowRight size={13}/></Link></p>}
    <div className={styles.voteShelf}><TierCarousel key={month} label="Member picks" cards={candidates} month={month} interests={interests} enabled={active&&!unavailable}/></div>
    {!candidates.length&&active&&!unavailable&&<p className={styles.noCandidates}>Have a particular card in mind? Suggest it below.</p>}
