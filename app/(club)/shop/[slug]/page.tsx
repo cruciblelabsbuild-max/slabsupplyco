@@ -27,7 +27,7 @@ export default async function CardPage({params}:{params:Promise<{slug:string}>})
     <p className={styles.meta}>{card.year} · {card.set} · {card.language}</p>
     <h1 className={styles.title}>{card.name}</h1>
     <span className={styles.grade}><BadgeCheck size={15}/> {card.grade}</span>
-    <section className={styles.note}><h2>Why it’s on the shelf</h2><p>{card.description}</p></section>
+    <section className={styles.note}><h2>Why we chose it</h2><p>{card.description}</p></section>
     <div className={styles.pricing}><LaunchCardPrices slug={card.productSlug} retail={card.retail} member={card.member}/></div>
     <div className={styles.actions}><BuyCardButton slug={card.productSlug} hasAccess={hasAccess}/><Link className={styles.browse} href="/shop">Continue browsing <ArrowLeft size={13}/></Link></div>
    </div>

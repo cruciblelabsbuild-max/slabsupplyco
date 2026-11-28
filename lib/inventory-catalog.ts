@@ -20,6 +20,13 @@ export function ensureCatalog(){return ready||=(async()=>{
   db`CREATE TABLE IF NOT EXISTS ssc_inventory_import_rows(id uuid PRIMARY KEY,batch_id uuid NOT NULL REFERENCES ssc_inventory_imports(id),position integer NOT NULL,raw jsonb NOT NULL,proposal jsonb,status text NOT NULL DEFAULT 'pending',message text NOT NULL DEFAULT '',published_slug text,updated_at timestamptz NOT NULL DEFAULT now(),UNIQUE(batch_id,position))`,
   ...launchCards.map(card=>db`INSERT INTO ssc_catalog_products(slug,identity_key,card,created_by) VALUES(${card.slug},${productIdentity(card)},${JSON.stringify(card)}::jsonb,'launch-catalog') ON CONFLICT DO NOTHING`),
   ...memberSelection.map(card=>db`INSERT INTO ssc_catalog_units(slug,product_slug) VALUES(${card.slug},${card.productSlug}) ON CONFLICT DO NOTHING`),
+  db`CREATE TABLE IF NOT EXISTS ssc_catalog_copy_revisions(id text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())`,
+  // Copy-only migration: preserve product identities, stock, saved pricing and history.
+  db`WITH revision AS (
+    INSERT INTO ssc_catalog_copy_revisions(id) VALUES('collector-copy-2026-11-27-v2') ON CONFLICT DO NOTHING RETURNING id
+   ), patches AS (
+    SELECT * FROM jsonb_to_recordset(${JSON.stringify(launchCards.map(c=>({slug:c.slug,description:c.description,collectorNote:c.collectorNote})))}::jsonb) AS x(slug text,description text,"collectorNote" text)
+   ) UPDATE ssc_catalog_products p SET card=p.card||jsonb_build_object('description',x.description,'collectorNote',x."collectorNote") FROM patches x WHERE p.slug=x.slug AND EXISTS(SELECT 1 FROM revision)`,
  ]);
 })().catch(e=>{ready=undefined;throw e;});}
 export const catalogSnapshot=cache(async()=>{

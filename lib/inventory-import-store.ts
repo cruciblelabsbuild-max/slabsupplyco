@@ -79,7 +79,10 @@ export async function publishImportRow(batchId:string,rowId:string,actorId:strin
   if(!proposal.card||!proposal.quantity)throw Error('The listing is incomplete.');
   const image=!proposal.existingSlug&&proposal.photoSource?{id:rowId,content:await sourcePhoto(proposal.photoSource),sourceUrl:proposal.photoSource}:undefined;
   if(!proposal.existingSlug&&!image)throw Error('A verified high-resolution image is required.');
-  const result=await addCatalogStock({requestId:rowId,actorId,existingSlug:proposal.existingSlug,card:proposal.existingSlug?undefined:proposal.card,quantity:proposal.quantity,retailCents:proposal.retailCents,discountBps:proposal.discountBps,image});
+  // Re-apply the current copy policy when publishing drafts prepared before a copy update.
+  const description=proposal.existingSlug?undefined:collectorNarrative(proposal.card);
+  const card=description?{...proposal.card,description,collectorNote:description.split('. ')[0]+'.'}:undefined;
+  const result=await addCatalogStock({requestId:rowId,actorId,existingSlug:proposal.existingSlug,card,quantity:proposal.quantity,retailCents:proposal.retailCents,discountBps:proposal.discountBps,image});
   await db`UPDATE ssc_inventory_import_rows SET status='published',published_slug=${result.slug},message=${`${result.quantity} ${result.quantity===1?'copy':'copies'} added to member deals.`},updated_at=now() WHERE id=${rowId}::uuid`;
  }catch(error){await db`UPDATE ssc_inventory_import_rows SET status='ready',message=${error instanceof Error?error.message:'Publication could not finish. Retry safely.'},updated_at=now() WHERE id=${rowId}::uuid AND NOT EXISTS(SELECT 1 FROM ssc_catalog_additions WHERE request_id=${rowId}::uuid)`;throw error;}
  return getImport(batchId);

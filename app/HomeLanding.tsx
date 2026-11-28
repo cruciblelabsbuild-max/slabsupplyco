@@ -221,8 +221,8 @@ export default function Home({shelfSelection}:{shelfSelection:LaunchCard[]}) {
           </div>
           <div className="slab slab-front">
             <div className="slab-label"><span>ARCHIVE</span><b>SPECIMEN 01</b><small>SLAB SUPPLY CO.</small></div>
-            <div className="card-art art-one"><span className="art-star">✦</span><b>FIRST EDITION</b><small>MEMBER SHELF</small></div>
-            <div className="slab-bottom"><span>Member shelf</span><b>$148</b><small>verified retail: $172</small></div>
+            <div className="card-art art-one"><span className="art-star">✦</span><b>FIRST EDITION</b><small>MEMBER DEALS</small></div>
+            <div className="slab-bottom"><span>Member deals</span><b>$148</b><small>verified retail: $172</small></div>
           </div>
         </div>
 
@@ -235,8 +235,8 @@ export default function Home({shelfSelection}:{shelfSelection:LaunchCard[]}) {
       <section className="shelf-section" id="sample-shelf">
         <div className="section-shell">
           <div className="shelf-heading">
-            <div><p className="eyebrow">On the member shelf</p><h2>Cards worth collecting.<br /><em>Prices worth joining for.</em></h2></div>
-            <div className="shelf-heading-side"><div className="shelf-controls" aria-label="Browse member shelf"><button type="button" onClick={() => scrollShelf(-1)} aria-label="Previous cards" disabled={shelfIndex === 0}><ArrowLeft /></button><button type="button" onClick={() => scrollShelf(1)} aria-label="Next cards" disabled={shelfIndex >= shelfCards.length - shelfPageSize}><ArrowRight /></button></div></div>
+            <div><p className="eyebrow">Member deals</p><h2>Cards worth collecting.<br /><em>Prices worth joining for.</em></h2></div>
+            <div className="shelf-heading-side"><div className="shelf-controls" aria-label="Browse member deals"><button type="button" onClick={() => scrollShelf(-1)} aria-label="Previous cards" disabled={shelfIndex === 0}><ArrowLeft /></button><button type="button" onClick={() => scrollShelf(1)} aria-label="Next cards" disabled={shelfIndex >= shelfCards.length - shelfPageSize}><ArrowRight /></button></div></div>
           </div>
           <div className={shelfStyles.carousel} ref={shelfRef} onScroll={syncShelfIndex}>
             {shelfCards.map(card=><LaunchShelfCard key={card.slug} card={card} heading="h3"/>)}

@@ -38,9 +38,21 @@ export async function sourcePhoto(url:string){
  if(!['png','jpeg','webp'].includes(meta.format||'')||!meta.width||!meta.height||meta.width<500||meta.height<700||meta.width/meta.height<.55||meta.width/meta.height>.85)throw Error('The available photo does not meet the storefront’s resolution and full-card requirements. Refine the image match.');
  return (await image.rotate().resize({width:1000,withoutEnlargement:true}).webp({quality:95}).toBuffer()).toString('base64');
 }
+export const collectorCopyInstruction = 'Write in direct, specific collector language. Explain why the card is compelling through its Pokémon, artwork, set, era, grade, scarcity, collector demand, or member price. Never use “shelf” as a metaphor or refer to building, filling, displaying, or making room on a shelf.';
+// All automatic listing copy follows this instruction. Use confirmed metadata;
+// scarcity, population, demand and artwork details are never guessed.
 export function collectorNarrative(card:{name:string;set:string;year:string;language:string;grade:string}){
  const name=card.name.split(' #')[0];
- const openings=[`Some cards earn a place on the shelf because you keep coming back to them. ${name} is an invitation to slow down and take another look.`,`A collection feels most like yours when there is a story behind each choice. ${name} gives us a good place to start.`,`Finding room for another card is part of the pleasure of collecting. We like giving ${name} a moment of its own on the shelf.`];
- const index=[...card.name].reduce((n,c)=>n+c.charCodeAt(0),0)%openings.length;
- return `${openings[index]} This ${card.language} selection comes from ${card.set} (${card.year}), bringing a particular chapter of the hobby into the collection. We selected the ${card.grade} grade for a shelf built around personal favorites and the joy of finding a card you want to keep. The best reason to make room for it is the connection you find for yourself.`;
+ const character=[
+  ['Mewtwo','Mewtwo brings the intensity and mystery of one of Pokémon’s original legendary characters.'],
+  ['Charizard','Charizard connects a favorite from the original starter line with the visual identity of this release.'],
+  ['Eevee','Eevee’s appeal begins with the original Pokémon, before any of its many evolutions.'],
+  ['Pikachu','Pikachu offers a familiar point of connection across Pokémon’s different eras and languages.'],
+  ['Snorlax','Snorlax has remained a recognizable favorite since Pokémon’s first generation.'],
+  ['Lugia','Lugia connects this selection to the mystery and adventure of the Johto era.'],
+  ['Gyarados','Gyarados brings the dramatic contrast between an unassuming beginning and a powerful final evolution.'],
+ ].find(([pokemon])=>name.toLowerCase().includes(pokemon.toLowerCase()))?.[1]||`${name} gives collectors a distinct connection to ${card.set} and its place in the hobby.`;
+ const narrative=`${character} This ${card.language} ${card.name} comes from ${card.set} (${card.year}), making its release and version part of the appeal. The ${card.grade} grade identifies the particular version offered, so collectors can choose the condition designation that suits their collection. Member pricing adds value to that choice, with the listed card, edition and grade verified before purchase.`;
+ if(/\bshelf\b/i.test(narrative))throw Error('Refine the card details before preparing collector copy.');
+ return narrative;
 }

@@ -23,7 +23,7 @@ export default function LaunchShelfCard({card,eager=false,heading="h2"}:{card:Ca
     <p className={styles.meta}>{card.year} · {card.language} · {card.grade}</p>
     <Heading className={styles.title}><Link href={href}>{card.name}</Link></Heading>
     <LaunchCardPrices slug={slug} retail={card.retail} member={card.member}/>
-    <Link className={styles.story} href={href}>Why it’s on the shelf <ArrowRight size={13}/></Link>
+    <Link className={styles.story} href={href}>Why we chose it <ArrowRight size={13}/></Link>
     <div className={styles.actions}><AddToBag slug={slug}/></div>
   </article>;
 }
