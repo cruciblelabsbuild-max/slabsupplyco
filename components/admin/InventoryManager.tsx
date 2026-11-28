@@ -15,7 +15,7 @@ const labels:Record<string,string>={pending:'Finding card',ready:'Ready',review:
 export default function InventoryManager(){
  const bag=useBag(),[overview,setOverview]=useState<Overview|null>(null),[batch,setBatch]=useState<Batch|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[progress,setProgress]=useState(''),[search,setSearch]=useState('');
  const stop=useRef(false),uploadId=useRef<string>('');
- async function refresh(){setOverview(await api<Overview>('/api/admin/inventory'));await bag.refresh();}
+ async function refresh(){setOverview(await api<Overview>('/api/admin/inventory'));await bag.refresh();window.dispatchEvent(new Event("ssc-admin-updated"));}
  useEffect(()=>{void api<Overview>('/api/admin/inventory').then(setOverview).catch(e=>setMessage(e.message));},[]);
  async function action(id:string,rowId:string,action:string,extra:Record<string,unknown>={}){const result=await api<{batch:Batch}>(`/api/admin/inventory/imports/${id}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,rowId,...extra})});setBatch(result.batch);return result.batch;}
  async function matchRows(initial:Batch){let current=initial;stop.current=false;const rows=initial.rows.filter(r=>r.status==='pending');for(let i=0;i<rows.length;i++){if(stop.current)break;setProgress(`Finding card ${i+1} of ${rows.length}…`);current=await action(initial.id,rows[i].id,'resolve');}setProgress('');return current;}
