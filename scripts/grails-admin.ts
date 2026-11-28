@@ -27,7 +27,7 @@ if(action==="review"){
  if(!file)throw Error("Provide a verified drop JSON file.");
  const drop=JSON.parse(await readFile(file,"utf8")) as {startsAt:string;endsAt:string;sourceVerified:boolean;inventorySlugs:string[]};
  const scheduledStart=monthlyGrailRelease(month);
- if(drop.startsAt&&Date.parse(drop.startsAt)!==Date.parse(scheduledStart))throw Error("Monthly grail drops open on the 25th at noon America/New_York.");
+ if(drop.startsAt&&Date.parse(drop.startsAt)!==Date.parse(scheduledStart))throw Error("Monthly grail drops open on the 15th at noon America/New_York.");
  drop.startsAt=scheduledStart;
  if(!drop.endsAt)drop.endsAt=new Date(Date.parse(scheduledStart)+86400000).toISOString();
  if(drop.sourceVerified!==true||!Array.isArray(drop.inventorySlugs)||!drop.inventorySlugs.length||drop.inventorySlugs.length>6||new Set(drop.inventorySlugs).size!==drop.inventorySlugs.length)throw Error("Confirm actual sourced inventory and choose one to six unique inventorySlugs.");

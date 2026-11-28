@@ -31,9 +31,9 @@
 
 /* A native, multi-card shelf: same browsing rhythm as the homepage. */
 .intro>p.logistics{font:400 10px/1.7 Manrope,sans-serif;color:var(--muted);max-width:none;margin-top:14px}
-.futureHeading{margin-bottom:20px}.futureHeading h2{margin:0}.futureHeading h2 em{display:inline}.futureHeading .votingRules{font-size:12px;line-height:1.7;margin:12px 0 0;color:var(--muted)}
+.futureHeading{margin-bottom:20px;grid-template-columns:minmax(0,1fr)}.futureHeading h2{max-width:740px}.futureHeading h2{margin:0}.futureHeading h2 em{display:inline}.futureHeading .votingRules{font-size:12px;line-height:1.7;margin:12px 0 0;color:var(--muted)}
 .voteCarousel{min-width:0}.voteCarousel:focus-visible{outline:1px solid var(--coral);outline-offset:4px}
-.voteControls{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:18px}
+.voteControls{display:flex;justify-content:flex-end;align-items:center;gap:15px;margin-bottom:18px}
 .voteControls>p{font:600 9px/1.6 Manrope,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
 .voteControls>div{display:flex;align-items:center;gap:9px}
 .voteControls span{font:400 10px/1.5 Manrope,sans-serif;color:var(--muted);margin-right:6px}

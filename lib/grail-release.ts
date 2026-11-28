@@ -1,8 +1,8 @@
 import {grailCycle,grailTimeZone} from './grail-cycle';
-/** The 25th at noon in New York, including daylight-saving changes. */
+/** The 15th at noon in New York, including daylight-saving changes. */
 export function monthlyGrailRelease(month:string){
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('Invalid release month.');
- const target=Date.parse(`${month}-25T12:00:00Z`);
+ const target=Date.parse(`${month}-15T12:00:00Z`);
  const parts=new Intl.DateTimeFormat('en-US',{timeZone:grailTimeZone,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(target));
  const value=(key:string)=>Number(parts.find(p=>p.type===key)!.value);
  const local=Date.UTC(value('year'),value('month')-1,value('day'),value('hour'),value('minute'),value('second'));
