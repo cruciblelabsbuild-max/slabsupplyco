@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import Link from 'next/link';
 import {ArrowRight,ArrowLeft,RotateCcw,Sparkles} from 'lucide-react';
 import Logo from '../../app/Logo';
@@ -10,8 +10,8 @@ import {countdown,nextMonthlyGrailRelease} from '../../lib/grail-release';
 import {grailDateLabel,grailMonthLabel,grailCardState} from '../../lib/grail-presentation';
 import type {GrailDrop} from '../../lib/grail-data';
 import styles from './grail-discovery.module.css';
-type Props={drop:GrailDrop|null;now:string;active:boolean;seen:string[];unavailable?:boolean};
-export default function GrailDiscovery({drop,now,active,seen,unavailable}:Props){
+type Props={drop:GrailDrop|null;now:string;active:boolean;seen:string[];unavailable?:boolean;intro?:ReactNode};
+export default function GrailDiscovery({drop,now,active,seen,unavailable,intro}:Props){
  const [index,setIndex]=useState(0),[opened,setOpened]=useState(seen),[phase,setPhase]=useState<'closed'|'opening'|'open'|'closing'>('closed');
  const replaying=useRef(false);
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null),revealButton=useRef<HTMLButtonElement>(null),cardTitle=useRef<HTMLHeadingElement>(null);
@@ -39,28 +39,29 @@ export default function GrailDiscovery({drop,now,active,seen,unavailable}:Props)
   if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return;}
   setPhase('closing');timer.current=setTimeout(finish,1400);
  }
- return <section className={styles.discovery} aria-labelledby="current-grails">
-  {(unavailable||!card)&&<header className={styles.heading}><h2 id="current-grails">A card with <em>a story.</em></h2></header>}
+ return <section aria-labelledby="current-grails">
+  <div className={styles.releaseHeader}>
+   {intro}
+   {!unavailable&&drop&&card&&<div className={styles.headerControls}>
+    {!drop.preview_only&&<div className={styles.purchasePrices}><LaunchCardPrices slug={card.slug} retail={card.retail} member={card.member}/></div>}
+    <button ref={revealButton} type="button" className="button button-outline" disabled={phase==='opening'||phase==='closing'} onClick={revealed?reset:reveal}>{revealed?<><RotateCcw size={14}/>Replay reveal</>:<>Discover this month’s grail<ArrowRight size={15}/></>}</button>
+    {state==='upcoming'&&<button type="button" className={`button ${styles.countdown}`} disabled aria-label={`Available ${grailDateLabel(release.startsAt)}`}><span>Available in</span><span className={styles.countdownUnits} aria-live="off">{Object.entries(remaining).map(([label,value])=><span key={label}>{String(value).padStart(2,'0')}<span aria-hidden="true">{label[0]}</span><span className="sr-only">{label}</span></span>)}</span></button>}
+    {state==='live'?(active?<button className="button" onClick={()=>bag.add(card.slug)}>{bag.slugs.includes(card.slug)?'View bag':'Add to bag'}<ArrowRight size={16}/></button>:<Link className="button" href="/join">Become a member<ArrowRight size={16}/></Link>):state==='sold-out'?<p className={styles.notice}>This grail has found its collector.</p>:state==='reserved'?<p className={styles.notice}>This grail is in checkout.</p>:state==='ended'?<p className={styles.notice}>This drop has closed.</p>:null}
+   </div>}
+  </div>
+  <h2 id="current-grails" ref={cardTitle} tabIndex={-1} className="sr-only">{showStory&&card?card.name:'This month’s grail'}</h2>
+  <div className={styles.discovery}>
   {unavailable?<p className={styles.notice} role="status">Release details couldn’t load. Please refresh to try again.</p>:card?<>
    <div className={styles.feature} data-revealed={revealed}>
     <div className={styles.art} data-phase={phase==='closing'?'closing':revealed?'open':phase}>
      <div className={styles.card} aria-hidden={!revealed&&phase!=='opening'}><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grade.split(' ')[0]} eager/></div>
-     {(!revealed||phase==='closing')&&<button ref={revealButton} className={styles.revealButton} onClick={reveal} disabled={phase==='opening'||phase==='closing'} aria-label={`Discover ${grailMonthLabel(release.month)}’s grail`}>
+     {(!revealed||phase==='closing')&&<button className={styles.revealButton} onClick={reveal} disabled={phase==='opening'||phase==='closing'} aria-label={`Discover ${grailMonthLabel(release.month)}’s grail`}>
       <div className={styles.orbit} aria-hidden="true"><i/><i/><i/></div>
       <div className={styles.ball} aria-hidden="true"><div className={styles.ballTop}/><div className={styles.ballBottom}/><div className={styles.ballBand}/><div className={styles.ballButton}><Sparkles size={25} strokeWidth={1.2}/></div></div>
-      <span className={styles.revealLabel}>{phase==='opening'||phase==='closing'?'':'Discover the grail'}{phase!=='opening'&&phase!=='closing'&&<ArrowRight size={16}/>}</span>
+
      </button>}
     </div>
-    <div className={styles.details}>
-    <header className={styles.heading}>{showStory&&<p className={styles.meta}>{[card.year,card.set,card.grade].filter(Boolean).join(' · ')}</p>}<h2 id="current-grails" ref={cardTitle} tabIndex={-1}>{showStory?card.name:<>A card with <em>a story.</em></>}</h2></header>
-
-     {showStory&&!drop.preview_only&&<div className={styles.purchasePrices}><LaunchCardPrices slug={card.slug} retail={card.retail} member={card.member}/></div>}
-      <div className={styles.cardActions} hidden={!revealed&&state!=='upcoming'}>
-      {state==='upcoming'&&<button type="button" className={`button ${styles.countdown}`} disabled aria-label={`Available ${grailDateLabel(release.startsAt)}`}><span>Available in</span><span className={styles.countdownUnits} aria-live="off">{Object.entries(remaining).map(([label,value])=><span key={label}><strong>{String(value).padStart(2,'0')}</strong><small><span aria-hidden="true">{label[0]}</span><span className="sr-only">{label}</span></small></span>)}</span></button>}
-      {state==='live'?(active?<button className="button" onClick={()=>bag.add(card.slug)}>{bag.slugs.includes(card.slug)?'View bag':'Add to bag'}<ArrowRight size={16}/></button>:<Link className="button" href="/join">Become a member<ArrowRight size={16}/></Link>):state==='sold-out'?<p className={styles.notice}>This grail has found its collector.</p>:state==='reserved'?<p className={styles.notice}>This grail is in checkout.</p>:state==='ended'?<p className={styles.notice}>This drop has closed.</p>:null}
-      <button hidden={!revealed} className={styles.replay} disabled={phase==='closing'} onClick={reset}><RotateCcw size={12}/>Replay reveal</button>
-     </div>
-    </div>
+    {showStory&&<div className={styles.accent} data-closing={phase==='closing'} aria-hidden="true"/>}
     <div className={styles.story} data-opening={phase==='opening'} data-closing={phase==='closing'}>
      {showStory?<>
       <article className={styles.inlineLetter} aria-label="A letter to members" tabIndex={0}>
@@ -75,5 +76,6 @@ export default function GrailDiscovery({drop,now,active,seen,unavailable}:Props)
    {drop.cards.length>1&&<nav className={styles.cardNav} aria-label="Browse this drop"><span>{index+1} of {drop.cards.length}</span><button onClick={()=>move(-1)} disabled={index===0} aria-label="Previous grail"><ArrowLeft size={16}/></button><button onClick={()=>move(1)} disabled={index===drop.cards.length-1} aria-label="Next grail"><ArrowRight size={16}/></button></nav>}
   </>:<p className={styles.notice}>The next reveal opens on the 15th.</p>}
 
+  </div>
  </section>;
 }

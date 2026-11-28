@@ -5,8 +5,6 @@ import {useEffect,useRef,useState,type FormEvent} from "react";
 import {ArrowRight,ArrowLeft,Check,Plus,X} from "lucide-react";
 import GradedCardImage from "../club/GradedCardImage";
 import GrailDiscovery from "./GrailDiscovery";
-import {nextMonthlyGrailRelease} from "../../lib/grail-release";
-import {grailDateLabel} from "../../lib/grail-presentation";
 import {grailCycle} from "../../lib/grail-cycle";
 import type {GrailCandidate,GrailDrop,GrailInterest} from "../../lib/grail-data";
 import styles from "./grails.module.css";
@@ -21,10 +19,8 @@ export default function GrailExperience({month,drop,candidates,interests,active,
  useEffect(()=>{const timer=setInterval(()=>setClock(new Date().toISOString()),1000);return()=>clearInterval(timer);},[]);
  useEffect(()=>{const current=grailCycle(new Date(clock)).next;if(current!==month&&refreshed.current!==current){refreshed.current=current;router.refresh();}},[clock,month,router]);
  useEffect(()=>{if(drop&&drop.starts_at&&Date.parse(clock)>=Date.parse(drop.starts_at)&&Date.parse(now)<Date.parse(drop.starts_at)&&refreshed.current!==drop.starts_at){refreshed.current=drop.starts_at;router.refresh();}},[clock,drop,now,router]);
- const releaseDate=drop?.starts_at||nextMonthlyGrailRelease(new Date(clock)).startsAt;
  return <div className={`section-shell ${styles.page}`}>
-  <header className={styles.intro}><p className="eyebrow">Monthly grail drops</p><h1>The cards you’ve<br/><em>been waiting for.</em></h1><p>Iconic cards, remarkable artwork, and pieces of Pokémon history—chosen for our monthly grail drop.</p><p className={styles.logistics}>Monthly releases on the 15th · Next release {grailDateLabel(releaseDate)}</p></header>
-  <GrailDiscovery key={`${drop?.month||"calendar"}:${seen.join("|")}`} drop={drop} now={clock} active={active} seen={seen} unavailable={unavailable}/>
+  <GrailDiscovery key={`${drop?.month||"calendar"}:${seen.join("|")}`} drop={drop} now={clock} active={active} seen={seen} unavailable={unavailable} intro={<header className={styles.intro}><p className="eyebrow">Monthly grail drops</p><h1>The cards you’ve<br/><em>been waiting for.</em></h1><p>Iconic cards, remarkable artwork, and pieces of Pokémon history—chosen for our monthly grail drop.</p></header>}/>
   <section className={styles.future} aria-labelledby="next-grails" id="interests"><header className={styles.futureHeading}><div><h2 id="next-grails">Which grail should we find next?</h2></div></header>
    {!active&&!unavailable&&<p className={styles.access}>An active membership gives you a say in the next drop. <Link href="/join">Become a member<ArrowRight size={13}/></Link></p>}
    <div className={styles.voteShelf}><TierCarousel key={month} label="Member picks" cards={candidates} month={month} interests={interests} enabled={active&&!unavailable}/></div>
