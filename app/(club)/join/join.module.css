@@ -1,0 +1,15 @@
+.enrollment.enrollment{grid-template-columns:minmax(0,1fr) minmax(0,440px);max-width:1140px;gap:64px}
+.card.card{max-width:440px;padding:30px;border-radius:5px;border-color:var(--line);background:var(--white)}
+.cardTop{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.cardTop :global(.membership-emblem){width:44px;height:44px;flex:none}
+.price.price{margin:20px 0 24px;flex-wrap:wrap;row-gap:8px}
+.price.price strong{font-size:72px}
+.price.price>span{font-size:11px;margin-left:12px}
+.benefits{display:grid;gap:14px;list-style:none;margin:0 0 24px;padding:0}
+.benefits li{display:flex;align-items:flex-start;gap:10px;font:400 12px/1.65 "Manrope",sans-serif;color:var(--ink)}
+.benefits svg{flex:none;color:var(--coral);margin-top:2px;stroke-width:1.7}
+.card.card :global(.club-renewal){padding-top:20px;border-top:1px solid var(--line);font-size:11px;line-height:1.7}
+.card :global(.checkout-controls){margin-top:18px}
+.card :global(.club-text-link){font-size:11px}
+@media(max-width:820px){.enrollment.enrollment{grid-template-columns:minmax(0,1fr);gap:25px}.card.card{justify-self:start}}
+@media(max-width:560px){.card.card{padding:24px}.price.price strong{font-size:64px}.benefits{gap:12px}.benefits li{font-size:12px}}

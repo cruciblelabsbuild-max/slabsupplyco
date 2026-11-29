@@ -30,7 +30,7 @@ export default function CheckoutButton({ ready, signedIn = false, autoContinue =
     }).catch(()=>{if(!controller.signal.aborted)setCodeStatus('We couldn’t check your code. Try again.');});},350);
     return()=>{clearTimeout(timer);controller.abort();};
   },[codeValue,codeRetry]);
-  const summary=<EnrollmentPriceSummary quote={appliedCode||membershipQuote()} code={appliedCode?.code} cardCents={card==='bag'?bagTotals(shoppingBag.slugs,shoppingBag.prices,shoppingBag.selection).memberCents:cardPriceCents||0}/>;
+  const summary=appliedCode||card?<EnrollmentPriceSummary quote={appliedCode||membershipQuote()} code={appliedCode?.code} cardCents={card==='bag'?bagTotals(shoppingBag.slugs,shoppingBag.prices,shoppingBag.selection).memberCents:cardPriceCents||0}/>:null;
   const [accepted, setAccepted] = useState(false);
   const [pending, setPending] = useState(false);
   const [details, setDetails] = useState(false);
