@@ -79,3 +79,11 @@
 .profile-sheet .referral-benefit .referral-code>div{gap:16px;margin-top:8px}
 .profile-sheet .referral-benefit .referral-code button{margin:0;padding-block:8px;min-height:44px}
 .profile-sheet .referral-benefit>div:last-child>.club-small+.club-small{margin-top:8px}
+
+/* Enrollment keeps the renewal explanation beside the price and code entry quiet. */
+.referral-entry{margin-bottom:12px}
+.referral-entry summary{display:inline-flex;align-items:center;gap:8px;list-style:none;padding-block:6px;font:600 12px/1.5 Manrope,sans-serif}
+.referral-entry summary::-webkit-details-marker{display:none}
+.referral-entry summary svg{flex-shrink:0;transition:transform .18s ease}
+.referral-entry[open] summary svg{transform:rotate(45deg)}
+@media(prefers-reduced-motion:reduce){.referral-entry summary svg{transition:none}}

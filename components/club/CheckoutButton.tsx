@@ -1,5 +1,4 @@
 "use client";
-import { annualMembership } from "../../lib/membership-plan";
 
 import Link from "next/link";
 import {useBag} from "./BagProvider";
@@ -11,7 +10,7 @@ import { enrollmentArrivalUrl } from "../../lib/member-arrival";
 import { authAppearance } from "./auth-appearance";
 import { SignUp, SignIn } from "@clerk/nextjs";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, LockKeyhole } from "lucide-react";
+import { ArrowRight, LockKeyhole, Plus } from "lucide-react";
 const consentKey = "ssc_membership_consent";
 import { enrollmentTermsVersion, hasRecentEnrollmentConsent } from "../../lib/enrollment-consent";
 export default function CheckoutButton({ ready, signedIn = false, autoContinue = false, identity, next,card }: { ready: boolean; signedIn?: boolean; autoContinue?: boolean; identity?: "sign-in" | "sign-up"; next?: "trades";card?:string }) {
@@ -63,5 +62,5 @@ export default function CheckoutButton({ ready, signedIn = false, autoContinue =
   }
   if(!ready)return <div className="checkout-unavailable"><p>Checkout is unavailable. Please try again.</p></div>;
   if(details && !signedIn)return <div className="join-inline-identity"><AuthCompletionBridge destination={returnUrl}/><p className="eyebrow">Your details</p>{signIn ? <SignIn oauthFlow="redirect" appearance={authAppearance} routing="hash" forceRedirectUrl={returnUrl} signUpForceRedirectUrl={returnUrl} signUpUrl={`/join?identity=sign-up${destinationSuffix}`}/>:<><ExistingAccountRedirect next={next} card={card}/><SignUp oauthFlow="redirect" appearance={authAppearance} routing="hash" initialValues={initialValues} forceRedirectUrl={returnUrl} signInForceRedirectUrl={returnUrl} signInUrl={enrollmentSignInUrl(next,card)}/></>}</div>;
-  return <div className="checkout-controls"><details className="referral-entry"><summary>Have a referral or offer code?</summary><label>Referral code<input value={referral} maxLength={32} autoCapitalize="characters" spellCheck={false} onChange={e=>{const code=e.target.value.toUpperCase();setReferral(code);try{sessionStorage.setItem("ssc_referral_code",code);}catch{}}} placeholder="Enter your code"/></label></details><label className="club-consent"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>I agree to the <Link href="/membership/terms">membership terms</Link>. {annualMembership.renewalCopy}</span></label><button className="button club-wide" type="button" onClick={proceed} disabled={!accepted || pending}>{pending ? "Opening secure checkout…" : signedIn?"Continue to payment":card?"Continue to checkout":"Become a member"}<ArrowRight size={16}/></button><p className="club-small join-payment-note"><LockKeyhole size={12}/> Secure payment through Stripe.</p>{error && <p className="club-form-error" role="alert">{error}</p>}</div>;
+  return <div className="checkout-controls"><details className="referral-entry"><summary><span>Add a code</span><Plus size={14} strokeWidth={1.5} aria-hidden="true"/></summary><label>Code<input value={referral} maxLength={32} autoCapitalize="characters" spellCheck={false} onChange={e=>{const code=e.target.value.toUpperCase();setReferral(code);try{sessionStorage.setItem("ssc_referral_code",code);}catch{}}} placeholder="Enter your code"/></label></details><label className="club-consent"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>I agree to the <Link href="/membership/terms">membership terms</Link>.</span></label><button className="button club-wide" type="button" onClick={proceed} disabled={!accepted || pending}>{pending ? "Opening secure checkout…" : signedIn?"Continue to payment":card?"Continue to checkout":"Become a member"}<ArrowRight size={16}/></button><p className="club-small join-payment-note"><LockKeyhole size={12}/> Secure payment through Stripe.</p>{error && <p className="club-form-error" role="alert">{error}</p>}</div>;
 }
