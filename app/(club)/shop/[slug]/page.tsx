@@ -48,7 +48,7 @@ export default async function CardPage({params,searchParams}:{params:Promise<{sl
     <span className={styles.grade}><BadgeCheck size={15}/> {card.grade}</span>
     <section className={styles.note}><h2>Why we chose it</h2><p>{card.description}</p></section>
     <div className={styles.pricing}><LaunchCardPrices slug={card.productSlug} retail={card.retail} member={card.member}/></div>
-    <div className={styles.actions}><BuyCardButton slug={card.productSlug} hasAccess={hasAccess}/><Link className={styles.browse} href="/shop">Continue browsing <ArrowLeft size={13}/></Link></div>
+    <div className={styles.actions}><BuyCardButton slug={card.productSlug} hasAccess={hasAccess}/></div>
    </div>
   </div>
  </div></ProductVisibility>;
