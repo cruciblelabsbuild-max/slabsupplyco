@@ -9,10 +9,10 @@ const schema=[`CREATE TABLE IF NOT EXISTS ssc_card_prices (
 )`,`CREATE TABLE IF NOT EXISTS ssc_card_price_history (
  id bigserial PRIMARY KEY, slug text NOT NULL REFERENCES ssc_inventory(slug), actor_id text NOT NULL,
  previous_value jsonb NOT NULL, saved_value jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
-)`];
+)`, `ALTER TABLE ssc_card_prices ADD COLUMN IF NOT EXISTS full_cost_cents integer CHECK(full_cost_cents BETWEEN 0 AND 100000000)`];
 let initialized:Promise<void>|undefined;
 export function ensureCardPricing(){return initialized||=(async()=>{await ensureInventory();const db=inventoryDb();await db.transaction(schema.map(sql=>db.query(sql)));})().catch(error=>{initialized=undefined;throw error;});}
-const projection=`slug,retail_cents AS "retailCents",discount_bps AS "discountBps",revision,updated_at::text AS "updatedAt"`;
+const projection=`slug,retail_cents AS "retailCents",discount_bps AS "discountBps",revision,updated_at::text AS "updatedAt",full_cost_cents AS "fullCostCents"`;
 export async function readPricingRecords():Promise<PricingRecord[]>{
  await ensureCardPricing();const rows=await inventoryDb().query(`SELECT ${projection} FROM ssc_card_prices`) as PricingRecord[];
  const overrides=new Map(rows.map(row=>[row.slug,row]));return defaultPricingRecords((await catalogSnapshot()).products).map(row=>overrides.get(row.slug)||row);
@@ -31,15 +31,16 @@ export function pricingWriteQuery(input:ReturnType<typeof pricingInput>,actorId:
  const fallback=defaultRecord||defaultPricingRecords().find(row=>row.slug===input.slug)!;
  return db`WITH previous AS (SELECT to_jsonb(p) AS value FROM ssc_card_prices p WHERE slug=${input.slug}),
  saved AS (
-  INSERT INTO ssc_card_prices(slug,retail_cents,discount_bps,revision,updated_by)
-  SELECT ${input.slug},${input.retailCents},${input.discountBps},1,${actorId}
+  INSERT INTO ssc_card_prices(slug,retail_cents,discount_bps,revision,updated_by,full_cost_cents)
+  SELECT ${input.slug},${input.retailCents},${input.discountBps},1,${actorId},${input.fullCostCents??null}
   WHERE ${input.revision}=0 OR EXISTS(SELECT 1 FROM ssc_card_prices WHERE slug=${input.slug} AND revision=${input.revision})
   ON CONFLICT(slug) DO UPDATE SET retail_cents=excluded.retail_cents,discount_bps=excluded.discount_bps,
+    full_cost_cents=CASE WHEN ${input.fullCostCents!==undefined} THEN excluded.full_cost_cents ELSE ssc_card_prices.full_cost_cents END,
     revision=ssc_card_prices.revision+1,updated_by=excluded.updated_by,updated_at=now()
   WHERE ssc_card_prices.revision=${input.revision}
   RETURNING *
  ), audit AS (
   INSERT INTO ssc_card_price_history(slug,actor_id,previous_value,saved_value)
   SELECT slug,${actorId},COALESCE((SELECT value FROM previous),${JSON.stringify(fallback)}::jsonb),to_jsonb(saved) FROM saved RETURNING id
- ) SELECT slug,retail_cents AS "retailCents",discount_bps AS "discountBps",revision,updated_at::text AS "updatedAt" FROM saved WHERE EXISTS(SELECT 1 FROM audit)`;
+ ) SELECT slug,retail_cents AS "retailCents",discount_bps AS "discountBps",revision,updated_at::text AS "updatedAt",full_cost_cents AS "fullCostCents" FROM saved WHERE EXISTS(SELECT 1 FROM audit)`;
 }

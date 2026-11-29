@@ -1,4 +1,5 @@
 import {ensureInventoryAdjustments,stockAdjustmentInput,adjustInventory} from '../../../../lib/inventory-adjustments';
+import {readPricingRecords} from '../../../../lib/card-pricing-store';
 import {tradeActor} from '../../../../lib/trades/access';
 import {catalogSnapshot} from '../../../../lib/inventory-catalog';
 import {createImport,recentImports} from '../../../../lib/inventory-import-store';
@@ -10,7 +11,7 @@ export const maxDuration=60;
 const headers={'Cache-Control':'no-store'};
 export async function GET(){
  const actor=await tradeActor();if(!actor?.admin)return Response.json({message:'Admin access required.'},{status:403,headers});
- try{await ensureInventoryAdjustments();const catalog=await catalogSnapshot();const stock=await inventoryDb()`SELECT u.product_slug,count(*) FILTER(WHERE i.status='available')::int AS available,count(*) FILTER(WHERE i.status='reserved')::int AS reserved,count(*) FILTER(WHERE i.status='sold')::int AS sold,count(*) FILTER(WHERE i.status='withdrawn')::int AS withdrawn FROM ssc_catalog_units u JOIN ssc_inventory i ON i.slug=u.slug GROUP BY u.product_slug`;return Response.json({products:catalog.products,stock,imports:await recentImports()},{headers});}catch{return Response.json({message:'Inventory could not be loaded.'},{status:503,headers});}
+ try{await ensureInventoryAdjustments();const catalog=await catalogSnapshot();const stock=await inventoryDb()`SELECT u.product_slug,count(*) FILTER(WHERE i.status='available')::int AS available,count(*) FILTER(WHERE i.status='reserved')::int AS reserved,count(*) FILTER(WHERE i.status='sold')::int AS sold,count(*) FILTER(WHERE i.status='withdrawn')::int AS withdrawn FROM ssc_catalog_units u JOIN ssc_inventory i ON i.slug=u.slug GROUP BY u.product_slug`;return Response.json({products:catalog.products,stock,costs:Object.fromEntries((await readPricingRecords()).map(row=>[row.slug,row.fullCostCents??null])),imports:await recentImports()},{headers});}catch{return Response.json({message:'Inventory could not be loaded.'},{status:503,headers});}
 }
 export async function POST(request:Request){
  if(request.headers.get('origin')!==new URL(request.url).origin)return Response.json({message:'Invalid request origin.'},{status:403,headers});

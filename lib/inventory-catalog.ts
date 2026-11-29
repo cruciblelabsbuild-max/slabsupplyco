@@ -35,10 +35,10 @@ export const catalogSnapshot=cache(async()=>{
  for(const row of rows){const card=row.card as LaunchCard;const previous=products.get(row.product_slug);products.set(row.product_slug,{...card,quantity:(previous?.quantity||0)+1});units.push({...card,slug:row.unit_slug,productSlug:row.product_slug});}
  return {products:[...products.values()],units};
 });
-export type CatalogAddition={requestId:string;actorId:string;existingSlug?:string;card?:LaunchCard;quantity:number;retailCents:number;discountBps:number;image?:{id:string;content:string;sourceUrl:string}};
+export type CatalogAddition={requestId:string;actorId:string;existingSlug?:string;card?:LaunchCard;quantity:number;retailCents:number;discountBps:number;fullCostCents?:number|null;image?:{id:string;content:string;sourceUrl:string}};
 export function catalogAdditionQueries(input:CatalogAddition){
  if(!/^[a-f0-9-]{36}$/.test(input.requestId)||!input.actorId||!Number.isSafeInteger(input.quantity)||input.quantity<1||input.quantity>100)throw Error('Invalid inventory addition.');
- calculateCardPrice(input.retailCents,input.discountBps);const db=inventoryDb();
+ calculateCardPrice(input.retailCents,input.discountBps);if(input.fullCostCents!=null&&(!Number.isSafeInteger(input.fullCostCents)||input.fullCostCents<0||input.fullCostCents>100000000))throw Error("Invalid full cost.");const db=inventoryDb();
  const identity=input.card?productIdentity(input.card):null,slug=input.existingSlug||input.card?.slug;if(!slug)throw Error('Choose a verified card.');
  const unitIds=Array.from({length:input.quantity},(_,i)=>!input.existingSlug&&i===0?slug:`inventory-${randomUUID()}`);
  // One database transaction and advisory lock bind the request receipt, canonical
@@ -50,7 +50,7 @@ export function catalogAdditionQueries(input:CatalogAddition){
  statements.push(db`INSERT INTO ssc_catalog_additions(request_id,product_slug,actor_id,unit_slugs) SELECT ${input.requestId}::uuid,p.slug,${input.actorId},${unitIds}::text[] FROM ssc_catalog_products p WHERE ${identity!==null} AND p.identity_key=${identity} OR ${identity===null} AND p.slug=${slug} ON CONFLICT DO NOTHING`);
  statements.push(db`INSERT INTO ssc_inventory(slug) SELECT unnest(unit_slugs) FROM ssc_catalog_additions WHERE request_id=${input.requestId}::uuid AND actor_id=${input.actorId} ON CONFLICT DO NOTHING`);
  statements.push(db`INSERT INTO ssc_catalog_units(slug,product_slug) SELECT unnest(unit_slugs),product_slug FROM ssc_catalog_additions WHERE request_id=${input.requestId}::uuid AND actor_id=${input.actorId} ON CONFLICT DO NOTHING`);
- statements.push(db`INSERT INTO ssc_card_prices(slug,retail_cents,discount_bps,revision,updated_by) SELECT product_slug,${input.retailCents},${input.discountBps},1,${input.actorId} FROM ssc_catalog_additions WHERE request_id=${input.requestId}::uuid AND actor_id=${input.actorId} ON CONFLICT DO NOTHING`);
+ statements.push(db`INSERT INTO ssc_card_prices(slug,retail_cents,discount_bps,revision,updated_by,full_cost_cents) SELECT product_slug,${input.retailCents},${input.discountBps},1,${input.actorId},${input.fullCostCents??null} FROM ssc_catalog_additions WHERE request_id=${input.requestId}::uuid AND actor_id=${input.actorId} ON CONFLICT DO NOTHING`);
  statements.push(db`SELECT product_slug,cardinality(unit_slugs)::int AS quantity,actor_id FROM ssc_catalog_additions WHERE request_id=${input.requestId}::uuid`);
  return statements;
 }

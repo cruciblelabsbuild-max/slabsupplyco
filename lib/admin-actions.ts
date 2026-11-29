@@ -1,9 +1,9 @@
 import type {Trade} from './trades/model';
 import type {AdminOrder} from './admin-orders';
-export type AdminSection='trades'|'orders'|'inventory'|'pricing'|'tickets'|'referrals'|'analytics';
+export type AdminSection='trades'|'orders'|'inventory'|'pricing'|'tickets'|'referrals'|'analytics'|'profit';
 export type AdminCounts=Partial<Record<AdminSection,number|null>>;
 export const adminSections:{id:AdminSection;href:string;label:string}[]=[
- {id:'trades',href:'/trade-admin',label:'Trade desk'},{id:'orders',href:'/trade-admin/orders',label:'Orders'},{id:'inventory',href:'/trade-admin/inventory',label:'Inventory'},{id:'pricing',href:'/trade-admin/pricing',label:'Card pricing'},{id:'tickets',href:'/trade-admin/tickets',label:'Member tickets'},{id:'referrals',href:'/trade-admin/referrals',label:'Referrals & codes'},{id:'analytics',href:'/trade-admin/analytics',label:'Analytics'},
+ {id:'trades',href:'/trade-admin',label:'Trade desk'},{id:'orders',href:'/trade-admin/orders',label:'Orders'},{id:'inventory',href:'/trade-admin/inventory',label:'Inventory'},{id:'pricing',href:'/trade-admin/pricing',label:'Card pricing'},{id:'tickets',href:'/trade-admin/tickets',label:'Member tickets'},{id:'referrals',href:'/trade-admin/referrals',label:'Referrals & codes'},{id:'analytics',href:'/trade-admin/analytics',label:'Analytics'},{id:'profit',href:'/trade-admin/profit',label:'Profit & loss'},
 ];
 export function tradeNeedsAdminAction(trade:Pick<Trade,'state'|'shipping'>){
  if(['submitted','reviewing','legacy_quoted','delivered','received','inspecting','ready_credit','return_label'].includes(trade.state))return true;
