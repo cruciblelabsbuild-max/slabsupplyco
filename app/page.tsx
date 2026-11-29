@@ -10,7 +10,7 @@ import {inventorySnapshot} from "../lib/inventory";
 import HomeLanding from "./HomeLanding";
 export default async function HomePage() {
   const member=await getMember();
-  if(member)redirect((await membershipForUser(member.id)).state==="active-test"?"/account":"/join?checkout=continue");
+  if(member&&(await membershipForUser(member.id)).state==="active-test")redirect("/account");
   const stock=await inventorySnapshot().catch(()=>[]);
   const prices=await pricingSnapshot().catch(()=>defaultCardPrices());
   const catalog=await catalogSnapshot();

@@ -1,3 +1,4 @@
+import {checkoutCancelPath} from "./checkout-presentation";
 import {allocateCredit} from "./store-credit";
 import {matchesStripeMode,stripeMode} from "./stripe-mode";
 import {memberSelection,type InventoryCard} from "./member-selection";
@@ -21,12 +22,12 @@ export function bagCheckoutParams(input:BagCheckoutInput):Stripe.Checkout.Sessio
   ...(input.membership?{subscription_data:{metadata:{...(input.referralCode?{referral_code:input.referralCode}:{}),...(input.membershipOffer||{}),initial_membership_cents:String(Number(metadata.membership_cents)-Number(metadata.membership_discount_cents||0)),membership:"founding-annual",phase:stripeMode(),clerk_user_id:input.userId}}}:{payment_intent_data:{setup_future_usage:"off_session",metadata}}),
   metadata,
   success_url:!input.membership&&slugs.length?`${input.origin}/account/orders?session_id={CHECKOUT_SESSION_ID}`:`${input.origin}/membership/welcome?session_id={CHECKOUT_SESSION_ID}`,
-  cancel_url:`${input.origin}/checkout?canceled=${input.reservationId}`,
+  cancel_url:`${input.origin}${checkoutCancelPath(input.membership,slugs.length,input.reservationId)}`,
   allowed_payment_method_types:["card","link"],billing_address_collection:"required",
   ...(slugs.length?{shipping_address_collection:{allowed_countries:["US"] as Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry[]}}:{}),
   customer_update:{address:"auto",name:"auto",...(slugs.length?{shipping:"auto" as const}:{})},
   saved_payment_method_options:{payment_method_save:"enabled"},
-  custom_text:{submit:{message:`${stripeMode()==='test'?'Test checkout. No real payment or shipment.':''}${input.membership?` ${input.membershipOffer?`$${((Number(metadata.membership_cents)-Number(metadata.membership_discount_cents))/100).toFixed(2)} for the first year, then $149/year. Renews annually until canceled.`:annualMembership.renewalCopy} Cards are one-time purchases.`:""}`}},
+  custom_text:{submit:{message:`${input.membershipOffer?`Founding offer: $${(Number(metadata.membership_base_discount_cents||0)/100).toFixed(2)} off. Code ${input.referralCode||"discount"}: an additional $${(Number(metadata.referral_discount_cents||0)/100).toFixed(2)} off membership. `:""}${stripeMode()==='test'?'Test checkout. No real payment or shipment.':''}${input.membership?` ${input.membershipOffer?`$${((Number(metadata.membership_cents)-Number(metadata.membership_discount_cents))/100).toFixed(2)} for the first year, then $149/year. Renews annually until canceled.`:annualMembership.renewalCopy} ${slugs.length?"Cards are one-time purchases.":""}`:""}`}},
  };
 }
 export function checkoutUrl(session:Pick<Stripe.Checkout.Session,"url"|"livemode">){

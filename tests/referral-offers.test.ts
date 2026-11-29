@@ -22,3 +22,11 @@ test('a discount coupon is one-time, scoped to membership, and idempotently crea
  for(const patch of [{duration:'forever'},{livemode:true},{amount_off:1000},{valid:false},{applies_to:{products:['prod_card']}}]){const invalid={coupons:{retrieve:async()=>({...coupon,...patch})}} as unknown as Stripe;await assert.rejects(()=>ensureReferralCoupon(invalid,{product:'prod_membership'} as Stripe.Price,1000));}
  const outage={coupons:{retrieve:async()=>{throw {code:'api_connection_error'};},create:async()=>assert.fail('Must not create a replacement after an uncertain retrieve failure')}} as unknown as Stripe;await assert.rejects(()=>ensureReferralCoupon(outage,{product:'prod_membership'} as Stripe.Price,1000));
 });
+
+test('existing combined coupons receive a clear label without changing their discount or scope',async()=>{
+ const offer=referralOfferMetadata('prod_membership',1000),updates:unknown[]=[];
+ const coupon={id:offer.membership_offer,name:'First-year membership offer',livemode:false,valid:true,duration:'once',amount_off:6000,currency:'usd',applies_to:{products:['prod_membership']},redeem_by:1798779599};
+ const stripe={coupons:{retrieve:async()=>coupon,update:async(...args:unknown[])=>{updates.push(args);return coupon;}}} as unknown as Stripe;
+ assert.deepEqual(await ensureReferralCoupon(stripe,{product:'prod_membership'} as Stripe.Price,1000),offer);
+ assert.deepEqual(updates,[[offer.membership_offer,{name:'Founding offer $50 + Code $10'}]]);
+});

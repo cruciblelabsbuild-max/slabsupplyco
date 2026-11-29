@@ -9,19 +9,21 @@ export default function AuthCompletionBridge({ destination }: { destination: str
   useEffect(() => {
     if (!isLoaded || !isSignedIn || started.current) return;
     started.current = true;
+    let canceled=false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function finish(attempt = 0) {
       try {
         const token = await getToken({ skipCache: true });
         if (!token) throw new Error("Session is not ready.");
-        window.location.replace(destination);
+        if(!canceled)window.location.replace(destination);
       } catch {
+        if(canceled)return;
         if (attempt < 2) timer = setTimeout(() => void finish(attempt + 1), 500);
         else started.current = false;
       }
     }
     void finish();
-    return () => { if (timer) clearTimeout(timer); };
+    return () => { canceled=true;started.current=false;if (timer) clearTimeout(timer); };
   }, [isLoaded, isSignedIn, getToken, destination]);
   return null;
 }
