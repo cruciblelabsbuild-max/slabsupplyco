@@ -8,11 +8,11 @@ export function profitScenario(card:ProfitCard,changeBps:number){
  return {discountBps,currentCents,saleCents,currentProfitCents:card.fullCostCents===null?null:currentCents-card.fullCostCents,profitCents:card.fullCostCents===null||saleCents===null?null:saleCents-card.fullCostCents};
 }
 export function profitTotals(cards:ProfitCard[],changeBps:number){
- let costCents=0,salesCents=0,profitCents=0,currentProfitCents=0,missingCosts=0,units=0,invalidUnits=0;
- for(const card of cards){const result=profitScenario(card,changeBps);units+=card.quantity;
+ let costCents=0,salesCents=0,profitCents=0,currentProfitCents=0,missingCosts=0,units=0,invalidUnits=0,positiveContributionCents=0,lossCents=0,currentSalesCents=0;
+ for(const card of cards){const result=profitScenario(card,changeBps);units+=card.quantity;currentSalesCents+=result.currentCents*card.quantity;
   if(card.fullCostCents===null)missingCosts+=card.quantity;
   if(result.saleCents===null){invalidUnits+=card.quantity;continue;}salesCents+=result.saleCents*card.quantity;
-  if(card.fullCostCents!==null){costCents+=card.fullCostCents*card.quantity;profitCents+=result.profitCents!*card.quantity;currentProfitCents+=result.currentProfitCents!*card.quantity;}
+  if(card.fullCostCents!==null){costCents+=card.fullCostCents*card.quantity;profitCents+=result.profitCents!*card.quantity;positiveContributionCents+=Math.max(0,result.profitCents!)*card.quantity;lossCents+=Math.min(0,result.profitCents!)*card.quantity;currentProfitCents+=result.currentProfitCents!*card.quantity;}
  }
- return {costCents,salesCents,profitCents,currentProfitCents,missingCosts,units,invalidUnits};
+ return {costCents,salesCents,profitCents,currentProfitCents,missingCosts,units,invalidUnits,positiveContributionCents,lossCents,currentSalesCents};
 }

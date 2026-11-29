@@ -22,3 +22,10 @@ test('private full costs validate cents, allow clearing, preserve old callers, a
  assert.equal(pricingInput({...input,fullCost:'140'}).fullCostCents,14000);assert.equal(pricingInput({...input,fullCost:''}).fullCostCents,null);assert.equal(Object.hasOwn(pricingInput(input),'fullCostCents'),false);
  assert.deepEqual(pricesFromRecords([{slug:'one',retailCents:25000,discountBps:500,fullCostCents:14000,revision:1,updatedAt:null}]),{one:{retail:250,member:237}});
 });
+
+ test('aggregate contribution nets every stocked gain and loss, including duplicate copies',()=>{
+ const loss={...card,fullCostCents:30000,quantity:1};
+ const sum=profitTotals([card,loss],0);
+ assert.equal(sum.positiveContributionCents,19400);assert.equal(sum.lossCents,-6300);assert.equal(sum.profitCents,13100);assert.equal(sum.currentSalesCents,71100);assert.equal(sum.units,3);
+ assert.equal(sum.positiveContributionCents+sum.lossCents,sum.profitCents);
+ });
