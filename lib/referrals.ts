@@ -1,3 +1,4 @@
+import {validReferralOffer} from './referral-offer';
 import {ensureAffiliates} from './affiliates';
 import {isAffiliateCode} from './affiliate-input';
 import {randomBytes} from 'node:crypto';
@@ -28,7 +29,9 @@ export async function awardReferral(invoiceId:string,stripe=getStripe(),persist=
  if(!matchesStripeMode(sub)||!matchesStripePhase(meta.phase)||sub.status!=='active'||meta.membership!=='founding-annual'||!meta.clerk_user_id||(!/^SLAB-[A-F0-9]{12}$/.test(meta.referral_code||'')&&!isAffiliateCode(meta.referral_code||'')))return;
  const annual=sub.items.data.find(item=>item.price.id===stripePriceId()&&item.price.recurring?.interval==='year'&&item.price.unit_amount===14900);if(!annual)return;
  const customerId=typeof invoice.customer==='string'?invoice.customer:invoice.customer?.id;if(!customerId||customerId!==(typeof sub.customer==='string'?sub.customer:sub.customer.id))return;const customer=await stripe.customers.retrieve(customerId);if(customer.deleted||!matchesStripeMode(customer)||customer.metadata.clerk_user_id!==meta.clerk_user_id)return;
- const membershipCents=Number(meta.initial_membership_cents);if(!Number.isSafeInteger(membershipCents)||![9900,14900].includes(membershipCents)||invoice.amount_paid<membershipCents||invoice.currency!=='usd')return;
+ const membershipCents=Number(meta.initial_membership_cents);
+ const expectedMembership=meta.referral_discount_cents?(isAffiliateCode(meta.referral_code)&&validReferralOffer(meta)?14900-Number(meta.membership_discount_cents):null):[9900,14900].includes(membershipCents)?membershipCents:null;
+ if(!Number.isSafeInteger(membershipCents)||membershipCents!==expectedMembership||invoice.amount_paid<membershipCents||invoice.currency!=='usd')return;
  // An earlier paid membership is never a new referral, even after cancellation.
  for await(const prior of stripe.invoices.list({customer:typeof invoice.customer==='string'?invoice.customer:invoice.customer!.id,status:'paid',limit:100}))if(prior.id!==invoice.id&&prior.created<=invoice.created&&prior.amount_paid>0&&prior.parent?.subscription_details?.metadata?.membership==='founding-annual')return;
  const payments=await stripe.invoicePayments.list({invoice:invoice.id,status:'paid',limit:100});const intent=payments.data.find(p=>p.payment.type==='payment_intent')?.payment.payment_intent;

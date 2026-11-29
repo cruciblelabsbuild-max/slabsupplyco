@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type Stripe from 'stripe';
+import {referralOfferMetadata} from '../lib/referral-offer';
 import {awardReferral} from '../lib/referrals';
 function source(patch:{invoice?:Record<string,unknown>;sub?:Record<string,unknown>;customer?:Record<string,unknown>;charge?:Record<string,unknown>}={}){
  const invoice={id:'in_paid',livemode:false,status:'paid',amount_paid:9900,billing_reason:'subscription_create',currency:'usd',customer:'cus_owner',created:10,parent:{subscription_details:{subscription:'sub_owner'}},...patch.invoice};
@@ -22,4 +23,9 @@ test('affiliate attribution uses the same verified first-payment checks as membe
  const stripe=source();const sub=await stripe.subscriptions.retrieve('sub_owner');sub.metadata.referral_code='JAMIE-2026';stripe.subscriptions.retrieve=async()=>sub as never;
  const saved:unknown[]=[];await awardReferral('in_paid',stripe,async row=>{saved.push(row);});assert.equal(saved.length,1);assert.equal((saved[0] as {code:string}).code,'JAMIE-2026');
  for(const patch of [{invoice:{billing_reason:'subscription_cycle'}},{invoice:{status:'open'}},{charge:{disputed:true}},{charge:{amount_refunded:9900}}]){const invalid=source(patch),s=await invalid.subscriptions.retrieve('sub_owner');s.metadata.referral_code='JAMIE-2026';invalid.subscriptions.retrieve=async()=>s as never;await awardReferral('in_paid',invalid,async()=>assert.fail('Unqualified commission'));}
+});
+
+test('discounted affiliate memberships earn the configured commission based on the actual reduced fee',async()=>{
+ const stripe=source({invoice:{amount_paid:8900}}),sub=await stripe.subscriptions.retrieve('sub_owner');sub.metadata={...sub.metadata,...referralOfferMetadata('prod_membership',1000),referral_code:'JAMIE',initial_membership_cents:'8900'};stripe.subscriptions.retrieve=async()=>sub as never;const saved:{membershipCents:number}[]=[];await awardReferral('in_paid',stripe,async row=>{saved.push(row);});assert.equal(saved[0]?.membershipCents,8900);
+ sub.metadata.initial_membership_cents='8800';await awardReferral('in_paid',stripe,async()=>assert.fail('Mismatched discount metadata accepted'));
 });

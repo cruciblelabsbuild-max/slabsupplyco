@@ -1,3 +1,4 @@
+import {affiliateMembershipOffer} from './affiliate-discounts';
 import {ensureCredit,storeCreditBalance,creditPayment} from "./store-credit";
 import {matchesStripeMode} from "./stripe-mode";
 import {refundConflictingCards} from "./checkout-conflict";
@@ -88,12 +89,13 @@ export async function cancelReservation(id:string,userId:string){
  await reconcileCheckout(session);
  return session.status==="complete"&&session.payment_status==="paid"?"paid":session.status==="expired"?"released":"pending";
 }
-export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"prices"|"creditCents">&{useCredit?:boolean}){
- await ensureCredit();await syncPendingInventory();const db=inventoryDb(),stripe=getStripe();
+export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"prices"|"creditCents"|"membershipOffer">&{useCredit?:boolean}){
+ await ensureCredit();await syncPendingInventory();const db=inventoryDb(),stripe=getStripe();let membershipOffer:Record<string,string>|undefined;
  if(input.membership){
   const price=await stripe.prices.retrieve(input.priceId);
   if(!matchesStripeMode(price)||!validAnnualPrice(price))throw new Error("Annual membership price is unavailable.");
   await verifyMembershipOffer(stripe,price);
+  membershipOffer=await affiliateMembershipOffer(input.referralCode,price,stripe);
   const subscriptions=await stripe.subscriptions.list({customer:input.customerId,status:"all",limit:100});
   if(subscriptions.data.some(s=>blocksNewMembership(s.status)))throw new Error("Your membership needs attention. Manage billing from your profile.");
   // Retire legacy checkout links so they cannot create another membership.
@@ -106,13 +108,13 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
  const prior=await db`SELECT * FROM ssc_checkouts WHERE user_id=${input.userId} AND status IN ('creating','open')` as InventoryCheckout[];
  const creditCents=!input.membership&&input.useCredit?creditPayment(totals.memberCents,await storeCreditBalance(input.userId,prior[0]?.id)).creditCents:0;
  if(creditCents===totals.memberCents&&totals.memberCents>0)throw Error("Use the credit checkout to complete this order.");
- const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin,input.membership?annualMembership.termsVersion:null,totals.memberCents,totals.retailCents,creditCents,input.referralCode||null])).digest("hex");
+ const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin,input.membership?annualMembership.termsVersion:null,totals.memberCents,totals.retailCents,creditCents,input.referralCode||null,membershipOffer||null])).digest("hex");
  if(prior[0]&&prior[0].cart_hash!==hash){
   const state=await cancelReservation(prior[0].id,input.userId);
   if(state!=="released")throw new Error("Your previous checkout has not been canceled. Please check Orders before trying again.");
  }
  const id=randomUUID(),expiresAt=Math.floor(Date.now()/1000)+35*60;
- const payload=bagCheckoutParams({...input,creditCents,prices,selection,reservationId:id,expiresAt});
+ const payload=bagCheckoutParams({...input,membershipOffer,creditCents,prices,selection,reservationId:id,expiresAt});
  let checkout:InventoryCheckout;
  try{
   const rows=await db`SELECT ssc_begin_credit_checkout(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt},${creditCents}) AS checkout`;
