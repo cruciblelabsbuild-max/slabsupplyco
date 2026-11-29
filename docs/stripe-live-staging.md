@@ -1,6 +1,8 @@
 # Stripe live staging
 
-Prepared November 28, 2026. Customer checkout stays in test mode until the owner approves live activation.
+Prepared November 28, 2026; live checkout activated November 29 with explicit owner approval. Production now uses `STRIPE_MODE=live` and `STRIPE_LIVE_ACTIVATION_APPROVED=true`. Deployment `76NR8q7UbaYZkVQbYKXMxMHpnREt` applied the switch. Local development retains test-mode configuration.
+
+The owner chose manual fulfillment until live shipping is configured. Production `SHIPPO_AUTOMATION_ENABLED=false` and `SHIPPO_TEST_WORKFLOWS_ENABLED=false` prevent automatic test-label issuance. No live shipping activation or label purchase was authorized. The test-environment SLABJONATHAN offer was deliberately not copied into the live database.
 
 ## Connected configuration
 
@@ -26,8 +28,10 @@ POST accepts only `verify-and-expire-checkout` plus a UUID v4 request ID. It cre
 
 The code path for admin referral codes retains separate buyer-discount and affiliate-commission amounts. Discounts apply once, only to the membership product; card prices are unchanged. Rewards remain contingent on a verified first paid membership invoice, with reversal on relevant refund or dispute.
 
-## Final activation remains separate
+## Activation evidence and future testing
 
-Before activation, review provider verification results and obtain explicit owner approval to switch `STRIPE_MODE=live` and `STRIPE_LIVE_ACTIVATION_APPROVED=true` together. Keep the test configuration for rollback. Then have the owner complete a controlled real payment and verify the webhook, name transition, account entitlement, order/credit and billing portal behavior. An unpaid checkout probe does not verify settlement or payouts.
+Before activation, the owner-approved current admin catalog was reconciled exactly into the separate live database. The live preflight passed, and two unpaid sessions verified the $99 first-year total and $89 total with a $10 referral offer; both expired without payment or customer creation. The Stripe dashboard showed Payments and Payouts active. All 23 focused billing, mode, referral-offer and credit checks passed. The deployed join page, checkout configuration and catalog were checked after activation. No settled live payment, paid webhook sequence or completed live fulfillment was exercised in this activation pass.
+
+Use a separate test deployment and Stripe sandbox for repeatable payment/onboarding simulations; do not create token-priced real charges as a substitute for sandbox tests. Preserve mode isolation and do not copy test subscriptions, reward balances or paid status into production. Review the first genuine customer payment for webhook delivery, name transition, entitlement, order/credit records and receipts. The private staging probe is intentionally unavailable after live activation.
 
 Shipping is a separate activation: test Shippo labels and the temporary receiving address must not be used for real orders. Confirm the production receiving/fulfillment address, packaging and coverage, and approve live shipping separately. Disable test-label automation before admitting live paid orders if live fulfillment is not ready.
