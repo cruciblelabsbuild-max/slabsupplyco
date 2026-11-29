@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type ReactNode,type CSSProperties} from 'react';
 import Link from 'next/link';
-import {ArrowRight,ArrowLeft,Sparkles,RotateCcw,Flame,Droplets,Leaf,Zap,Moon,Snowflake} from 'lucide-react';
+import {ArrowRight,ArrowLeft,Sparkles,RotateCcw,Flame,Droplets,Leaf,Zap,Moon,Snowflake,Feather,Mountain,type LucideIcon} from 'lucide-react';
 import Logo from '../../app/Logo';
 import GradedCardImage from '../club/GradedCardImage';
 import {useBag} from '../club/BagProvider';
@@ -10,6 +10,7 @@ import {countdown,nextMonthlyGrailRelease} from '../../lib/grail-release';
 import {grailDateLabel,grailMonthLabel,grailCardState} from '../../lib/grail-presentation';
 import type {GrailDrop} from '../../lib/grail-data';
 import styles from './grail-discovery.module.css';
+const typeColors=new Map<LucideIcon,string>([[Leaf,'#86a082b3'],[Flame,'#dc826cb3'],[Droplets,'#729db6b3'],[Zap,'#bda052b3'],[Moon,'#9b83afb3'],[Snowflake,'#80a9adb3'],[Feather,'#9393adb3'],[Mountain,'#b2997ab3']]);
 type Props={drop:GrailDrop|null;now:string;active:boolean;seen:string[];unavailable?:boolean;intro?:ReactNode};
 export default function GrailDiscovery({drop,now,active,unavailable,intro}:Props){
  const [index,setIndex]=useState(0),[phase,setPhase]=useState<'closed'|'opening'|'open'|'closing'>('closed');
@@ -50,7 +51,7 @@ export default function GrailDiscovery({drop,now,active,unavailable,intro}:Props
   <div className={styles.discovery}>
   {unavailable?<p className={styles.notice} role="status">Release details couldn’t load. Please refresh to try again.</p>:card?<>
    <div className={styles.feature} data-phase={phase} data-revealed={revealed} aria-busy={phase==='opening'||phase==='closing'}>
-    <div className={styles.typeBackdrop} aria-hidden="true"><div className={styles.typeRail}>{[Leaf,Flame,Droplets,Zap,Moon,Snowflake].map((Icon,i)=><Icon key={i} size={30} strokeWidth={1}/>)}</div><div className={styles.typeRail}>{[Moon,Zap,Snowflake,Leaf,Droplets,Flame].map((Icon,i)=><Icon key={i} size={24} strokeWidth={1}/>)}</div></div>
+    <div className={styles.typeBackdrop} aria-hidden="true"><div className={styles.typeRail}>{[Leaf,Flame,Droplets,Zap,Moon,Snowflake,Feather,Mountain].map((Icon,i)=><Icon key={i} style={{color:typeColors.get(Icon)}} size={30} strokeWidth={1}/>)}</div><div className={styles.typeRail}>{[Moon,Zap,Snowflake,Leaf,Droplets,Flame,Mountain,Feather].map((Icon,i)=><Icon key={i} style={{color:typeColors.get(Icon)}} size={24} strokeWidth={1}/>)}</div><div className={styles.typeRail}>{[Droplets,Mountain,Feather,Flame,Snowflake,Moon,Zap,Leaf].map((Icon,i)=><Icon key={i} style={{color:typeColors.get(Icon)}} size={36} strokeWidth={1}/>)}</div></div>
     <div className={styles.art} data-phase={phase==='closing'?'closing':revealed?'open':phase}>
      <button type="button" className={styles.card} onClick={reset} disabled={!revealed} aria-label="Close grail reveal" aria-hidden={!revealed}><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grade.split(' ')[0]} eager/></button>
      {!revealed&&<button ref={revealButton} type="button" className={styles.revealButton} onClick={reveal} disabled={phase==='opening'||phase==='closing'} aria-label={`Discover ${grailMonthLabel(release.month)}’s grail`}>
