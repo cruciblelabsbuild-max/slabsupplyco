@@ -55,7 +55,6 @@
 .inlineLetter .narrative p{font-size:13px;line-height:1.85;margin-bottom:20px}
 .inlineLetter .salutation{font-size:17px;margin-bottom:18px}
 .inlineLetter .signature{margin-top:24px}
-.purchasePrices{width:100%}.purchasePrices>dl{grid-template-columns:repeat(2,minmax(0,1fr))}.purchasePrices>dl>div:first-child{grid-column:1/-1;display:flex;align-items:baseline;gap:9px}.purchasePrices dd{font-size:26px}.purchasePrices dt{letter-spacing:.025em}
 .notice{font:400 13px/1.8 Manrope,sans-serif;color:var(--muted);padding-block:12px}
 .cardNav{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin-top:18px}.cardNav span{font:400 10px Manrope,sans-serif;color:var(--muted)}.cardNav button{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);background:none;border-radius:50%;cursor:pointer}.cardNav button:disabled{opacity:.3}
 .discovery :is(button,a):focus-visible{outline:2px solid var(--coral);outline-offset:4px}
