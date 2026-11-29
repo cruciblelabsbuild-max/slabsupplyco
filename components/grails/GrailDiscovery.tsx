@@ -65,7 +65,7 @@ export default function GrailDiscovery({drop,now,active,unavailable,intro}:Props
     <div ref={storyRef} className={styles.story} style={{'--story-height':`${closingHeight}px`} as CSSProperties} data-opening={phase==='opening'} data-closing={phase==='closing'}>
      {showStory?<>
       <article className={styles.inlineLetter} aria-label="A letter to members">
-       <div className={styles.letterContent} tabIndex={0}><header className={styles.letterhead}><Logo/><span>{grailMonthLabel(release.month)} {release.month.slice(0,4)}<br/>A note to our members</span></header>
+       <div className={styles.letterContent} tabIndex={0}><header className={styles.letterhead}><Logo/><span><strong>{grailMonthLabel(release.month)} {release.month.slice(0,4)} Grail Drop</strong>A note to our members</span></header>
        <p className={styles.salutation}>Dear members,</p>
        <div className={styles.narrative}>{(card.description||'Every selection starts with a card we want to spend a little more time with. We chose this one for the artwork, its place in the hobby, and the feeling of making room for a new favorite. We hope you enjoy finding your own connection to it.').split('\n\n').map((paragraph,i)=><p key={i}>{paragraph}</p>)}</div>
        </div>
