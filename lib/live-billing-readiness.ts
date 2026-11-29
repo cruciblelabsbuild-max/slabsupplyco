@@ -19,7 +19,7 @@ export async function liveBillingReadiness(){
  const portal=await checked('billingPortal',()=>stripe.billingPortal.configurations.retrieve(process.env.STRIPE_LIVE_PORTAL_CONFIGURATION_ID||''));
  const liveUrl=process.env.INVENTORY_LIVE_DATABASE_URL,sourceUrl=process.env.INVENTORY_DATABASE_URL||process.env.INVENTORY_POSTGRES_URL||process.env.INVENTORY_URL;
  if(!liveUrl||!sourceUrl||new URL(liveUrl).pathname===new URL(sourceUrl).pathname)throw Error('Live database isolation is unavailable.');
- const db=neon(liveUrl),launch=(await db`SELECT product_count,unit_count FROM ssc_launch_migrations WHERE id='launch-inventory-2026-v1'`)[0];
+ const db=neon(liveUrl),launch=(await db`SELECT product_count,unit_count FROM ssc_launch_migrations WHERE id='launch-inventory-2026-v1' OR id LIKE 'admin-inventory-reconciliation-%' ORDER BY applied_at DESC LIMIT 1`)[0];
  const counts=(await db`SELECT (SELECT count(*)::int FROM ssc_catalog_products) AS products,(SELECT count(*)::int FROM ssc_catalog_units) AS units,(SELECT count(*)::int FROM ssc_catalog_products WHERE card->>'saleChannel'='grail') AS grails,(SELECT count(*)::int FROM ssc_checkouts) AS checkouts,(SELECT count(*)::int FROM ssc_membership_activation) AS memberships`)[0];
  const permissions=await Promise.allSettled([
   stripe.customers.list({limit:1}),stripe.subscriptions.list({limit:1}),stripe.invoices.list({limit:1}),stripe.checkout.sessions.list({limit:1}),stripe.refunds.list({limit:1}),stripe.events.list({limit:1}),
