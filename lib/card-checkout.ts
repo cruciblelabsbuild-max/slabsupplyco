@@ -1,3 +1,4 @@
+import {cardUrl} from "./card-url";
 import {matchesStripeMode,stripeMode} from "./stripe-mode";
 import {verifyMembershipOffer} from "./membership-offer";
 import {applyCardPrices,defaultCardPrices,type CardPrices} from "./card-pricing";
@@ -31,7 +32,7 @@ export async function createCardCheckout(stripe: Stripe, input: { slug: string; 
     ...(input.membership ? { subscription_data: { metadata: { initial_membership_cents:String(Number(metadata.membership_cents)-Number(metadata.membership_discount_cents||0)), membership: "founding-annual", phase: stripeMode(), clerk_user_id: input.userId } } } : { payment_intent_data: { setup_future_usage: "off_session" as const, metadata } }),
     metadata,
     success_url: `${input.origin}/account/orders?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${input.origin}/shop/${card.slug}?canceled=1`,
+    cancel_url: `${input.origin}${cardUrl(card)}?canceled=1`,
     allowed_payment_method_types: ["card", "link"],
     billing_address_collection: "required",
     shipping_address_collection: { allowed_countries: ["US"] },

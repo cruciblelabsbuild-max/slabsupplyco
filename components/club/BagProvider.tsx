@@ -1,4 +1,5 @@
 "use client";
+import {cardUrl} from "../../lib/card-url";
 import {recordUsage} from "../../lib/usage-client";
 import MembershipPrice from "../MembershipPrice";
 import {defaultCardPrices,type CardPrices} from "../../lib/card-pricing";
@@ -62,7 +63,7 @@ export function AddToBag({slug}:{slug:string}){
 }
 export function BagItems(){
  const bag=useBag();const {cards}=bagTotals(bag.slugs,bag.prices,bag.selection);
- return <div className="bag-items">{cards.map(card=>{const stock=bag.stock.find(item=>item.slug===card.slug);return <article className="bag-item" key={card.slug}><img src={card.image} alt={card.name}/><div><Link href={`/shop/${card.slug}`} onClick={bag.close}>{card.name}</Link><span>{card.grade}</span><strong>{money(Math.round(card.member*100))}</strong>{stock?.status==="sold"&&<small role="status">This card has sold. Remove it to continue.</small>}{stock?.status==="withdrawn"&&<small role="status">This card is no longer available. Remove it to continue.</small>}{stock?.status==="reserved"&&<small>In checkout</small>}</div><button type="button" onClick={()=>bag.remove(card.slug)} aria-label={`Remove ${card.name} from bag`}><Trash2 size={15}/></button></article>;})}</div>;
+ return <div className="bag-items">{cards.map(card=>{const stock=bag.stock.find(item=>item.slug===card.slug);return <article className="bag-item" key={card.slug}><img src={card.image} alt={card.name}/><div><Link href={cardUrl(card)} onClick={bag.close}>{card.name}</Link><span>{card.grade}</span><strong>{money(Math.round(card.member*100))}</strong>{stock?.status==="sold"&&<small role="status">This card has sold. Remove it to continue.</small>}{stock?.status==="withdrawn"&&<small role="status">This card is no longer available. Remove it to continue.</small>}{stock?.status==="reserved"&&<small>In checkout</small>}</div><button type="button" onClick={()=>bag.remove(card.slug)} aria-label={`Remove ${card.name} from bag`}><Trash2 size={15}/></button></article>;})}</div>;
 }
 export function BagSummary({membership=false}:{membership?:boolean}){
  const bag=useBag(),totals=bagTotals(bag.slugs,bag.prices,bag.selection);

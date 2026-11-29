@@ -10,18 +10,26 @@ import {launchCards} from "../../../../lib/launch-inventory";
 import {getMember} from "../../../../lib/member-session";
 import {membershipForUser} from "../../../../lib/member-subscription";
 import GradedCardImage from "../../../../components/club/GradedCardImage";
-import {redirect,notFound} from "next/navigation";
+import {cardUrl,cardUrlSlug,resolveCardAddress} from "../../../../lib/card-url";
+import {redirect,permanentRedirect,notFound} from "next/navigation";
 import {ArrowLeft,BadgeCheck} from "lucide-react";
 export const dynamic="force-dynamic";
-export function generateStaticParams(){return launchCards.map(card=>({slug:card.slug}));}
-export async function generateMetadata({params}:{params:Promise<{slug:string}>}){const {slug}=await params;return {title:`${(await catalogSnapshot()).units.find(card=>card.slug===slug)?.name||"Card"} · Slab Supply Co.`};}
-export default async function CardPage({params}:{params:Promise<{slug:string}>}){
- const {slug}=await params,prices=await pricingSnapshot().catch(()=>defaultCardPrices()),card=applyCardPrices((await catalogSnapshot()).units,prices).find(card=>card.slug===slug);
+export function generateStaticParams(){return launchCards.map(card=>({slug:cardUrlSlug(card)}));}
+export async function generateMetadata({params}:{params:Promise<{slug:string}>}){
+ const {slug}=await params,card=resolveCardAddress((await catalogSnapshot()).units,slug);
+ return {title:`${card?.name||"Card"} · Slab Supply Co.`,...(card?{alternates:{canonical:`https://www.slabsupply.co${cardUrl(card)}`}}:{})};
+}
+export default async function CardPage({params,searchParams}:{params:Promise<{slug:string}>;searchParams:Promise<Record<string,string|string[]|undefined>>}){
+ const {slug}=await params,prices=await pricingSnapshot().catch(()=>defaultCardPrices()),card=resolveCardAddress(applyCardPrices((await catalogSnapshot()).units,prices),slug);
  if(!card)notFound();
+ if(slug!==cardUrlSlug(card)){
+  const query=new URLSearchParams();for(const [key,value] of Object.entries(await searchParams)){for(const item of Array.isArray(value)?value:value===undefined?[]:[value])query.append(key,item);}
+  permanentRedirect(cardUrl(card)+(query.size?`?${query}`:''));
+ }
  if(card.saleChannel==='grail'){
   const {ensureGrails}=await import('../../../../lib/grail-data'),{inventoryDb}=await import('../../../../lib/inventory-db');
   await ensureGrails();
-  const available=await inventoryDb()`SELECT 1 FROM ssc_grail_drop_cards c JOIN ssc_grail_drops d ON d.month=c.drop_month WHERE c.inventory_slug=${slug} AND c.source_verified AND d.starts_at<=now() AND (d.ends_at IS NULL OR d.ends_at>now()) LIMIT 1`;
+  const available=await inventoryDb()`SELECT 1 FROM ssc_grail_drop_cards c JOIN ssc_grail_drops d ON d.month=c.drop_month WHERE c.inventory_slug=${card.slug} AND c.source_verified AND d.starts_at<=now() AND (d.ends_at IS NULL OR d.ends_at>now()) LIMIT 1`;
   if(!available.length)redirect('/drops');
  }
  const member=await getMember(),hasAccess=Boolean(member&&(await membershipForUser(member.id)).state==="active-test");
