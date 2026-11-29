@@ -17,3 +17,9 @@ test('unpaid, renewal, wrong-owner, wrong-environment, refunded and disputed pay
  const patches=[{invoice:{status:'open'}},{invoice:{billing_reason:'subscription_cycle'}},{invoice:{livemode:true}},{invoice:{amount_paid:1}},{sub:{status:'incomplete'}},{customer:{metadata:{clerk_user_id:'user_other'}}},{charge:{customer:'cus_other'}},{charge:{paid:false}},{charge:{disputed:true}},{charge:{amount_refunded:9900}}];
  for(const patch of patches)await awardReferral('in_paid',source(patch),async()=>{assert.fail('Unqualified referral was awarded');});
 });
+
+test('affiliate attribution uses the same verified first-payment checks as member rewards',async()=>{
+ const stripe=source();const sub=await stripe.subscriptions.retrieve('sub_owner');sub.metadata.referral_code='JAMIE-2026';stripe.subscriptions.retrieve=async()=>sub as never;
+ const saved:unknown[]=[];await awardReferral('in_paid',stripe,async row=>{saved.push(row);});assert.equal(saved.length,1);assert.equal((saved[0] as {code:string}).code,'JAMIE-2026');
+ for(const patch of [{invoice:{billing_reason:'subscription_cycle'}},{invoice:{status:'open'}},{charge:{disputed:true}},{charge:{amount_refunded:9900}}]){const invalid=source(patch),s=await invalid.subscriptions.retrieve('sub_owner');s.metadata.referral_code='JAMIE-2026';invalid.subscriptions.retrieve=async()=>s as never;await awardReferral('in_paid',invalid,async()=>assert.fail('Unqualified commission'));}
+});

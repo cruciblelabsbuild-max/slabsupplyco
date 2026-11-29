@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {ensureAffiliates} from '../lib/affiliates';
 import {ensureCredit} from '../lib/store-credit';
 import {inventoryDb} from '../lib/inventory-db';
 test('credit payment, replay, overspend prevention and hold release are atomic (rolled back)',{skip:process.env.RUN_CREDIT_DB_TEST!=='1'},async()=>{
@@ -33,7 +34,7 @@ test('credit payment, replay, overspend prevention and hold release are atomic (
 import {referralRewardQueries,referralReversalQueries} from '../lib/referrals';
 import {creditRefundQueries} from '../lib/credit-orders';
 test('referrals credit once, exclude self referrals and reverse once after a membership refund (rolled back)',{skip:process.env.RUN_CREDIT_DB_TEST!=='1'},async()=>{
- await ensureCredit();const db=inventoryDb(),referrer='qa_referrer_'+randomUUID(),invitee='qa_invitee_'+randomUUID(),suffix=randomUUID(),code='SLAB-'+suffix.replaceAll('-','').slice(0,12).toUpperCase();
+ await ensureAffiliates();const db=inventoryDb(),referrer='qa_referrer_'+randomUUID(),invitee='qa_invitee_'+randomUUID(),suffix=randomUUID(),code='SLAB-'+suffix.replaceAll('-','').slice(0,12).toUpperCase();
  const input={invitee,code,invoiceId:'in_qa_'+suffix,subscriptionId:'sub_qa_'+suffix,chargeId:'ch_qa_'+suffix,paidCents:19900,membershipCents:9900};
  await assert.rejects(db.transaction([
   db`INSERT INTO ssc_referral_codes(user_id,code) VALUES(${referrer},${code})`,
