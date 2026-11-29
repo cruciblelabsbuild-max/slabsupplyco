@@ -10,11 +10,11 @@ import shelfStyles from "../LaunchShelfCard.module.css";
 export type SelectionCard = { slug: string; productSlug: string; collectorNote: string; language:string; image: string; name: string; year: string; set: string; grade: string; grader: string; gradeNumber: number; retail: number; member: number; description: string };
 export default function Catalog({ selection, hasAccess }: { selection: readonly SelectionCard[]; hasAccess: boolean }) {
   const bag=useBag();
-  const sold=new Set(bag.stock.filter(item=>item.status==="sold").map(item=>item.slug));
+  const sold=new Set(bag.stock.filter(item=>["sold","withdrawn"].includes(item.status)).map(item=>item.slug));
   const [grader, setGrader] = useState("All graders");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("savings");
-  const listings = [...new Map((bag.selection.length?bag.selection:selection).filter(card=>!sold.has(card.slug)).map(card=>[card.productSlug,card])).values()];
+  const listings = [...new Map((bag.selection.length?bag.selection:selection).filter(card=>!('saleChannel' in card&&card.saleChannel==='grail')&&!sold.has(card.slug)).map(card=>[card.productSlug,card])).values()];
   const cards = applyCardPrices(listings,bag.prices).filter(card => (grader === "All graders" || card.grader === grader) && `${card.name} ${card.set} ${card.grade} ${card.language}`.toLowerCase().includes(search.toLowerCase())).sort((a,b)=>compareCatalogCards(a,b,sort));
   return <>
     {!hasAccess && <div className="catalog-member-access"><span><LockKeyhole size={17} /> Member access</span><Link className="button button-small" href="/join">Become a member <ArrowRight size={15} /></Link></div>}

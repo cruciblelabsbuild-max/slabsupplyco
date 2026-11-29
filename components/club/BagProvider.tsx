@@ -48,19 +48,21 @@ export function CardBagBadge({slug}:{slug:string}){
  const sold=records.every(item=>item?.status==="sold");
  const reserved=records.every(item=>item?.status==="sold"||item?.status==="reserved");
  const another=records.some(item=>item?.status==="available"&&item.inAnotherBag);
- const label=sold?"Sold":own?another?"In your bag · Also in another bag":"In your bag":reserved?"In checkout":another?"In another bag":null;
+ const unavailable=records.every(item=>item?.status==="sold"||item?.status==="withdrawn");
+ const label=unavailable&&!sold?"Unavailable":sold?"Sold":own?another?"In your bag · Also in another bag":"In your bag":reserved?"In checkout":another?"In another bag":null;
  return label?<span className={`card-bag-badge${own&&!sold?" is-yours":""}`} title={another?"Multiple people can add this card to their bags. Adding it does not reserve it.":undefined}>{sold?<ShoppingBag size={11}/>:own?<Check size={11}/>:reserved?<LockKeyhole size={11}/>:<ShoppingBag size={11}/>} {label}</span>:null;
 }
 export function AddToBag({slug}:{slug:string}){
  const bag=useBag(),units=inventoryUnitsFor(slug,bag.selection),own=units.filter(card=>bag.slugs.includes(card.slug));
- const next=units.find(card=>!bag.slugs.includes(card.slug)&&!["sold","reserved"].includes(bag.stock.find(item=>item.slug===card.slug)?.status||""));
+ const next=units.find(card=>!bag.slugs.includes(card.slug)&&!["sold","reserved","withdrawn"].includes(bag.stock.find(item=>item.slug===card.slug)?.status||""));
  const sold=units.length>0&&units.every(card=>bag.stock.some(item=>item.slug===card.slug&&item.status==="sold"));
- const reserved=!next&&!own.length&&!sold;
- return <div className="card-buy-control"><button className={`button club-wide${own.length&&!next?" bag-added":""}`} type="button" disabled={sold||reserved} onClick={()=>next?bag.add(next.slug):bag.open()}>{sold?"Sold":reserved?"In checkout":next?own.length?"Add another":"Add to bag":"View bag"}{own.length&&!next?<Check size={15}/>:<ShoppingBag size={15}/>}</button></div>;
+ const unavailable=units.length>0&&units.every(card=>bag.stock.some(item=>item.slug===card.slug&&["sold","withdrawn"].includes(item.status)));
+ const reserved=!next&&!own.length&&!sold&&!unavailable;
+ return <div className="card-buy-control"><button className={`button club-wide${own.length&&!next?" bag-added":""}`} type="button" disabled={sold||reserved||unavailable} onClick={()=>next?bag.add(next.slug):bag.open()}>{sold?"Sold":unavailable?"Unavailable":reserved?"In checkout":next?own.length?"Add another":"Add to bag":"View bag"}{own.length&&!next?<Check size={15}/>:<ShoppingBag size={15}/>}</button></div>;
 }
 export function BagItems(){
  const bag=useBag();const {cards}=bagTotals(bag.slugs,bag.prices,bag.selection);
- return <div className="bag-items">{cards.map(card=>{const stock=bag.stock.find(item=>item.slug===card.slug);return <article className="bag-item" key={card.slug}><img src={card.image} alt={card.name}/><div><Link href={`/shop/${card.slug}`} onClick={bag.close}>{card.name}</Link><span>{card.grade}</span><strong>{money(Math.round(card.member*100))}</strong>{stock?.status==="sold"&&<small role="status">This card has sold. Remove it to continue.</small>}{stock?.status==="reserved"&&<small>In checkout</small>}</div><button type="button" onClick={()=>bag.remove(card.slug)} aria-label={`Remove ${card.name} from bag`}><Trash2 size={15}/></button></article>;})}</div>;
+ return <div className="bag-items">{cards.map(card=>{const stock=bag.stock.find(item=>item.slug===card.slug);return <article className="bag-item" key={card.slug}><img src={card.image} alt={card.name}/><div><Link href={`/shop/${card.slug}`} onClick={bag.close}>{card.name}</Link><span>{card.grade}</span><strong>{money(Math.round(card.member*100))}</strong>{stock?.status==="sold"&&<small role="status">This card has sold. Remove it to continue.</small>}{stock?.status==="withdrawn"&&<small role="status">This card is no longer available. Remove it to continue.</small>}{stock?.status==="reserved"&&<small>In checkout</small>}</div><button type="button" onClick={()=>bag.remove(card.slug)} aria-label={`Remove ${card.name} from bag`}><Trash2 size={15}/></button></article>;})}</div>;
 }
 export function BagSummary({membership=false}:{membership?:boolean}){
  const bag=useBag(),totals=bagTotals(bag.slugs,bag.prices,bag.selection);

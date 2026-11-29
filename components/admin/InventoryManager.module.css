@@ -2,3 +2,7 @@
 @media(max-width:760px){.upload{display:block;padding:20px}.upload form{margin-top:20px}.upload input{max-width:100%}.rowTop{grid-template-columns:48px minmax(0,1fr);gap:13px}.rowTop>img{width:48px;height:68px}.rowTop>div:last-child{grid-column:2}.edit{grid-template-columns:repeat(2,minmax(0,1fr))}.edit input{font-size:16px}.choices{grid-template-columns:1fr}.toolbar{gap:14px}.toolbar .actions{width:100%}}
 
 @media(max-width:760px){.pageHeader.pageHeader{display:block}.pageHeader.pageHeader nav{justify-content:flex-start;margin-top:18px;gap:20px;flex-wrap:wrap}.pageHeader.pageHeader nav a,.pageHeader.pageHeader nav button{white-space:nowrap}}
+
+.edit select{width:100%;padding:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:400 12px Manrope,sans-serif;margin-top:5px}
+
+.noteEdit{display:grid;gap:12px;margin-top:12px}.noteEdit label{font-size:11px;color:var(--muted)}.noteEdit textarea{display:block;width:100%;margin-top:6px;padding:12px;resize:vertical;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:400 13px/1.7 Manrope,sans-serif}.noteEdit button{justify-self:start;font-size:11px;min-height:40px}

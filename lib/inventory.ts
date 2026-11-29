@@ -15,7 +15,7 @@ import {bagTotals} from "./bag";
 import {bagCheckoutParams,checkoutUrl,type BagCheckoutInput} from "./bag-checkout";
 import {validAnnualPrice} from "./billing-config";
 import {blocksNewMembership} from "./member-billing";
-export type StockStatus="available"|"reserved"|"sold";
+export type StockStatus="available"|"reserved"|"sold"|"withdrawn";
 export type StockRecord={slug:string;status:StockStatus;inAnotherBag:boolean};
 export async function reservationById(id:string){
  await ensureCredit();const rows=await inventoryDb()`SELECT * FROM ssc_checkouts WHERE id=${id}::uuid`;
