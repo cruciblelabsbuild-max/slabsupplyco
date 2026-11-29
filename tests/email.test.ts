@@ -56,10 +56,13 @@ test('featured deal email includes its collector narrative, exact purchase CTA a
 });
 
 test('member-deal email CTAs preserve the exact card and the browse destination through sign-in',async()=>{
+ const previousOrigin=process.env.APP_URL;process.env.APP_URL='https://www.slabsupply.co';
+ try{
  const {emailDestination}=await import('../lib/email/links');const {resendMessage}=await import('../lib/email/worker');
  process.env.EMAIL_UNSUBSCRIBE_SECRET='only-for-unit-tests-long-secret-key';
  assert.equal(emailDestination('/checkout?card=launch-psyduck'),'/checkout?card=launch-psyduck');
  for(const path of ['/checkout?card=launch-psyduck&continue=1','/checkout?card=../admin','/checkout?card=https://example.com'])assert.equal(emailDestination(path),null);
  const message=resendMessage('member_deal_feature','delivered@resend.dev',{...content,ctaUrl:'https://www.slabsupply.co/checkout?card=launch-psyduck',secondaryCtaUrl:'https://www.slabsupply.co/shop',secondaryCtaLabel:'Explore member deals'},'user_fixture');
  assert.match(message.html,/path=%2Fcheckout%3Fcard%3Dlaunch-psyduck/);assert.match(message.html,/path=%2Fshop/);assert.match(message.headers!['List-Unsubscribe'],/member_deals/);
+ }finally{if(previousOrigin===undefined)delete process.env.APP_URL;else process.env.APP_URL=previousOrigin;}
 });
