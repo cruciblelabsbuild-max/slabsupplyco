@@ -1,3 +1,4 @@
+import {sameSet} from './inventory-match';
 import {randomUUID,createHash} from 'node:crypto';
 import type {LaunchCard} from './launch-inventory';
 import {catalogSnapshot,ensureCatalog,addCatalogStock} from './inventory-catalog';
@@ -6,7 +7,7 @@ import {inferredFields,normalized,type ImportFields} from './inventory-import-in
 import {sourceCards,sourcePhoto,collectorNarrative,type SourcedCard} from './inventory-sourcing';
 import {readPricingRecords} from './card-pricing-store';
 import {calculateCardPrice} from './card-pricing';
-export type ImportProposal={existingSlug?:string;card?:LaunchCard;photoSource?:string;quantity:number;retailCents:number;discountBps:number;choices?:ImportRow['choices']};
+export type ImportProposal={existingSlug?:string;card?:LaunchCard;photoSource?:string;quantity:number;retailCents?:number;discountBps:number;matchedSource?:SourcedCard;choices?:ImportRow['choices']};
 export type ImportRow={id:string;position:number;raw:ImportFields;proposal:ImportProposal|null;status:string;message:string;published_slug:string|null;choices?:{id:string;name:string;set:string;grade?:string;language:string;image:string}[]};
 const uuid=(v:string)=>/^[a-f0-9-]{36}$/.test(v);
 export async function getImport(id:string){if(!uuid(id))throw Error('Invalid import.');await ensureCatalog();const db=inventoryDb();const batch=(await db`SELECT id,filename,created_at FROM ssc_inventory_imports WHERE id=${id}::uuid`)[0];if(!batch)throw Error('Import not found.');return {...batch,rows:await db`SELECT id,position,raw,proposal,status,message,published_slug FROM ssc_inventory_import_rows WHERE batch_id=${id}::uuid ORDER BY position` as ImportRow[]};}
@@ -24,7 +25,7 @@ export function existingCardMatches(raw:ImportFields,cards:LaunchCard[]){
   if(f.grader&&c.grader!==f.grader||f.grade&&normalized(c.grade)!==normalized(f.grade)||f.language&&normalized(c.language)!==normalized(f.language)||f.year&&c.year!==f.year)return false;
   const variant=`${raw.name} ${raw.variant}`;if(/1st edition|first edition/i.test(variant)&&!/1st edition|first edition/i.test(c.name)||/unlimited/i.test(variant)&&/1st edition|first edition/i.test(c.name)||/reverse holo/i.test(variant)&&!/reverse holo/i.test(c.name)||/(?:non[- ]?holo|regular)/i.test(variant)&&/holo/i.test(c.name))return false;
   if(f.number&&cardNumber(c.name)!==f.number.split('/')[0].replace(/[–—]/g,'-').split('-').map(n=>n.replace(/^0+(?=\d)/,'')).join('-').toLowerCase())return false;
-  if(f.set&&!normalized(c.set).includes(normalized(f.set))&&!normalized(f.set).includes(normalized(c.set)))return false;
+  if(f.set&&!sameSet(f.set,c.set))return false;
   const title=normalized(c.name.split('#')[0].split(' · ')[0]);
   const first=normalized(f.name.split(/\s/)[0]),cardFirst=normalized(c.name.split(/\s/)[0]);
   return base===title||c.physicalCount>1&&/starter|sequential/i.test(raw.name)||base.length>3&&(title.includes(base)||base.includes(title)||distance(base,title)<=Math.max(1,Math.floor(title.length/10)))||first.length>4&&distance(first,cardFirst)<=1;
@@ -50,17 +51,21 @@ export async function resolveImportRow(batchId:string,rowId:string,edits?:Partia
    }else{status='ready';message='Existing listing matched. Saved storefront pricing will be retained.';}
   }else if(matches.length>0&&!choice){choices=matches.map(c=>({id:'existing:'+c.slug,name:c.name,set:c.set,grade:c.grade,language:c.language,image:c.image}));message='More than one listing fits. Choose the exact card below.';}
   else{
-   const found=await sourceCards(f,choice?.startsWith('source:')?choice.slice(7):undefined);
+   const previous=row.proposal?.matchedSource;
+   const unchanged=previous&&(['name','set','year','language'] as const).every(key=>raw[key]===row.raw[key]);
+   const selected=choice?.startsWith('source:')?choice.slice(7):unchanged?previous.sourceId:undefined;
+   const found=await sourceCards(f,selected);
    if(!found.length)throw Error('No verified photo match was found. Refine the card name, number, set or language and search again.');
-   if(found.length>1&&!choice){choices=found.map(c=>({id:'source:'+c.sourceId,...c}));message='Choose the exact card and artwork below.';}
+   if((found.length>1||found[0].requiresConfirmation)&&!selected){choices=found.map(c=>({id:'source:'+c.sourceId,...c}));message='Choose the exact card and artwork below.'+(found.some(c=>c.yearProvided)?' Promo sets span multiple years; confirm the card number and year.':'');}
    else{
     const source=found[0] as SourcedCard;
-    if(f.retail===null)throw Error('Add a retail price for this new card. Prices are not guessed from asking listings.');
+    if(f.retail===null){proposal={matchedSource:source,quantity:f.quantity,discountBps:f.discountBps};message='Artwork matched. Add a retail price to prepare this listing.';}else{
     const price=calculateCardPrice(f.retail*100,f.discountBps),variant=raw.variant||raw.name.match(/1st edition(?: holo)?|reverse holo|full art|\bholo\b/i)?.[0]||'';
     const card:LaunchCard={slug:`inventory-${rowId}`,name:source.name+(variant?` · ${variant.replace(/\b\w/g,c=>c.toUpperCase())}`:''),set:source.set,year:source.year,language:source.language,grader:f.grader,grade:f.grade,gradeNumber:f.gradeNumber,quantity:f.quantity,physicalCount:1,category:'Member selection',image:`/cards/uploads/${rowId}.webp`,retail:price.retail,member:price.member,description:'',collectorNote:''};
     card.description=collectorNarrative(card);card.collectorNote=card.description.split('. ')[0]+'.';
-    proposal={card,photoSource:source.image,quantity:f.quantity,retailCents:f.retail*100,discountBps:f.discountBps};
-    status='ready';message=`New listing prepared from verified card metadata${f.language?'':'; language inferred as '+source.language}.`;
+    proposal={card,matchedSource:source,photoSource:source.image,quantity:f.quantity,retailCents:f.retail*100,discountBps:f.discountBps};
+    status='ready';message=`New listing prepared${source.yearProvided?'; year supplied in your spreadsheet':''}${f.language?'':'; language inferred as '+source.language}.`;
+    }
    }
   }
  }catch(error){message=error instanceof Error?error.message:'This card could not be matched. Please refine the details.';}
@@ -76,7 +81,7 @@ export async function publishImportRow(batchId:string,rowId:string,actorId:strin
  const row=(await db`UPDATE ssc_inventory_import_rows SET status='publishing',updated_at=now() WHERE id=${rowId}::uuid AND batch_id=${batchId}::uuid AND status IN ('ready','publishing') RETURNING proposal`)[0];if(!row)throw Error('Resolve this row before publishing.');
  const proposal=row.proposal as ImportProposal;
  try{
-  if(!proposal.card||!proposal.quantity)throw Error('The listing is incomplete.');
+  if(!proposal.card||!proposal.quantity||typeof proposal.retailCents!=='number')throw Error('The listing is incomplete.');
   const image=!proposal.existingSlug&&proposal.photoSource?{id:rowId,content:await sourcePhoto(proposal.photoSource),sourceUrl:proposal.photoSource}:undefined;
   if(!proposal.existingSlug&&!image)throw Error('A verified high-resolution image is required.');
   // Re-apply the current copy policy when publishing drafts prepared before a copy update.
