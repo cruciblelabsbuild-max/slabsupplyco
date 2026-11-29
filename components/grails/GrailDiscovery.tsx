@@ -6,7 +6,7 @@ import Logo from '../../app/Logo';
 import FounderSignoff from '../FounderSignoff';
 import GradedCardImage from '../club/GradedCardImage';
 import {useBag} from '../club/BagProvider';
-import {dollars} from '../../lib/catalog';
+import {LaunchCardPrices} from '../LaunchShelfCard';
 import {countdown,nextMonthlyGrailRelease} from '../../lib/grail-release';
 import {grailDateLabel,grailMonthLabel,grailCardState} from '../../lib/grail-presentation';
 import type {GrailDrop} from '../../lib/grail-data';
@@ -71,13 +71,15 @@ export default function GrailDiscovery({drop,now,active,unavailable,intro}:Props
        <div className={styles.narrative}>{(card.description||'Every selection starts with a card we want to spend a little more time with. We chose this one for the artwork, its place in the hobby, and the feeling of making room for a new favorite. We hope you enjoy finding your own connection to it.').split('\n\n').map((paragraph,i)=><p key={i}>{paragraph}</p>)}</div>
        </div>
        <footer className={styles.letterFooter}><div className={styles.founders}><span className={styles.greeting}>Happy collecting,</span><FounderSignoff/></div>
-       {!unavailable&&drop&&card&&<div className={`${styles.headerControls} ${state==='upcoming'?styles.upcomingControls:''}`}>
+       {!unavailable&&drop&&card&&<div className={styles.purchase}>
+    {!drop.preview_only&&<div className={styles.purchasePrices}><LaunchCardPrices slug={card.slug} retail={card.retail} member={card.member}/></div>}
+    <div className={`${styles.headerControls} ${state==='upcoming'?styles.upcomingControls:''}`}>
     <div className={styles.actionRow}>
     {state==='upcoming'&&<button type="button" className={`button ${styles.countdown}`} disabled aria-label={`Available ${grailDateLabel(release.startsAt)}`}><span>Available in</span><span className={styles.countdownUnits} aria-live="off">{Object.entries(remaining).map(([label,value])=><span key={label}>{String(value).padStart(2,'0')}<span className={styles.countdownSuffix} aria-hidden="true">{label[0]}</span><span className="sr-only">{label}</span></span>)}</span></button>}
-    {state==='live'?(active?<button className="button" onClick={()=>bag.add(card.slug)}>{bag.slugs.includes(card.slug)?'View bag':`Add to bag · ${dollars(bag.prices[card.slug]?.member??card.member)}`}<ArrowRight size={16}/></button>:<Link className="button" href="/join">Become a member<ArrowRight size={16}/></Link>):state==='sold-out'?<p className={styles.notice}>This grail has found its collector.</p>:state==='reserved'?<p className={styles.notice}>This grail is in checkout.</p>:state==='ended'?<p className={styles.notice}>This drop has closed.</p>:null}
+    {state==='live'?(active?<button className="button" onClick={()=>bag.add(card.slug)}>{bag.slugs.includes(card.slug)?'View bag':'Add to bag'}<ArrowRight size={16}/></button>:<Link className="button" href="/join">Become a member<ArrowRight size={16}/></Link>):state==='sold-out'?<p className={styles.notice}>This grail has found its collector.</p>:state==='reserved'?<p className={styles.notice}>This grail is in checkout.</p>:state==='ended'?<p className={styles.notice}>This drop has closed.</p>:null}
     <button type="button" className={styles.resetButton} onClick={reset} disabled={!revealed} aria-label="Reset grail reveal" title="Close reveal"><RotateCcw size={17} strokeWidth={1.5}/></button>
     </div>
-   </div>}
+   </div></div>}
        </footer>
       </article>
      </>:null}

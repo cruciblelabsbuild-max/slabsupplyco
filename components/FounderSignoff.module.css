@@ -1,6 +1,6 @@
 .signoff{display:flex;align-items:center;gap:12px;color:var(--forest);text-align:left}
 .portraits{display:flex;align-items:center;flex-shrink:0}
-.portrait{position:relative;display:block;width:44px;height:44px;overflow:hidden;border-radius:50%;background:var(--cream);box-shadow:0 0 0 2px #fffdf8}
+.portrait{position:relative;display:block;width:52px;height:52px;overflow:hidden;border-radius:50%;background:var(--cream);box-shadow:0 0 0 2px #fffdf8}
 .portrait+.portrait{margin-left:-7px}
 .portrait img{position:absolute;width:257.1%;max-width:none;height:auto;top:-15%;pointer-events:none}
 .first img{left:-15.5%}
@@ -8,4 +8,4 @@
 .copy{display:flex;flex-direction:column;gap:3px;min-width:0}
 .names{font:500 17px/1.25 "Fraunces",Georgia,serif;letter-spacing:-.025em}
 .role{font:500 10px/1.5 "Manrope",sans-serif;color:var(--muted);letter-spacing:0;text-transform:none}
-@media(max-width:380px){.signoff{gap:10px}.portrait{width:38px;height:38px}.names{font-size:16px}}
+@media(max-width:380px){.signoff{gap:10px}.portrait{width:46px;height:46px}.names{font-size:16px}}

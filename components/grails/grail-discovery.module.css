@@ -50,6 +50,12 @@
 .letterFooter .founders{min-width:0;flex-shrink:0}.greeting{display:block;font:italic 16px/1.4 Georgia,serif;color:var(--forest);margin-bottom:10px}
 .letterFooter .headerControls{width:auto;max-width:280px;min-width:0;flex-shrink:0;margin-inline-start:auto}
 .letterFooter .headerControls.upcomingControls{width:240px;max-width:100%}
+.purchase{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:flex-end;gap:18px;margin-inline-start:auto;min-width:0}
+.purchasePrices{width:250px;max-width:100%}
+.purchasePrices.purchasePrices>dl{padding:0;border:0;gap:12px}
+.purchasePrices.purchasePrices dd{font-size:24px}
+.purchasePrices.purchasePrices>dl>div:first-child dd{font-size:16px}
+@media(max-width:700px){.purchase{width:100%;gap:16px}.purchasePrices{width:100%}.purchasePrices.purchasePrices>dl{grid-template-columns:.8fr 1.15fr 1fr}.purchasePrices.purchasePrices dt{font-size:8px}.purchasePrices.purchasePrices dd{font-size:24px}.purchasePrices.purchasePrices>dl>div:first-child dd{font-size:16px}}
 .letterContent:focus-visible{outline:2px solid var(--coral);outline-offset:4px}
 .inlineLetter .letterhead{padding-bottom:16px;margin-bottom:20px;gap:12px}
 .inlineLetter .narrative p{font-size:13px;line-height:1.85;margin-bottom:20px}
