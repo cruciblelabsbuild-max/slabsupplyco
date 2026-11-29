@@ -70,3 +70,12 @@
 .member-home-heading h1{font-size:clamp(36px,3.4vw,44px)}
 .member-home-heading h1 em{font-style:italic;color:var(--coral)}
 @media(max-width:760px){.member-home-heading h1{font-size:34px}}
+
+/* Membership benefits share a compact vertical rhythm. */
+.profile-sheet .profile-membership.referral-benefit{gap:12px;padding-block:24px;border-top:1px solid var(--line)}
+.profile-sheet .referral-benefit h2{margin:0}
+.profile-sheet .referral-benefit>div:last-child>p{margin:0;max-width:680px}
+.profile-sheet .referral-benefit .referral-code{margin-block:16px 12px}
+.profile-sheet .referral-benefit .referral-code>div{gap:16px;margin-top:8px}
+.profile-sheet .referral-benefit .referral-code button{margin:0;padding-block:8px;min-height:44px}
+.profile-sheet .referral-benefit>div:last-child>.club-small+.club-small{margin-top:8px}
