@@ -1,3 +1,4 @@
+import {assertGrailPurchase} from '../../../../lib/grail-purchase';
 import {clerkClient} from '@clerk/nextjs/server';
 import {randomUUID} from 'node:crypto';
 import {validatedReferral} from '../../../../lib/referrals';
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
     if (membership.state === "unavailable") return NextResponse.json({ message: "We couldn’t check your membership. Please try again." }, { status: 503 });
     const includeMembership = membership.state !== "active-test";
     if (includeMembership && body?.acceptRenewal !== true) return NextResponse.json({ message: "Confirm the annual membership renewal terms." }, { status: 400 });
+    await assertGrailPurchase(slugs,(await catalogSnapshot()).units,member.id);
     const referralCode=includeMembership?await validatedReferral(body?.referralCode,member.id):undefined;
     const useCredit=!includeMembership&&body?.useCredit!==false;
     if(useCredit){
@@ -59,6 +61,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ url }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Card checkout failed", error instanceof Error ? error.message : "Unknown error");
-    return NextResponse.json({ message: error instanceof Error && /already in checkout|has sold|previous checkout|being prepared|membership needs|referral|shipping address|CREDIT_CHANGED|CARD_UNAVAILABLE|previous checkout/.test(error.message)?error.message:"Checkout could not open. Please try again." }, { status: 409 });
+    return NextResponse.json({ message: error instanceof Error && /grail|already in checkout|has sold|previous checkout|being prepared|membership needs|referral|shipping address|CREDIT_CHANGED|CARD_UNAVAILABLE|previous checkout/.test(error.message)?error.message:"Checkout could not open. Please try again." }, { status: 409 });
   }
 }

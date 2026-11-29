@@ -1,5 +1,6 @@
 export type LaunchCard = {
  slug:string; image:string; name:string; year:string; set:string; language:string; grade:string; grader:string; gradeNumber:number; quantity:number; physicalCount:number; category:string; retail:number; member:number; description:string; collectorNote:string;
+ saleChannel?:"member-deal"|"grail";
  reference?:{url:string;source:string;soldAt:string;checkedAt:string;value:number;grade:string;basis:string};
 };
 

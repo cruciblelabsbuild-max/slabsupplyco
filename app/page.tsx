@@ -14,7 +14,7 @@ export default async function HomePage() {
   const stock=await inventorySnapshot().catch(()=>[]);
   const prices=await pricingSnapshot().catch(()=>defaultCardPrices());
   const catalog=await catalogSnapshot();
-  const shelfSelection=applyCardPrices(catalog.products,prices).filter(card=>inventoryUnitsFor(card.slug,catalog.units).some(unit=>!stock.some(item=>item.slug===unit.slug&&item.status==="sold")));
+  const shelfSelection=applyCardPrices(catalog.products,prices).filter(card=>card.saleChannel!=="grail"&&inventoryUnitsFor(card.slug,catalog.units).some(unit=>!stock.some(item=>item.slug===unit.slug&&item.status==="sold")));
   for(let i=shelfSelection.length-1;i>0;i--){const j=randomInt(i+1);[shelfSelection[i],shelfSelection[j]]=[shelfSelection[j],shelfSelection[i]];}
   return <HomeLanding shelfSelection={shelfSelection} />;
 }

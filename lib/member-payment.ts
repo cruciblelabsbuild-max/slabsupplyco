@@ -1,9 +1,20 @@
-import {matchesStripeMode} from "./stripe-mode";
+import {stripeMode,matchesStripeMode} from "./stripe-mode";
 import type Stripe from "stripe";
-export async function paymentMethodPortal(stripe:Stripe,customerId:string,origin:string){
+export async function billingPortalConfiguration(stripe:Stripe){
+ const id=process.env.STRIPE_LIVE_PORTAL_CONFIGURATION_ID;
+ if(stripeMode()==='live'){
+  if(!id)throw new Error("Payment settings are unavailable.");
+  const config=await stripe.billingPortal.configurations.retrieve(id);
+  if(!config.active||!matchesStripeMode(config)||!config.features.payment_method_update.enabled||!config.features.subscription_cancel.enabled||config.features.subscription_cancel.mode!=='at_period_end')throw new Error("Payment settings are unavailable.");
+  return config;
+ }
  const configurations=await stripe.billingPortal.configurations.list({active:true,limit:100});
- const config=configurations.data.find(c=>c.metadata?.site==="slabsupplyco" && c.features.payment_method_update.enabled);
+ const config=configurations.data.find(c=>matchesStripeMode(c)&&c.metadata?.site==="slabsupplyco"&&c.features.payment_method_update.enabled);
  if(!config)throw new Error("Payment settings are unavailable.");
+ return config;
+}
+export async function paymentMethodPortal(stripe:Stripe,customerId:string,origin:string){
+ const config=await billingPortalConfiguration(stripe);
  const session=await stripe.billingPortal.sessions.create({customer:customerId,configuration:config.id,return_url:`${origin}/account/profile`,flow_data:{type:"payment_method_update",after_completion:{type:"redirect",redirect:{return_url:`${origin}/account/profile`}}}});
  const url=new URL(session.url);if(url.protocol!=="https:"||url.hostname!=="billing.stripe.com")throw new Error("Unexpected billing destination.");
  return url.toString();

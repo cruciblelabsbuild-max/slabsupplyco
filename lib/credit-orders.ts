@@ -1,3 +1,4 @@
+import {assertGrailPurchase} from './grail-purchase';
 import {createHash} from 'node:crypto';
 import {catalogSnapshot} from './inventory-catalog';
 import {pricingSnapshot} from './card-pricing-store';
@@ -14,6 +15,7 @@ export async function payCreditOrder(input:{userId:string;slugs:string[];request
  if(!/^[a-f0-9-]{36}$/.test(input.requestId))throw Error('Please retry checkout.');
  const address=profileAddress(input.profile);if(!address||address.country!=='US')throw Error('Save a complete US shipping address in your profile before using credit.');
  const selection=(await catalogSnapshot()).units,slugs=checkoutSlugs(input.slugs,selection),totals=bagTotals(slugs,await pricingSnapshot(),selection);
+ await assertGrailPurchase(slugs,selection,input.userId);
  const items=totals.cards.map(c=>({slug:c.slug,name:c.name,grade:c.grade,image:c.image,cardCents:Math.round(c.member*100),retailCents:Math.round(c.retail*100)}));
  const shipping={name:address.name,address:{line1:address.line1,line2:address.line2||null,city:address.city,state:address.region,postal_code:address.postalCode,country:'US'}};
  const snapshot={items,name:items[0].name,grade:items[0].grade,slug:items[0].slug,image:items[0].image,cardCents:totals.memberCents,retailCents:totals.retailCents,membershipCents:0,totalCents:0,creditUsedCents:totals.memberCents,status:'paid',shipping,memberName:input.name,email:input.email,physicalCount:totals.physicalCount};
