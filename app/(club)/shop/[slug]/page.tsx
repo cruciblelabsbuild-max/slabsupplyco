@@ -1,3 +1,6 @@
+import ProductVisibility from "../../../../components/club/ProductVisibility";
+import {inventorySnapshot} from "../../../../lib/inventory";
+import {productRemovedFromSale} from "../../../../lib/product-visibility";
 import {pricingSnapshot} from "../../../../lib/card-pricing-store";
 import {applyCardPrices,defaultCardPrices} from "../../../../lib/card-pricing";
 import Link from "next/link";
@@ -32,8 +35,10 @@ export default async function CardPage({params,searchParams}:{params:Promise<{sl
   const available=await inventoryDb()`SELECT 1 FROM ssc_grail_drop_cards c JOIN ssc_grail_drops d ON d.month=c.drop_month WHERE c.inventory_slug=${card.slug} AND c.source_verified AND d.starts_at<=now() AND (d.ends_at IS NULL OR d.ends_at>now()) LIMIT 1`;
   if(!available.length)redirect('/drops');
  }
+ const selection=(await catalogSnapshot()).units,stock=await inventorySnapshot().catch(()=>[]);
+ if(productRemovedFromSale(card.productSlug,selection,stock))redirect('/shop');
  const member=await getMember(),hasAccess=Boolean(member&&(await membershipForUser(member.id)).state==="active-test");
- return <div className="section-shell club-section-bottom">
+ return <ProductVisibility slug={card.productSlug}><div className="section-shell club-section-bottom">
   <Link className="club-back" href={card.saleChannel==='grail'?'/drops':'/shop'}><ArrowLeft size={14}/> Back to {card.saleChannel==='grail'?'grail drops':'member deals'}</Link>
   <div className={styles.detail}>
    <div className={styles.art}><CardBagBadge slug={card.productSlug}/><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grader} eager/></div>
@@ -46,5 +51,5 @@ export default async function CardPage({params,searchParams}:{params:Promise<{sl
     <div className={styles.actions}><BuyCardButton slug={card.productSlug} hasAccess={hasAccess}/><Link className={styles.browse} href="/shop">Continue browsing <ArrowLeft size={13}/></Link></div>
    </div>
   </div>
- </div>;
+ </div></ProductVisibility>;
 }
