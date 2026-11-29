@@ -509,6 +509,7 @@ footer { padding: 28px 0 20px; background: var(--paper); } .footer-top { display
 .promise-letter-copy p { margin: 0 0 21px; color: var(--ink); font: 400 16px/1.75 "Manrope",sans-serif; }
 .promise-letter-copy strong { color: var(--forest); font-weight: 800; }
 .promise-signature { margin-top: 31px; color: var(--forest); }
+.promise-founder-signoff { margin-top: 31px; }
 .promise-thesis { align-self: start; position: sticky; top: 110px; padding: 34px; border: 1px solid var(--line); background: var(--white); box-shadow: 10px 10px 0 var(--sage); }
 .promise-thesis blockquote { margin: 0; color: var(--forest); font: 700 31px/1.16 Georgia,"Times New Roman",serif; letter-spacing: -.035em; }
 .promise-thesis p { margin: 26px 0 0; color: var(--muted); font-size: 11px; line-height: 1.75; }

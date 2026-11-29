@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ArrowRight } from "lucide-react";
 import { ClubHeader,ClubFooter } from "../../components/club/ClubShell";
+import FounderSignoff from '../../components/FounderSignoff';
 
 export const metadata: Metadata = {
   title: "The Slab Supply Co. Promise",
@@ -60,14 +61,14 @@ export default function PromisePage() {
 
     <section className="promise-letter section-shell">
       <div className="promise-letter-copy">
-        <span className="promise-letter-kicker">A note from the team</span>
+        <span className="promise-letter-kicker">A note from the founders</span>
         <p>We started Slab Supply Co. because we love collecting—and because too much of the hobby has started to feel like a contest.</p>
         <p>We’ve watched inflated prices, manufactured hype, and scalpers turn a simple purchase into a negotiation. That isn’t the hobby we want to build around.</p>
         <p>We believe that when collectors come together, everyone should get a better deal. So we’re building the membership we’d want to join ourselves.</p>
         <p>Annual membership lets us keep card margins lean and put more value back into your collection.</p>
         <p>That means great prices on cards worth collecting, fair offers on cards you’re ready to trade, and a community where the excitement comes from the collection—not the markup.</p>
         <p><strong>We’re here to make collecting more rewarding—for all of us.</strong></p>
-        <span className="promise-signature">— The Slab Supply Co. team</span>
+        <div className="promise-founder-signoff"><FounderSignoff/></div>
       </div>
       <aside className="promise-thesis">
         <span>The model</span>

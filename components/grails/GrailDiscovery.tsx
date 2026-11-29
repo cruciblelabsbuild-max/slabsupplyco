@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,type ReactNode,type CSSProperties} from 'react
 import Link from 'next/link';
 import {ArrowRight,ArrowLeft,Sparkles,RotateCcw,Flame,Droplets,Leaf,Zap,Moon,Snowflake,Feather,Mountain,type LucideIcon} from 'lucide-react';
 import Logo from '../../app/Logo';
+import FounderSignoff from '../FounderSignoff';
 import GradedCardImage from '../club/GradedCardImage';
 import {useBag} from '../club/BagProvider';
 import {dollars} from '../../lib/catalog';
@@ -69,7 +70,7 @@ export default function GrailDiscovery({drop,now,active,unavailable,intro}:Props
        <p className={styles.salutation}>Dear members,</p>
        <div className={styles.narrative}>{(card.description||'Every selection starts with a card we want to spend a little more time with. We chose this one for the artwork, its place in the hobby, and the feeling of making room for a new favorite. We hope you enjoy finding your own connection to it.').split('\n\n').map((paragraph,i)=><p key={i}>{paragraph}</p>)}</div>
        </div>
-       <footer className={styles.letterFooter}><p className={styles.signature}>Happy collecting,<br/><span>The Slab Supply Co. team</span></p>
+       <footer className={styles.letterFooter}><div className={styles.founders}><span className={styles.greeting}>Happy collecting,</span><FounderSignoff/></div>
        {!unavailable&&drop&&card&&<div className={`${styles.headerControls} ${state==='upcoming'?styles.upcomingControls:''}`}>
     <div className={styles.actionRow}>
     {state==='upcoming'&&<button type="button" className={`button ${styles.countdown}`} disabled aria-label={`Available ${grailDateLabel(release.startsAt)}`}><span>Available in</span><span className={styles.countdownUnits} aria-live="off">{Object.entries(remaining).map(([label,value])=><span key={label}>{String(value).padStart(2,'0')}<span className={styles.countdownSuffix} aria-hidden="true">{label[0]}</span><span className="sr-only">{label}</span></span>)}</span></button>}
