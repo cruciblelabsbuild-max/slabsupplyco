@@ -1,15 +1,14 @@
 import {inventoryDb} from './inventory-db';
-import {confirmedGrailDrop,ensureGrails,type GrailDrop} from './grail-data';
+import {confirmedGrailDrop,grailPreviewCards,ensureGrails,type GrailDrop} from './grail-data';
 import {grailCycle} from './grail-cycle';
 import {nextMonthlyGrailRelease} from './grail-release';
-import {grailFeatures} from './grail-selection';
 export async function discoveryDrop(now=new Date()):Promise<GrailDrop|null>{
  const cycle=grailCycle(now),release=nextMonthlyGrailRelease(now);
  const current=await confirmedGrailDrop(cycle.current);
  if(current&&!current.preview_only&&current.month===cycle.current&&(!current.ends_at||Date.parse(current.ends_at)>now.getTime())&&current.cards.some(c=>c.stock==='available'||c.stock==='reserved'))return current;
  const upcoming=await confirmedGrailDrop(release.month);
  if(upcoming&&!upcoming.preview_only&&(!upcoming.ends_at||Date.parse(upcoming.ends_at)>now.getTime()))return upcoming;
- const cards=grailFeatures(release.month);
+ const cards=await grailPreviewCards(release.month);
  return cards.length?{month:release.month,starts_at:release.startsAt,ends_at:null,preview_only:true,cards}:null;
 }
 let ready:Promise<void>|undefined;

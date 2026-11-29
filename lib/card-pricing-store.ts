@@ -13,9 +13,9 @@ const schema=[`CREATE TABLE IF NOT EXISTS ssc_card_prices (
 let initialized:Promise<void>|undefined;
 export function ensureCardPricing(){return initialized||=(async()=>{await ensureInventory();const db=inventoryDb();await db.transaction(schema.map(sql=>db.query(sql)));})().catch(error=>{initialized=undefined;throw error;});}
 const projection=`slug,retail_cents AS "retailCents",discount_bps AS "discountBps",revision,updated_at::text AS "updatedAt",full_cost_cents AS "fullCostCents"`;
-export async function readPricingRecords():Promise<PricingRecord[]>{
+export async function readPricingRecords(includeRemoved=false):Promise<PricingRecord[]>{
  await ensureCardPricing();const rows=await inventoryDb().query(`SELECT ${projection} FROM ssc_card_prices`) as PricingRecord[];
- const overrides=new Map(rows.map(row=>[row.slug,row]));return defaultPricingRecords((await catalogSnapshot()).products).map(row=>overrides.get(row.slug)||row);
+ const overrides=new Map(rows.map(row=>[row.slug,row]));return defaultPricingRecords((await catalogSnapshot(includeRemoved)).products).map(row=>overrides.get(row.slug)||row);
 }
 // Request-scoped only: new storefront requests always read the saved prices.
 export const pricingSnapshot=cache(async()=>pricesFromRecords(await readPricingRecords()));

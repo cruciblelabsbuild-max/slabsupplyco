@@ -30,7 +30,7 @@ export default function BagProvider({children,initialPrices=defaultCardPrices(),
  const [opened,setOpened]=useState(false),[message,setMessage]=useState(""),[stock,setStock]=useState<StockRecord[]>([]),[stockReady,setStockReady]=useState(false);
  const [prices,setPrices]=useState(initialPrices);
  const path=usePathname();
- const refresh=useCallback(async()=>{try{const response=await fetch("/api/inventory",{cache:"no-store"});if(!response.ok)throw Error();const data=await response.json() as {stock:StockRecord[];prices:CardPrices;selection:InventoryCard[]};setStock(data.stock);setPrices(data.prices);setSelection(data.selection);setStockReady(true);}catch{setStockReady(false);}},[]);
+ const refresh=useCallback(async()=>{try{const response=await fetch("/api/inventory",{cache:"no-store"});if(!response.ok)throw Error();const data=await response.json() as {stock:StockRecord[];prices:CardPrices;selection:InventoryCard[]};setStock(data.stock);setPrices(data.prices);setSelection(data.selection);const current=read(),valid=normalizeBag(current,data.selection);if(valid.join(",")!==current.join(","))write(valid);setStockReady(true);}catch{setStockReady(false);}},[]);
  useEffect(()=>{
   const sync=async()=>{if(document.visibilityState==="hidden")return;try{await fetch("/api/bag",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slugs:read()})});}catch{}await refresh();};
   void sync();const timer=setInterval(()=>void sync(),30000);window.addEventListener("focus",sync);return()=>{clearInterval(timer);window.removeEventListener("focus",sync);};

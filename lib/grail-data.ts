@@ -32,10 +32,14 @@ export async function grailCandidates(month:string):Promise<GrailCandidate[]>{
 export async function grailInterests(userId:string,month:string):Promise<GrailInterest[]>{
  await ensureGrails();return await inventoryDb()`SELECT key,candidate_id,details,max_cents,active FROM ssc_grail_interests WHERE user_id=${userId} AND target_month=${month} ORDER BY created_at` as GrailInterest[];
 }
+export async function grailPreviewCards(month:string){
+ const all=await catalogSnapshot(true);
+ return grailFeatures(month).filter(feature=>!all.products.some(card=>all.removedSlugs.includes(card.slug)&&card.name===feature.name&&card.grade===feature.grade));
+}
 export async function confirmedGrailDrop(month:string):Promise<GrailDrop|null>{
  await ensureGrails();const db=inventoryDb();
  const drops=await db`SELECT month,starts_at::text,ends_at::text FROM ssc_grail_drops WHERE month>=${month} ORDER BY month LIMIT 1`;
- const featured=grailFeatures(month);
+ const featured=await grailPreviewCards(month);
  const preview=featured.length?{month,starts_at:null,ends_at:null,preview_only:true,cards:featured}:null;
  if(!drops.length||preview&&drops[0].month!==month)return preview;
  const row=drops[0];const entries=await db`SELECT inventory_slug FROM ssc_grail_drop_cards WHERE drop_month=${row.month} AND source_verified ORDER BY position,inventory_slug`;

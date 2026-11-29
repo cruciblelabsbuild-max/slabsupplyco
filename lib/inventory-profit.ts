@@ -1,5 +1,5 @@
 import {calculateCardPrice} from './card-pricing';
-export type ProfitCard={slug:string;name:string;grade:string;image:string;retailCents:number;discountBps:number;fullCostCents:number|null;quantity:number};
+export type ProfitCard={slug:string;name:string;grade:string;image:string;retailCents:number;discountBps:number;fullCostCents:number|null;quantity:number;saleChannel?:"member-deal"|"grail"};
 export function profitScenario(card:ProfitCard,changeBps:number){
  if(!Number.isSafeInteger(changeBps)||Math.abs(changeBps)>9900)throw Error('Choose a discount change between −99 and 99 percentage points.');
  const discountBps=Math.max(0,Math.min(9900,card.discountBps+changeBps));

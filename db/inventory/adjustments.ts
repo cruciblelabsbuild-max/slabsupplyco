@@ -25,6 +25,7 @@ BEGIN
  END IF;
  -- Same sorted stock-row locks as checkout: neither a sale nor a checkout can race withdrawal.
  PERFORM 1 FROM ssc_inventory i JOIN ssc_catalog_units u ON u.slug=i.slug WHERE u.product_slug=p_product ORDER BY i.slug FOR UPDATE OF i;
+ IF EXISTS(SELECT 1 FROM ssc_catalog_products WHERE slug=p_product AND archived_at IS NOT NULL) THEN RAISE EXCEPTION 'LISTING_REMOVED'; END IF;
  expected:=CASE WHEN p_action='withdraw' THEN 'available' ELSE 'withdrawn' END;
  SELECT array_agg(slug ORDER BY slug) INTO chosen FROM (
   SELECT i.slug FROM ssc_inventory i JOIN ssc_catalog_units u ON u.slug=i.slug
