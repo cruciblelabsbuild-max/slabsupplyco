@@ -4,9 +4,10 @@
 .releaseHeader>header>p:last-child{margin-bottom:0;max-width:none}
 .headerControls{display:grid;gap:12px;align-self:end;justify-self:end;width:280px}
 .actionRow>:global(.button){width:100%;white-space:nowrap}
-.countdown.countdown{flex-direction:row;gap:10px;font:800 12px/1.4 Manrope,sans-serif;letter-spacing:.04em}
+.countdown.countdown{flex-direction:column;gap:5px;min-height:58px;padding:10px 18px;font:700 14px/1.2 Manrope,sans-serif;letter-spacing:0}.countdown>span:first-child{font:700 9px/1.2 Manrope,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.8}
 .countdown.countdown:disabled{cursor:default;opacity:1}
-.countdownUnits{display:inline-flex;gap:7px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.countdownUnits{display:inline-flex;align-items:baseline;gap:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.countdownSuffix{font-size:10px;opacity:.75;margin-left:2px}
 .feature{position:relative;isolation:isolate;container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr) 1px 400px;grid-template-areas:"story accent art";gap:32px;align-items:start;height:calc(360px / .65);min-height:0;margin-inline:0}
 .accent{grid-area:accent;width:1px;height:72%;justify-self:center;align-self:center;background:var(--line);animation:letter-arrive .6s ease .25s both}
 .accent[data-closing=true]{animation:letter-arrive .35s ease reverse both}
@@ -48,7 +49,7 @@
 .letterFooter{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;padding:18px 0 0;background:transparent;border-top:1px solid var(--line)}
 .letterFooter .signature{margin:0;flex-shrink:0}
 .letterFooter .headerControls{width:auto;max-width:280px;min-width:0;flex-shrink:0;margin-inline-start:auto}
-.letterFooter .countdown{padding-inline:16px}
+.letterFooter .headerControls.upcomingControls{width:240px;max-width:100%}
 .letterContent:focus-visible{outline:2px solid var(--coral);outline-offset:4px}
 .inlineLetter .letterhead{padding-bottom:16px;margin-bottom:20px;gap:12px}
 .inlineLetter .narrative p{font-size:13px;line-height:1.85;margin-bottom:20px}
@@ -63,7 +64,7 @@
 .narrative p{font:400 16px/1.7 Manrope,sans-serif;color:var(--ink);margin:0 0 26px}
 .signature{font:italic 18px/1.65 Georgia,serif;color:var(--forest);margin:32px 0 0}.signature span{font:500 10px/1.7 Manrope,sans-serif}
 @media(max-width:1000px){.releaseHeader{grid-template-columns:minmax(0,1fr);gap:26px}.headerControls{justify-self:start}.feature{grid-template-columns:minmax(0,1fr);grid-template-areas:"art" "story";gap:30px;height:auto;min-height:0}.accent{display:none}.feature[data-phase=closed]{gap:0}.feature[data-phase=closed] .story{display:none}.feature[data-phase=closed] .art,.feature[data-phase=closing] .art{transform:none}.art{max-width:360px;height:auto;aspect-ratio:.65;transform:none}.story{width:100%;height:auto;max-width:640px;margin-inline:auto}.letterContent{overflow:visible;flex:auto}.inlineLetter{overflow:visible;flex:auto;overscroll-behavior:auto;padding:24px 22px}.ball{width:calc(100% - 30px);max-width:330px;left:15px;margin-left:0}}
-@media(max-width:700px){.letterFooter{flex-wrap:wrap}.letterFooter .headerControls{width:100%;max-width:none}.letterFooter .signature{flex:1 0 100%}.discovery{padding-block:28px 32px}.releaseHeader{margin-bottom:28px}.headerControls{width:min(100%,320px)}.ballButton{border-width:5px;box-shadow:0 0 0 3px #fffaf2}.letterhead{align-items:start;padding-right:0}.letterhead :global(.brand-wordmark){font-size:10px}.letterhead :global(.brand-mark){width:24px;height:29px}.letterhead>span{font-size:8px;max-width:150px}.letterhead>span>strong{font-size:10px}}
+@media(max-width:700px){.letterFooter{flex-wrap:wrap}.letterFooter .headerControls,.letterFooter .headerControls.upcomingControls{width:100%;max-width:none}.letterFooter .signature{flex:1 0 100%}.discovery{padding-block:28px 32px}.releaseHeader{margin-bottom:28px}.headerControls{width:min(100%,320px)}.ballButton{border-width:5px;box-shadow:0 0 0 3px #fffaf2}.letterhead{align-items:start;padding-right:0}.letterhead :global(.brand-wordmark){font-size:10px}.letterhead :global(.brand-mark){width:24px;height:29px}.letterhead>span{font-size:8px;max-width:150px}.letterhead>span>strong{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.discovery *{animation:none!important;transition:none!important;scroll-behavior:auto!important}.revealButton:hover .ball{transform:translateY(-50%) rotate(-10deg)}}
 
 .actionRow{display:flex;align-items:center;gap:8px;min-width:0}.actionRow>:global(.button){flex:1;min-width:0}.resetButton{flex:0 0 40px;align-self:stretch;min-height:50px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:5px;background:transparent;color:var(--forest);cursor:pointer;transition:background .2s,border-color .2s}.resetButton:hover{background:#30325c08;border-color:#30325c50}.resetButton:disabled{opacity:.4;cursor:default}.resetButton svg{transition:transform .35s cubic-bezier(.2,.8,.2,1)}.resetButton:hover svg{transform:rotate(-30deg)}
@@ -76,7 +77,7 @@
 @keyframes type-banner{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @keyframes type-float{from{transform:translateY(-5px) rotate(-5deg)}to{transform:translateY(9px) rotate(5deg)}}
 @media(max-width:1000px){.feature[data-phase=closing] .art{transition:none}.typeBackdrop{height:calc(360px / .65 + 64px);max-height:calc(100% + 64px);bottom:auto}.feature[data-phase=open] .typeBackdrop,.feature[data-phase=opening] .typeBackdrop,.feature[data-phase=closing] .typeBackdrop{height:calc(100% + 64px)}.typeGroup{gap:16px;padding-inline:16px}.typeRail svg,.typeRail:nth-child(2) svg{width:36px;height:36px}.typeRail svg:nth-child(2),.typeRail svg:nth-child(5),.typeRail svg:nth-child(8){display:none}.typeRail:nth-child(3){display:none}}
-@media(max-width:400px){.letterFooter .countdown{padding-inline:9px;gap:6px;font-size:10px}.countdownUnits{gap:5px}.actionRow{gap:6px}.resetButton{flex-basis:36px}}
+@media(max-width:400px){.actionRow{gap:8px}.resetButton{flex-basis:40px}}
 
 @media(max-width:1000px){.feature[data-phase=closing]{gap:0;transition:gap 1.8s ease}.story[data-closing=true]{animation:letter-fold-away 1.8s cubic-bezier(.22,.61,.36,1) both;overflow:hidden}.story[data-closing=true] .inlineLetter{flex-shrink:0;width:100%}}
 @keyframes letter-fold-away{0%,20%{height:var(--story-height)}100%{height:0}}
