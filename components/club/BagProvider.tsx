@@ -1,4 +1,7 @@
 "use client";
+import {useUser} from "@clerk/nextjs";
+import {useIdentityEnabled} from "./IdentityProvider";
+import {bagStorageKey,prepareBag,savedBag,saveBag,type BagStorage} from "../../lib/bag-storage";
 import {cardUrl} from "../../lib/card-url";
 import {recordUsage} from "../../lib/usage-client";
 import MembershipPrice from "../MembershipPrice";
@@ -12,32 +15,47 @@ import {memberSelection,inventoryUnitsFor,type InventoryCard} from "../../lib/me
 import {bagTotals,maxBagCards,normalizeBag} from "../../lib/bag";
 import {displayMemberMoney as money} from "../../lib/member-home-metrics";
 import type {StockRecord} from "../../lib/inventory";
-const storageKey="ssc_shopping_bag_v1",eventName="ssc-bag-change";
-let memory="";
-function snapshot(){try{return localStorage.getItem(storageKey)||memory;}catch{return memory;}}
+const eventName="ssc-bag-change";
+const memory=new Map<string,string>();
+const storage:BagStorage={
+ getItem(key){try{return localStorage.getItem(key);}catch{return memory.get(key)??null;}},
+ setItem(key,value){memory.set(key,value);try{localStorage.setItem(key,value);}catch{}},
+ removeItem(key){memory.delete(key);try{localStorage.removeItem(key);}catch{}},
+};
+function snapshot(owner:string|null){return storage.getItem(bagStorageKey(owner))||"";}
 function subscribe(callback:()=>void){window.addEventListener("storage",callback);window.addEventListener(eventName,callback);return()=>{window.removeEventListener("storage",callback);window.removeEventListener(eventName,callback);};}
-function write(slugs:string[]){memory=JSON.stringify([...new Set(slugs.filter(slug=>typeof slug==="string"&&/^(?:selection|launch|inventory)-[a-z0-9-]{1,100}$/.test(slug)))].slice(0,maxBagCards));try{localStorage.setItem(storageKey,memory);}catch{}window.dispatchEvent(new Event(eventName));}
-export function seedBagCard(slug:string){write([...read(),slug]);}
-function read(){try{const value=JSON.parse(snapshot()||"[]");return Array.isArray(value)?value.filter((slug):slug is string=>typeof slug==="string"):[];}catch{return [];}}
-type BagContextValue={slugs:string[];add:(slug:string)=>void;remove:(slug:string)=>void;removePurchased:(slugs:string[])=>void;open:()=>void;close:()=>void;stock:StockRecord[];stockReady:boolean;prices:CardPrices;selection:InventoryCard[];refresh:()=>Promise<void>};
+function write(owner:string|null,slugs:string[]){saveBag(storage,owner,slugs);window.dispatchEvent(new Event(eventName));}
+function read(owner:string|null){return savedBag(storage,owner);}
+type BagContextValue={slugs:string[];seed:(slug:string)=>void;add:(slug:string)=>void;remove:(slug:string)=>void;removePurchased:(slugs:string[])=>void;open:()=>void;close:()=>void;stock:StockRecord[];stockReady:boolean;prices:CardPrices;selection:InventoryCard[];refresh:()=>Promise<void>};
 const BagContext=createContext<BagContextValue|null>(null);
 export function useBag(){const context=useContext(BagContext);if(!context)throw new Error("Shopping bag is unavailable.");return context;}
-export default function BagProvider({children,initialPrices=defaultCardPrices(),initialSelection=memberSelection}:{children:React.ReactNode;initialPrices?:CardPrices;initialSelection?:InventoryCard[]}){
+type BagProviderProps={children:React.ReactNode;initialPrices?:CardPrices;initialSelection?:InventoryCard[];initialUserId?:string|null};
+export default function BagProvider(props:BagProviderProps){
+ return useIdentityEnabled()?<SessionBagProvider {...props}/>:<BagStateProvider {...props} owner={null}/>;
+}
+function SessionBagProvider(props:BagProviderProps){
+ const {user,isLoaded}=useUser();
+ return <BagStateProvider {...props} owner={isLoaded?user?.id??null:props.initialUserId??null}/>;
+}
+function BagStateProvider({children,initialPrices=defaultCardPrices(),initialSelection=memberSelection,owner}:{owner:string|null}&BagProviderProps){
+ const getSnapshot=useCallback(()=>snapshot(owner),[owner]);
+ const seed=useCallback((slug:string)=>write(owner,[...read(owner),slug]),[owner]);
+ useEffect(()=>{prepareBag(storage,owner);window.dispatchEvent(new Event(eventName));setOpened(false);setMessage("");},[owner]);
  const [selection,setSelection]=useState(initialSelection);
- const saved=useSyncExternalStore(subscribe,snapshot,()=>"");
+ const saved=useSyncExternalStore(subscribe,getSnapshot,()=>"");
  const slugs=(()=>{try{return normalizeBag(JSON.parse(saved||"[]"),selection);}catch{return [];}})();
  const key=slugs.join(",");
  const [opened,setOpened]=useState(false),[message,setMessage]=useState(""),[stock,setStock]=useState<StockRecord[]>([]),[stockReady,setStockReady]=useState(false);
  const [prices,setPrices]=useState(initialPrices);
  const path=usePathname();
- const refresh=useCallback(async()=>{try{const response=await fetch("/api/inventory",{cache:"no-store"});if(!response.ok)throw Error();const data=await response.json() as {stock:StockRecord[];prices:CardPrices;selection:InventoryCard[]};setStock(data.stock);setPrices(data.prices);setSelection(data.selection);const current=read(),valid=normalizeBag(current,data.selection);if(valid.join(",")!==current.join(","))write(valid);setStockReady(true);}catch{setStockReady(false);}},[]);
+ const refresh=useCallback(async()=>{try{const response=await fetch("/api/inventory",{cache:"no-store"});if(!response.ok)throw Error();const data=await response.json() as {stock:StockRecord[];prices:CardPrices;selection:InventoryCard[]};setStock(data.stock);setPrices(data.prices);setSelection(data.selection);const current=read(owner),valid=normalizeBag(current,data.selection);if(valid.join(",")!==current.join(","))write(owner,valid);setStockReady(true);}catch{setStockReady(false);}},[owner]);
  useEffect(()=>{
-  const sync=async()=>{if(document.visibilityState==="hidden")return;try{await fetch("/api/bag",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slugs:read()})});}catch{}await refresh();};
+  const sync=async()=>{if(document.visibilityState==="hidden")return;try{await fetch("/api/bag",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slugs:read(owner)})});}catch{}await refresh();};
   void sync();const timer=setInterval(()=>void sync(),30000);window.addEventListener("focus",sync);return()=>{clearInterval(timer);window.removeEventListener("focus",sync);};
- },[key,path,refresh]);
- function add(slug:string){const current=read();if(current.length>=maxBagCards&&!current.includes(slug)){setMessage(`You can check out with up to ${maxBagCards} cards at a time.`);setOpened(true);return;}if(!current.includes(slug))recordUsage("bag_add",selection.find(card=>card.slug===slug)?.productSlug||slug);write([...current,slug]);setMessage("");setOpened(true);}
- function remove(slug:string){write(read().filter(value=>value!==slug));}
- return <BagContext.Provider value={{slugs,add,remove,removePurchased:values=>write(read().filter(slug=>!values.includes(slug))),open:()=>setOpened(true),close:()=>setOpened(false),stock,stockReady,prices,selection,refresh}}>{children}<BagDrawer opened={opened} onClose={()=>setOpened(false)} message={message}/></BagContext.Provider>;
+ },[key,path,refresh,owner]);
+ function add(slug:string){const current=read(owner);if(current.length>=maxBagCards&&!current.includes(slug)){setMessage(`You can check out with up to ${maxBagCards} cards at a time.`);setOpened(true);return;}if(!current.includes(slug))recordUsage("bag_add",selection.find(card=>card.slug===slug)?.productSlug||slug);write(owner,[...current,slug]);setMessage("");setOpened(true);}
+ function remove(slug:string){write(owner,read(owner).filter(value=>value!==slug));}
+ return <BagContext.Provider value={{slugs,seed,add,remove,removePurchased:values=>write(owner,read(owner).filter(slug=>!values.includes(slug))),open:()=>setOpened(true),close:()=>setOpened(false),stock,stockReady,prices,selection,refresh}}>{children}<BagDrawer opened={opened} onClose={()=>setOpened(false)} message={message}/></BagContext.Provider>;
 }
 export function BagTrigger({compact=false}:{compact?:boolean}){
  const bag=useBag();return <button className={`bag-trigger${compact?" bag-trigger-compact":""}`} type="button" title={compact?"Shopping bag":undefined} onClick={bag.open} aria-label={`Shopping bag, ${bag.slugs.length} ${bag.slugs.length===1?"card":"cards"}`}><ShoppingBag size={19} strokeWidth={1.5}/><span className="bag-trigger-label">Bag</span>{bag.slugs.length>0&&<b>{bag.slugs.length}</b>}</button>;

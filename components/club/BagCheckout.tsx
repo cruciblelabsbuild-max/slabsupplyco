@@ -5,7 +5,7 @@ import {creditPayment} from "../../lib/credit-math";
 import {bagTotals} from "../../lib/bag";
 import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {useRouter} from "next/navigation";
-import {useBag,BagItems,BagSummary,seedBagCard} from "./BagProvider";
+import {useBag,BagItems,BagSummary} from "./BagProvider";
 import {ArrowRight} from "lucide-react";
 export function BagCheckoutButton({active,autoContinue=false}:{active:boolean;autoContinue?:boolean}){
  const [availableCredit,setAvailableCredit]=useState<number|null>(null),[useCredit,setUseCredit]=useState(true);const requestId=useRef(crypto.randomUUID());
@@ -31,8 +31,9 @@ export function BagCheckoutButton({active,autoContinue=false}:{active:boolean;au
 }
 const subscribeHydration=()=>()=>{};
 export default function BagCheckout({active,autoContinue=false,canceled,initialSlug}:{active:boolean;autoContinue?:boolean;canceled?:string;initialSlug?:string}){
- useEffect(()=>{if(initialSlug)seedBagCard(initialSlug);},[initialSlug]);
- const bag=useBag();const hydrated=useSyncExternalStore(subscribeHydration,()=>true,()=>false);
+ const bag=useBag();
+ useEffect(()=>{if(initialSlug)bag.seed(initialSlug);},[initialSlug,bag.seed]);
+ const hydrated=useSyncExternalStore(subscribeHydration,()=>true,()=>false);
  return <section className="section-shell bag-checkout-page"><header className="bag-page-heading"><p className="eyebrow">Your selection</p><h1>Your bag.</h1></header><CheckoutReturnStatus id={canceled}/>{!hydrated?<div className="bag-page-placeholder" aria-hidden="true"/>:bag.slugs.length?<div className="bag-checkout-layout"><BagItems/><aside><h2 className="bag-summary-heading">Order summary</h2><BagSummary/><BagCheckoutButton active={active} autoContinue={!canceled&&autoContinue}/><Link className="club-text-link" href="/shop">Keep browsing</Link></aside></div>:<div className="club-empty"><h2>Find your next card.</h2><Link className="button" href="/shop">Browse member deals<ArrowRight size={16}/></Link></div>}</section>;
 }
 export function JoinBagSummary(){const bag=useBag();return bag.slugs.length?<div className="join-bag-summary"><BagItems/><BagSummary/></div>:null;}
