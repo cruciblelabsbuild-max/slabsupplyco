@@ -14,7 +14,7 @@ export function metaPageAllowed(href:string){
  if(!productionHosts.has(url.hostname)||url.protocol!=='https:')return false;
  if(!/^\/(?:$|shop(?:\/[a-z0-9-]+)?$|drops$|trade-ins$|membership$|join$|checkout$|promise$|help$)/.test(url.pathname))return false;
  if(url.hash&&!/^#(?:top|membership|sample-shelf|start-trade|interests)$/.test(url.hash))return false;
- const allowed=new Set(['utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id','fbclid','ref','card','bag','next','checkout','identity','ad_id','adset_id']);
+ const allowed=new Set(['utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id','fbclid','ref','card','bag','next','checkout','identity','ssc_qa','ad_id','adset_id']);
  return [...url.searchParams].every(([key,value])=>allowed.has(key)&&value.length<=300&&!/[@\r\n]/.test(value));
 }
 export function privacyBlocked(headers:Pick<Headers,'get'>){return headers.get('dnt')==='1'||headers.get('sec-gpc')==='1';}

@@ -9,7 +9,7 @@ export function setTrackingPreferences(){
  const url=new URL(window.location.href);
  const write=(name:string,on:boolean)=>{document.cookie=`${name}=${on?'1':''}; Path=/; Max-Age=${on?31536000:0}; SameSite=Lax; Secure`;};
  if(url.searchParams.get('ssc_qa')==='1')write(analyticsExclusionCookie,true);
- if(url.searchParams.get('ssc_qa')==='0')write(analyticsExclusionCookie,false);
+ if(url.searchParams.get('ssc_qa')==='0'){const excluded=cookiePresent(document.cookie,analyticsExclusionCookie);write(analyticsExclusionCookie,false);if(excluded){try{sessionStorage.removeItem('ssc_visit_context');sessionStorage.removeItem('ssc_visit_v1');}catch{}}}
  if(url.searchParams.get('ads')==='off')write(adsOptOutCookie,true);
  if(url.searchParams.get('ads')==='on')write(adsOptOutCookie,false);
 }

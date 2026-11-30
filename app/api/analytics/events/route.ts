@@ -13,6 +13,7 @@ export async function POST(request:Request){
   if(!validUsage(body))return new Response(null,{status:400});
   // Meta's explicit browser setup checks must not inflate the business report.
   if(cleanAttribution(body.attribution).source==='qa')return new Response(null,{status:204});
+  try{if(new URL(request.headers.get('referer')||'').searchParams.get('utm_source')==='qa')return new Response(null,{status:204});}catch{}
   if(/bot|crawler|spider|headless|preview|prerender/i.test(request.headers.get("user-agent")||"")||privacyBlocked(request.headers)||cookiePresent(request.headers.get('cookie')||'',analyticsExclusionCookie)||cookiePresent(request.headers.get('cookie')||'',adsOptOutCookie))return new Response(null,{status:204});
   const {userId}=await auth();if(userId&&excludedProfile(await(await clerkClient()).users.getUser(userId)))return new Response(null,{status:204});
   if(body.event==='auth_complete'&&!userId)return new Response(null,{status:204});
