@@ -294,7 +294,6 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
           <div className="price-card" ref={membershipCardRef}>
             <div className="price-card-top"><span className="status-pill coral">Annual membership</span><div className="membership-emblem" aria-hidden="true"><i /><b>✦</b></div></div>
             <div className={`price ${homeMembershipStyles.ratePrice}`}><strong>{annualMembership.display}</strong><span>{annualMembership.amount<annualMembership.regularAmount?"first year":"/ year"}</span></div>
-            {annualMembership.amount<annualMembership.regularAmount&&<p className={homeMembershipStyles.nextRate}>Then {annualMembership.regularDisplay}/year</p>}
             <p>Member pricing, premium trade-in value, exclusive drops, and member benefits—built around collectors.</p>
             <ul>
               <li><Check /> Below-retail member pricing on eligible graded Pokémon cards.</li>
