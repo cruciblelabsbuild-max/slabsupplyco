@@ -6,11 +6,11 @@ import Link from "next/link";
 import {BagTrigger} from "./BagProvider";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { useClerk, useUser } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
 import { ArrowRight, Menu, X, UserRound, LogOut } from "lucide-react";
 import Logo from "../../app/Logo";
 import MemberNavigation from "./MemberNavigation";
-import { useIdentityEnabled, useInitialIdentity, useActiveMembership } from "./IdentityProvider";
+import { useIdentityEnabled, useInitialIdentity, useActiveMembership, useSessionExit } from "./IdentityProvider";
 const guestLinks = [["/shop", "Member deals"], ["/trade-ins", "Trade in"], ["/membership", "Membership"], ["/promise", "Our promise"]];
 
 export function ClubHeader() {
@@ -19,10 +19,11 @@ export function ClubHeader() {
 }
 function SessionHeader() {
   const { user, isLoaded } = useUser();
-  const { signOut } = useClerk();
+  const { signOut, leaving } = useSessionExit();
   const initialName = useInitialIdentity();
   const activeMembership=useActiveMembership();
-  return <Navigation authenticated={isLoaded?Boolean(user):Boolean(initialName)} name={activeMembership ? (isLoaded ? (user ? identityFirstName(user) || initialName || "Member" : null) : initialName) : null} onSignOut={() => signOut({ redirectUrl: "/" })} />;
+  const settled = isLoaded && !leaving;
+  return <Navigation authenticated={settled?Boolean(user):Boolean(initialName)} name={activeMembership ? (settled ? (user ? identityFirstName(user) || initialName || "Member" : null) : initialName) : null} onSignOut={signOut} />;
 }
 function Navigation({ name, onSignOut, authenticated=false }: { name: string | null; onSignOut?: () => Promise<unknown>;authenticated?:boolean }) {
   const path = usePathname();
@@ -62,8 +63,9 @@ function SessionMobileBar() {
   const { user, isLoaded } = useUser();
   const initialName = useInitialIdentity();
   const activeMembership=useActiveMembership();
-  return (activeMembership && (isLoaded ? Boolean(user) : Boolean(initialName))) ? <div className="mobile-bar"><Link className="button" href="/account">Home <ArrowRight size={16} /></Link></div> : <GuestMobileBar />;
+  const {leaving}=useSessionExit();
+  return (activeMembership && (isLoaded && !leaving ? Boolean(user) : Boolean(initialName))) ? <div className="mobile-bar"><Link className="button" href="/account">Home <ArrowRight size={16} /></Link></div> : <GuestMobileBar />;
 }
 
 export function ProfileSignOut(){return useIdentityEnabled()?<SessionProfileSignOut/>:null;}
-function SessionProfileSignOut(){const {signOut}=useClerk();const [pending,setPending]=useState(false);const [error,setError]=useState("");async function leave(){setPending(true);try{await signOut({redirectUrl:"/"});}catch{setPending(false);setError("Sign-out failed. Please try again.");}}return <div className="profile-signout"><button type="button" onClick={leave} disabled={pending}><LogOut size={17}/>{pending?"Signing out…":"Sign out"}</button>{error&&<p role="alert">{error}</p>}</div>;}
+function SessionProfileSignOut(){const {signOut}=useSessionExit();const [pending,setPending]=useState(false);const [error,setError]=useState("");async function leave(){setPending(true);try{await signOut();}catch{setPending(false);setError("Sign-out failed. Please try again.");}}return <div className="profile-signout"><button type="button" onClick={leave} disabled={pending}><LogOut size={17}/>{pending?"Signing out…":"Sign out"}</button>{error&&<p role="alert">{error}</p>}</div>;}
