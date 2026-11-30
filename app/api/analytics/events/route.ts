@@ -11,6 +11,8 @@ export async function POST(request:Request){
  try{
   const body=await publicFormBody(request,3000);
   if(!validUsage(body))return new Response(null,{status:400});
+  // Meta's explicit browser setup checks must not inflate the business report.
+  if(cleanAttribution(body.attribution).source==='qa')return new Response(null,{status:204});
   if(/bot|crawler|spider|headless|preview|prerender/i.test(request.headers.get("user-agent")||"")||privacyBlocked(request.headers)||cookiePresent(request.headers.get('cookie')||'',analyticsExclusionCookie)||cookiePresent(request.headers.get('cookie')||'',adsOptOutCookie))return new Response(null,{status:204});
   const {userId}=await auth();if(userId&&excludedProfile(await(await clerkClient()).users.getUser(userId)))return new Response(null,{status:204});
   if(body.event==='auth_complete'&&!userId)return new Response(null,{status:204});

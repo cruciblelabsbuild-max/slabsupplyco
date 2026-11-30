@@ -26,6 +26,6 @@ Admin accounts and verified Jonathan/cruciblelabs QA logins are excluded. Visit 
 
 ## Verification
 
-Automated checks cover public-route restrictions, QA exclusions, bounded attribution, payment ownership/mode/status, stable event IDs, and non-destructive database migration. Verify browser events in Meta Test events after deployment. Use Meta's test-event facility for server checks; do not create fake production purchases. A real paid-purchase test requires an actual customer-authorized transaction.
+Automated checks cover public-route restrictions, QA exclusions, bounded attribution, payment ownership/mode/status, stable event IDs, and non-destructive database migration. Verify browser events in Meta Test events after deployment. Use `utm_source=qa` for those explicit Meta browser checks so they stay out of first-party business reports; ordinary QA uses the full `ssc_qa=1` exclusion. Use Meta's test-event facility for server checks; do not create fake production purchases. A real paid-purchase test requires an actual customer-authorized transaction.
 
 References: [Meta Pixel](https://developers.facebook.com/documentation/meta-pixel/reference), [Conversions API event parameters](https://developers.facebook.com/documentation/ads-commerce/conversions-api/parameters/server-event).
