@@ -7,15 +7,13 @@ import { annualMembership } from "../lib/membership-plan";
 
 
 import {
-  ArrowDownRight,
   ArrowLeft,
   ArrowRight,
   Check,
-  Gem,
   Sparkles,
   X,
 } from "lucide-react";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import Logo from "./Logo";
 import Link from "next/link";
 import type {LaunchCard} from "../lib/launch-inventory";
@@ -101,6 +99,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
   const [noteState, setNoteState] = useState<SubmitState>("idle");
   const [noteMessage, setNoteMessage] = useState("");
   const shelfRef = useRef<HTMLDivElement>(null);
+  const membershipCardRef = useRef<HTMLDivElement>(null);
   const [shelfIndex, setShelfIndex] = useState(0);
   const [shelfPageSize, setShelfPageSize] = useState(1);
   const [faqIndex, setFaqIndex] = useState(0);
@@ -184,6 +183,14 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
     }
   }
 
+  function showMembershipDetails(event: MouseEvent<HTMLAnchorElement>) {
+    // Keep the standard section anchor on desktop; on mobile, land at the price card.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !window.matchMedia("(max-width:820px)").matches || !membershipCardRef.current) return;
+    event.preventDefault();
+    window.history.pushState(null, "", "#membership");
+    membershipCardRef.current.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion:reduce)").matches?"instant":"smooth"});
+  }
+
   function scrollShelf(direction: -1 | 1) {
     const shelf = shelfRef.current;
     const firstCard = shelf?.querySelector<HTMLElement>(".shelf-card");
@@ -210,7 +217,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
           <p className="eyebrow"><Sparkles size={14} /> The membership for graded Pokémon collectors.</p>
           <h1>Collect more.<br /><em>Spend less.</em></h1>
           <p className="hero-lede">Buy graded Pokémon cards below market prices. Trade eligible slabs for up to 100% of fair market value in club credit. Unlock exclusive drops and member benefits.</p>
-          <div className="hero-actions"><Link className="button" href="/shop">Explore member deals <ArrowRight size={16} /></Link><a className="text-button" href="#how">How membership works <ArrowRight size={15} /></a></div>
+          <div className="hero-actions"><Link className="button" href="/shop">Explore member deals <ArrowRight size={16} /></Link><a className="text-button" href="#membership" onClick={showMembershipDetails}>See membership details <ArrowRight size={15} /></a></div>
           <p className="hero-membership-note"><MembershipPrice/> {annualMembership.amount<annualMembership.regularAmount?"first year":"/year"} founding membership · Card purchases sold separately</p>
         </div>
 
@@ -231,39 +238,6 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
           <div className={shelfStyles.carousel} ref={shelfRef} onScroll={syncShelfIndex}>
             {shelfCards.map(card=><LaunchShelfCard key={card.slug} card={card} heading="h3"/>)}
           </div>
-        </div>
-      </section>
-
-      <section className="section-shell how-section" id="how">
-        <div className="section-heading">
-          <p className="eyebrow">The model</p>
-          <h2>Better buys.<br /><em>Better trades.</em></h2>
-        </div>
-        <div className="benefit-grid">
-          <article className="benefit-card dark-card">
-            <span className="card-number">01</span>
-            <div className="benefit-icon"><Gem /></div>
-            <div className="benefit-graphic buy-graphic" aria-hidden="true">
-              <div className="graphic-slab graphic-slab-back"><span /></div>
-              <div className="graphic-slab graphic-slab-front"><span>✦</span></div>
-              <div className="price-ticket"><small>RETAIL</small><s>$172</s><b>$148</b><span>MEMBER</span></div>
-            </div>
-            <h3>Member pricing<br />below retail</h3>
-            <p>Shop a curated selection of graded Pokémon cards at prices built for our members, not traditional retail markups.</p>
-            <Link className="text-button" href="/shop">Shop now <ArrowRight size={15} /></Link>
-          </article>
-          <article className="benefit-card light-card">
-            <span className="card-number">02</span>
-            <div className="benefit-icon"><ArrowDownRight /></div>
-            <div className="benefit-graphic trade-graphic" aria-hidden="true">
-              <div className="graphic-slab trade-slab"><span>09</span></div>
-              <ArrowRight />
-              <div className="credit-coin"><strong>UP TO</strong><b>100%</b><span>CREDIT</span></div>
-            </div>
-            <h3>Trade toward<br />what’s next</h3>
-            <p>Turn eligible graded cards into club credit toward your next find, with select cards qualifying for up to full fair market value.</p>
-            <button className="text-button" type="button" onClick={openTrade}>Submit your trades <ArrowRight size={15} /></button>
-          </article>
         </div>
       </section>
 
@@ -306,7 +280,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
             <h2>One membership.<br /><em>More from every card.</em></h2>
             <p className="section-lede">One annual membership designed to deliver more value across the hobby.</p>
           </div>
-          <div className="price-card">
+          <div className="price-card" ref={membershipCardRef}>
             <div className="price-card-top"><span className="status-pill coral">founding annual price</span><div className="membership-emblem" aria-hidden="true"><i /><b>✦</b></div></div>
             <div className="price"><MembershipPrice large/><span>{annualMembership.amount<annualMembership.regularAmount?"first year":"/ year"}</span></div>
             <p>Member pricing, premium trade-in value, exclusive drops, and member benefits—built around collectors.</p>
