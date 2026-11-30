@@ -10,7 +10,7 @@ export type ValueAssumptions = {
 export const membershipValueDefaults: ValueAssumptions = {
   annualSpend: 1700,
   annualTrades: 2000,
-  purchaseDiscount: 15,
+  purchaseDiscount: 20,
   traditionalTradePercent: 85,
   memberTradePercent: 100,
 };

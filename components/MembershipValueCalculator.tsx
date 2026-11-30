@@ -35,7 +35,6 @@ export default function MembershipValueCalculator(){
  const value=membershipValue({...membershipValueDefaults,annualSpend,annualTrades});
  const trailWidth=(amount:number)=>`${Math.max(0,Math.min(100,amount/value.totalBenefit*100))}%`;
  const sliderStyle=(amount:number)=>({"--range-progress":`${amount/20000*100}%`} as CSSProperties);
- const {purchaseDiscount,traditionalTradePercent,memberTradePercent}=membershipValueDefaults;
  return <section className={`membership-value-section ${styles.section}`} id="membership-value" aria-labelledby="membership-value-title">
   <div className="section-shell">
    <div className="value-heading"><p className="eyebrow">The membership math</p><h2 id="membership-value-title">See how the<br/><em>savings add up.</em></h2></div>
@@ -60,7 +59,7 @@ export default function MembershipValueCalculator(){
      </dl>
     </div>
    </div>
-   <p className={styles.disclosure}>Illustrative comparison using {purchaseDiscount}% purchase savings, qualifying trade-ins at {memberTradePercent}% of market value versus an assumed {traditionalTradePercent}% elsewhere, and a $40 Collect-A-Con general-admission ticket. <span className={styles.disclosureTail}>Actual prices and offers vary. Trade credit is not cash.</span></p>
+   <p className={styles.disclosure}>Illustrative comparison. Actual prices and offer may vary. Trade in credit is not cash.</p>
   </div>
  </section>;
 }
