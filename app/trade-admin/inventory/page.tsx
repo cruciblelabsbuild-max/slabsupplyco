@@ -1,3 +1,4 @@
+import PurchaseLimits from '../../../components/admin/PurchaseLimits';
 import AdminNav from "../../../components/admin/AdminNav";
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
@@ -10,5 +11,5 @@ export const dynamic='force-dynamic';
 export const metadata={title:'Inventory · Slab Supply Co.',robots:{index:false,follow:false}};
 export default async function InventoryPage(){
  const actor=await tradeActor();if(!actor)redirect('/trade-admin');if(!actor.admin)return <main className={styles.adminLogin}><h1>Admin access required.</h1><AdminExit/></main>;
- return <main className={styles.adminShell}><header className={`${styles.adminTop} ${inventoryStyles.pageHeader}`}><div><Link href="/">Slab Supply Co.</Link><h1>Inventory</h1></div><AdminNav/></header><InventoryManager/></main>;
+ return <main className={styles.adminShell}><header className={`${styles.adminTop} ${inventoryStyles.pageHeader}`}><div><Link href="/">Slab Supply Co.</Link><h1>Inventory</h1></div><AdminNav/></header><PurchaseLimits/><InventoryManager/></main>;
 }

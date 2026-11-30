@@ -1,3 +1,4 @@
+import {ensurePurchaseLimits} from "./purchase-limits";
 import {validCheckoutText} from "./checkout-text";
 import {assertGrailPurchase} from './grail-purchase';
 import {affiliateMembershipOffer} from './affiliate-discounts';
@@ -92,6 +93,7 @@ export async function cancelReservation(id:string,userId:string){
  return session.status==="complete"&&session.payment_status==="paid"?"paid":session.status==="expired"?"released":"pending";
 }
 export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"prices"|"creditCents"|"membershipOffer">&{useCredit?:boolean}){
+ await ensurePurchaseLimits();
  await assertGrailPurchase(input.slugs,(await catalogSnapshot()).units,input.userId);
  await ensureCredit();await syncPendingInventory();const db=inventoryDb(),stripe=getStripe();let membershipOffer:Record<string,string>|undefined;
  if(input.membership){

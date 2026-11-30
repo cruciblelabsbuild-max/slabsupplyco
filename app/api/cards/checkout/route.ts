@@ -1,3 +1,4 @@
+import {purchaseLimitMessage} from '../../../../lib/purchase-limit-errors';
 import {assertGrailPurchase} from '../../../../lib/grail-purchase';
 import {clerkClient} from '@clerk/nextjs/server';
 import {randomUUID} from 'node:crypto';
@@ -61,6 +62,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ url }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Card checkout failed", error instanceof Error ? error.message : "Unknown error");
-    return NextResponse.json({ message: error instanceof Error && /grail|already in checkout|has sold|previous checkout|being prepared|membership needs|referral|shipping address|CREDIT_CHANGED|CARD_UNAVAILABLE|previous checkout/.test(error.message)?error.message:"Checkout could not open. Please try again." }, { status: 409 });
+    return NextResponse.json({ message: purchaseLimitMessage(error)||(error instanceof Error && /grail|already in checkout|has sold|previous checkout|being prepared|membership needs|referral|shipping address|CREDIT_CHANGED|CARD_UNAVAILABLE|previous checkout/.test(error.message)?error.message:"Checkout could not open. Please try again.") }, { status: 409 });
   }
 }

@@ -1,3 +1,4 @@
+import {ensurePurchaseLimits} from './purchase-limits';
 import {assertGrailPurchase} from './grail-purchase';
 import {createHash} from 'node:crypto';
 import {catalogSnapshot} from './inventory-catalog';
@@ -12,6 +13,7 @@ export const validCreditOrderId=(value:unknown):value is string=>typeof value===
 export async function creditOrdersForUser(userId:string){await ensureCredit();const rows=await inventoryDb()`SELECT o.order_id,o.snapshot,o.created_at,c.status FROM ssc_credit_orders o JOIN ssc_checkouts c ON c.id=o.checkout_id WHERE o.user_id=${userId} AND c.user_id=${userId} AND c.status IN ('paid','refunded') ORDER BY o.created_at DESC`;return rows.map(r=>({...r.snapshot,status:r.status==='refunded'?'refunded':'paid',id:r.order_id,created:Math.floor(new Date(r.created_at).getTime()/1000)})) as CardOrder[];}
 export async function getCreditOrder(id:string,userId?:string){if(!validCreditOrderId(id))throw Error('Order not found.');await ensureCredit();const rows=userId?await inventoryDb()`SELECT o.*,c.status FROM ssc_credit_orders o JOIN ssc_checkouts c ON c.id=o.checkout_id WHERE o.order_id=${id} AND o.user_id=${userId} AND c.user_id=${userId}`:await inventoryDb()`SELECT o.*,c.status FROM ssc_credit_orders o JOIN ssc_checkouts c ON c.id=o.checkout_id WHERE o.order_id=${id}`;const row=rows[0];if(!row||!['paid','refunded'].includes(row.status))throw Error('Order not found.');return {checkoutId:row.checkout_id,userId:row.user_id,order:{...row.snapshot,status:row.status==='refunded'?'refunded':'paid',id:row.order_id,created:Math.floor(new Date(row.created_at).getTime()/1000)} as CardOrder};}
 export async function payCreditOrder(input:{userId:string;slugs:string[];requestId:string;profile:unknown;name:string;email:string}){
+ await ensurePurchaseLimits();
  if(!/^[a-f0-9-]{36}$/.test(input.requestId))throw Error('Please retry checkout.');
  const address=profileAddress(input.profile);if(!address||address.country!=='US')throw Error('Save a complete US shipping address in your profile before using credit.');
  const selection=(await catalogSnapshot()).units,slugs=checkoutSlugs(input.slugs,selection),totals=bagTotals(slugs,await pricingSnapshot(),selection);
