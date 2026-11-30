@@ -14,7 +14,7 @@ export default function HomeGrailPreview({card,month,startsAt,now}:HomeGrailFeat
  const remaining=countdown(startsAt,new Date(clock));
  const released=Date.parse(clock)>=Date.parse(startsAt);
  return <div className={`grail-visual ${styles.visual}`} aria-label={`This month’s grail: ${card.name}, ${card.grade}`}>
-  <div className={styles.fireAccents} aria-hidden="true"><Flame/><Flame/><Flame/></div>
+  <div className={styles.fireAccents} aria-hidden="true"><Flame/><Flame/><Flame/><Flame/></div>
   <div className={`grail-card grail-card-two ${styles.card}`}><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grade.split(' ')[0]}/></div>
   <div className={styles.details}><div className={styles.detailHeading}><div><span className={styles.month}>{grailMonthLabel(month)}’s drop</span><p>{card.name} · {card.grade}</p></div></div><LaunchCardPrices slug={card.slug} retail={card.retail} member={card.member}/></div>
   <div className={`drop-seal ${styles.countdown}`} role="timer" aria-label={released?'Grail drop is open':`Grail drop in ${remaining.days} days, ${remaining.hours} hours and ${remaining.minutes} minutes`}><span>{released?'THE DROP':'NEXT DROP IN'}</span>{released?<b>NOW OPEN</b>:<><b>{remaining.days}d {remaining.hours}h</b><b>{remaining.minutes}m {remaining.seconds}s</b></>}</div>
