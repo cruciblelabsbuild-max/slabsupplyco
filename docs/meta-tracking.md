@@ -4,7 +4,7 @@ Pixel: Slab Supply Co. Website (`2237922313734815`), owned by the Slab Supply Co
 
 The production website sends explicit PageView, ViewContent, AddToCart and InitiateCheckout events. Payment reporting uses Stripe-verified successful live checkouts plus the paid inventory record. Purchase and membership registration events use stable IDs, a durable queue and the existing billing worker. Stock conflicts, unpaid sessions, mismatched owners and test payments are excluded. Payment processing does not depend on Meta availability. No payment-card fields, account passwords, profile fields or trade uploads are sent to Meta.
 
-Set `META_CONVERSIONS_ACCESS_TOKEN` privately in Vercel Production to enable server delivery. The browser pixel ID is public. `META_PIXEL_ENABLED=false` disables Meta tracking; previews and local development do not load it. Automatic event inference, automatic advanced matching and automatic page/product-detail collection are disabled in Meta.
+Set `META_CONVERSIONS_ACCESS_TOKEN` privately in Vercel Production to enable server delivery. The browser pixel ID is public. `META_PIXEL_ENABLED=false` disables Meta tracking; previews and local development do not load it. Automatic history-state PageViews are disabled so private routes and manual navigation events are not tracked twice. Automatic event inference, automatic advanced matching and automatic page/product-detail collection are disabled in Meta.
 
 ## Ad tags
 

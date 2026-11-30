@@ -15,7 +15,7 @@ export async function POST(request:Request){
   if(cleanAttribution(body.attribution).source==='qa')return new Response(null,{status:204});
   try{if(new URL(request.headers.get('referer')||'').searchParams.get('utm_source')==='qa')return new Response(null,{status:204});}catch{}
   if(/bot|crawler|spider|headless|preview|prerender/i.test(request.headers.get("user-agent")||"")||privacyBlocked(request.headers)||cookiePresent(request.headers.get('cookie')||'',analyticsExclusionCookie)||cookiePresent(request.headers.get('cookie')||'',adsOptOutCookie))return new Response(null,{status:204});
-  const {userId}=await auth();if(userId&&excludedProfile(await(await clerkClient()).users.getUser(userId)))return new Response(null,{status:204});
+  const {userId}=await auth();if(userId&&excludedProfile(await(await clerkClient()).users.getUser(userId)))return new Response(null,{status:204,headers:{'Set-Cookie':`${analyticsExclusionCookie}=1; Path=/; Max-Age=31536000; SameSite=Lax; Secure`}});
   if(body.event==='auth_complete'&&!userId)return new Response(null,{status:204});
   await ensureAnalytics();const db=inventoryDb(),session=String(body.session),event=String(body.event),path=String(body.path),slug=event==="bag_add"?String(body.slug):path.startsWith("/shop/")?(resolveCardAddress((await catalogSnapshot()).units,path.slice(6))?.productSlug||""):"";
   const a=cleanAttribution(body.attribution);

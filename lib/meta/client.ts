@@ -1,5 +1,5 @@
 import {analyticsExclusionCookie,adsOptOutCookie,cookiePresent,metaPageAllowed,metaEventNames,type MetaEvent} from './core';
-type Pixel=((...args:unknown[])=>void)&{callMethod?:(...args:unknown[])=>void;queue:unknown[][];loaded:boolean;version:string;push:Pixel};
+type Pixel=((...args:unknown[])=>void)&{callMethod?:(...args:unknown[])=>void;queue:unknown[][];loaded:boolean;version:string;push:Pixel;disablePushState?:boolean};
 declare global {interface Window {fbq?:Pixel;_fbq?:Pixel;}}
 let configured=false,pixelId='',denied=false;
 const pending:MetaEvent[]=[];
@@ -27,9 +27,11 @@ export function enableMeta(id:string){
  pixelId=id;
  if(!window.fbq){
   const f=((...args:unknown[])=>{if(f.callMethod)f.callMethod(...args);else f.queue.push(args);}) as Pixel;
-  f.queue=[];f.loaded=true;f.version='2.0';f.push=f;window.fbq=f;window._fbq=f;
+  f.disablePushState=true;f.queue=[];f.loaded=true;f.version='2.0';f.push=f;window.fbq=f;window._fbq=f;
   const script=document.createElement('script');script.async=true;script.src='https://connect.facebook.net/en_US/fbevents.js';script.id='ssc-meta-pixel';document.head.appendChild(script);
  }
+ window.fbq.disablePushState=true;
+ // Route changes are counted explicitly after public-path and QA checks.
  // No automatic form-field capture, advanced matching, or inferred events.
  window.fbq('consent','grant');window.fbq('set','autoConfig',false,id);window.fbq('init',id);configured=true;
  for(const event of pending.splice(0))send(event);
