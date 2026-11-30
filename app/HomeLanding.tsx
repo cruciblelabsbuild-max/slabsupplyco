@@ -23,7 +23,7 @@ import {inventoryUnitsFor} from "../lib/member-selection";
 import {useBag} from "../components/club/BagProvider";
 import LaunchShelfCard from "../components/LaunchShelfCard";
 import shelfStyles from "../components/LaunchShelfCard.module.css";
-import TradeJourney from "../components/TradeJourney";
+import HomeTradeSection from "../components/HomeTradeSection";
 import MembershipValueCalculator from "../components/MembershipValueCalculator";
 import { ClubHeader, MobileAccountBar } from "../components/club/ClubShell";
 
@@ -295,39 +295,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
         </div>
       </section>
 
-      <section className="section-shell trade-process" id="trade-ins">
-        <div className="trade-story">
-          <div className="trade-copy">
-            <p className="eyebrow">The trade-in desk</p>
-            <h2>Trade what you have.<br /><em>Collect what you want.</em></h2>
-            <p>Get up to 100% of fair market value in store credit on select eligible graded Pokémon cards.</p>
-            <button className="button" type="button" onClick={openTrade}>Submit your trades <ArrowRight size={16} /></button>
-          </div>
-          <div className="trade-flow" aria-label="Trade approved graded cards for store credit">
-            <div className="trade-flow-orbit" aria-hidden="true" />
-            <div className="flow-item">
-              <div className="flow-slab" aria-hidden="true"><small>SLAB SUPPLY CO.</small><span>09</span></div>
-              <strong>Submit</strong>
-            </div>
-            <ArrowRight className="flow-arrow" aria-hidden="true" />
-            <div className="flow-item">
-              <div className="flow-credit" aria-hidden="true"><small>UP TO</small><b>100%</b><span>CREDIT</span></div>
-              <strong>Credit</strong>
-            </div>
-            <ArrowRight className="flow-arrow" aria-hidden="true" />
-            <div className="flow-item">
-              <div className="flow-slab flow-slab-next" aria-hidden="true"><small>YOUR CHOICE</small><span>✦</span></div>
-              <strong>Your next card</strong>
-            </div>
-          </div>
-        </div>
-        <div className="trade-eligibility">
-          <span>Eligible graders</span>
-          <p>Currently accepting eligible graded Pokémon cards from PSA, CGC, BGS, and select other grading companies.</p>
-        </div>
-        <TradeJourney />
-        <p className="fine-print">All offers depend on eligibility, review, and approval. Store credit is not cash.</p>
-      </section>
+      <HomeTradeSection onRequestQuote={openTrade}/>
 
       <MembershipValueCalculator />
 
