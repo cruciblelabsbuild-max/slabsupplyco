@@ -28,7 +28,7 @@ const principles = [
   {
     number: "04",
     title: <>A fair chance<br />for everyone.</>,
-    body: "The most exciting cards shouldn’t always go to the fastest checkout or the biggest buyer. We want more members to have a chance to find something special.",
+    body: "The most exciting cards shouldn’t always go to the fastest checkout or the biggest buyer. Thoughtful purchase limits help give more members a chance to find something special.",
   },
 ];
 
