@@ -1,0 +1,14 @@
+.letter.letter {
+  grid-template-columns: minmax(0, 690px);
+  justify-content: center;
+  gap: 0;
+}
+
+.principles article {
+  display: flex;
+  flex-direction: column;
+}
+
+.principles h3 {
+  min-height: 2.2em;
+}
