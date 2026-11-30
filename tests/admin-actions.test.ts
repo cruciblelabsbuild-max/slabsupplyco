@@ -26,4 +26,4 @@ test('order action badges exclude automatic label processing, refunded and dispa
  assert.equal(orderNeedsAdminAction({...base,shipping:shipping({status:'delivered',hasLabel:true})}),false);
  assert.equal(orderNeedsAdminAction({...base,shipping:shipping({hasLabel:true}),progress:{packedAt:'now',handedOffAt:'now'}}),false);
 });
-test('all admin sections have stable navigation including referrals and profit comparisons',()=>{assert.equal(new Set(adminSections.map(s=>s.href)).size,8);assert.equal(adminSections.find(s=>s.id==='referrals')?.href,'/trade-admin/referrals');assert.equal(adminSections.find(s=>s.id==='profit')?.href,'/trade-admin/profit');});
+test('all admin sections have stable navigation including referrals and profit comparisons',()=>{assert.equal(new Set(adminSections.map(s=>s.href)).size,9);assert.equal(adminSections.find(s=>s.id==='referrals')?.href,'/trade-admin/referrals');assert.equal(adminSections.find(s=>s.id==='profit')?.href,'/trade-admin/profit');assert.equal(adminSections.find(s=>s.id==='members')?.href,'/trade-admin/members');});

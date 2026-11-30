@@ -1,0 +1,12 @@
+.directory{font:400 13px/1.6 Manrope,sans-serif;color:var(--ink)}
+.toolbar{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin:26px 0}
+.toolbar label{display:block;width:min(100%,420px);font-size:12px;font-weight:700}
+.toolbar input{display:block;margin-top:8px;width:100%;font-size:14px}
+.toolbar button{font-size:12px}
+.tableWrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--white)}
+.tableWrap table{border-collapse:collapse;width:100%;text-align:left;min-width:850px}
+.tableWrap th{padding:16px 18px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;white-space:nowrap}
+.tableWrap td{padding:18px;border-top:1px solid var(--line);font-size:12px;vertical-align:top}
+.tableWrap td:first-child{font-weight:700}.tableWrap a{overflow-wrap:anywhere}.empty{padding:24px;margin:0;color:var(--muted)}
+.more{padding:18px 0;border:0;background:none;color:var(--forest);font:600 12px Manrope,sans-serif;text-decoration:underline;cursor:pointer}
+@media(max-width:600px){.toolbar{align-items:stretch;flex-direction:column}.toolbar button{align-self:flex-start}.toolbar input{font-size:16px}}

@@ -2,7 +2,7 @@ import {availableFeaturedDeal} from './marketing';
 import {memberReferral} from '../referrals';
 import {campaignOccurrence} from './cadence';
 import {getCreditOrder,validCreditOrderId} from "../credit-orders";
-import {matchesStripeMode} from "../stripe-mode";
+import {matchesStripeMode,stripeMode} from "../stripe-mode";
 import {clerkClient} from '@clerk/nextjs/server';
 import {getStripe} from '../stripe';
 import {inventoryDb} from '../inventory-db';
@@ -127,26 +127,35 @@ export async function buildEmailContent(type:EmailType,userId:string,source:Reco
   }
  }else{
   const stripe=deps.stripe();let subscription;
-  if(['membership_confirmed','membership_renewed','membership_payment_failed'].includes(type)){
+  if(['membership_confirmed','admin_member_joined','membership_renewed','membership_payment_failed'].includes(type)){
    const invoice=await stripe.invoices.retrieve(source.invoiceId),sub=invoice.parent?.subscription_details?.subscription;
    if(!matchesStripeMode(invoice)||!sub)skip('Membership invoice unavailable.');
    subscription=await stripe.subscriptions.retrieve(typeof sub==='string'?sub:sub.id);
    if(type==='membership_payment_failed'){
     if(invoice.status!=='open'||invoice.amount_remaining<1||!['active','past_due','unpaid','incomplete'].includes(subscription.status))skip('Payment is no longer outstanding.');data.amountCents=invoice.amount_remaining;
    }else{
-    if(invoice.status!=='paid'||invoice.amount_paid<=0||invoice.billing_reason!==(type==='membership_confirmed'?'subscription_create':'subscription_cycle'))skip('Paid membership invoice not verified.');
+    if(invoice.status!=='paid'||invoice.amount_paid<=0||invoice.billing_reason!==(['membership_confirmed','admin_member_joined'].includes(type)?'subscription_create':'subscription_cycle'))skip('Paid membership invoice not verified.');
     if(subscription.status!=='active')skip('Membership not active.');data.amountCents=invoice.amount_paid;
     // An initial invoice may include cards. Never label its entire total as membership.
-    if(type==='membership_confirmed'){const initial=Number(subscription.metadata.initial_membership_cents);if(Number.isSafeInteger(initial)&&initial>0&&initial<=invoice.amount_paid)data.membershipCents=initial;}
+    if(type==='membership_confirmed'||type==='admin_member_joined'){const initial=Number(subscription.metadata.initial_membership_cents);if(Number.isSafeInteger(initial)&&initial>0&&initial<=invoice.amount_paid)data.membershipCents=initial;}
     else data.membershipCents=invoice.amount_paid;
+   }
+   if(type==='admin_member_joined'){
+    if(stripeMode()!=='live'||!data.membershipCents)skip('Live paid signup required for an internal alert.');
+    const id=typeof subscription.customer==='string'?subscription.customer:subscription.customer.id;
+    const customer=await stripe.customers.retrieve(id);
+    const invoiceCustomer=typeof invoice.customer==='string'?invoice.customer:invoice.customer?.id;
+    if(customer.deleted||!matchesStripeMode(customer)||invoiceCustomer!==customer.id||customer.metadata.clerk_user_id!==userId)skip('Signup customer ownership mismatch.');
+    data.name=customer.name||user.fullName||name;data.memberEmail=email;data.date=date(invoice.status_transitions.paid_at||invoice.created);
    }
   }else{subscription=await stripe.subscriptions.retrieve(source.subscriptionId);const invoices=await stripe.invoices.list({subscription:subscription.id,status:'paid',limit:100});if(!invoices.data.some(i=>i.amount_paid>0))skip('No paid membership to cancel.');}
   if(!matchesStripeMode(subscription))skip('Membership mode mismatch.');
   if(type==='membership_ended'&&subscription.status!=='canceled')skip('Membership has not ended.');
   if(subscription.metadata.clerk_user_id!==userId||subscription.metadata.membership!=='founding-annual')skip('Membership ownership mismatch.');
   const period=membershipPeriod(subscription);if(type==='membership_cancelled'&&!subscription.cancel_at&&!subscription.cancel_at_period_end&&subscription.status!=='canceled')skip('Cancellation reversed.');
-  const end=type==='membership_cancelled'&&subscription.status==='canceled'?subscription.ended_at:period.activeUntil;if(end&&end*1000>Date.now())data.endDate=date(end);if(['membership_confirmed','membership_renewed'].includes(type)&&period.activeUntil)data.endDate=date(period.activeUntil);data.ctaUrl=origin+'/account/profile#membership';
+  const end=type==='membership_cancelled'&&subscription.status==='canceled'?subscription.ended_at:period.activeUntil;if(end&&end*1000>Date.now())data.endDate=date(end);if(['membership_confirmed','admin_member_joined','membership_renewed'].includes(type)&&period.activeUntil)data.endDate=date(period.activeUntil);data.ctaUrl=origin+'/account/profile#membership';
   if(type==='membership_confirmed')data.ctaUrl=origin+'/shop';
  }
+ if(type==='admin_member_joined'){data.ctaUrl=origin+'/trade-admin/members';return {to:process.env.EMAIL_HELLO||'hello@slabsupply.co',data};}
  return {to:email!,data};
 }

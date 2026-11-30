@@ -1,6 +1,7 @@
 import {collectMemberMarketing} from './marketing';
 import {ensureCredit} from "../store-credit";
 import {matchesStripeMode,matchesStripePhase} from "../stripe-mode";
+import {stripeMode} from '../stripe-mode';
 import type Stripe from 'stripe';
 import {createHash} from 'node:crypto';
 import {inventoryDb} from '../inventory-db';
@@ -34,6 +35,10 @@ export function stripeEmailEvent(event:Stripe.Event):{id:string;type:EmailType;u
  return null;
 }
 const originalTypes=new Set<EmailType>(['membership_confirmed','membership_cancelled']);
+export function adminSignupEmail(event:Stripe.Event){
+ const item=stripeEmailEvent(event);
+ return stripeMode()==='live'&&item?.type==='membership_confirmed'?{...item,id:'admin-'+item.id,type:'admin_member_joined' as const}:null;
+}
 export const refundEmailDependencies={stripe:getStripe,db:inventoryDb,charge:orderCharge};
 export async function refundEmailEvent(event:Stripe.Event,deps=refundEmailDependencies){
  if(!matchesStripeMode(event)||!['refund.created','refund.updated'].includes(event.type))return null;
@@ -63,6 +68,8 @@ export async function captureStripeEmail(event:Stripe.Event){
  if(!item&&event.created*1000>=Date.parse(boundary('workflow_v2_started_at')))item=await refundEmailEvent(event);
  if(!item||event.created*1000<Date.parse(boundary(originalTypes.has(item.type)?'started_at':'workflow_v2_started_at'))-1000)return;
  await enqueueEmail(item.id,item.type,item.userId,item.source);
+ const admin=adminSignupEmail(event);
+ if(admin){const start=(await db`SELECT value FROM ssc_email_config WHERE key='admin_member_alerts_started_at'`)[0]?.value;if(start&&event.created*1000>=Date.parse(start)-1000)await enqueueEmail(admin.id,admin.type,admin.userId,admin.source);}
 }
 /** New notices start at deployment, without backfilling historical member activity. */
 export function workflowEmailQueries(start:string){const db=inventoryDb();return [
