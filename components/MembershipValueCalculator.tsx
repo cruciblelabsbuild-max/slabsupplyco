@@ -1,8 +1,7 @@
 "use client";
 
-import {membershipPromotionActive} from "../lib/membership-plan";
 import {useRef,useState,type CSSProperties,type KeyboardEvent} from "react";
-import {membershipValue,membershipValueDefaults} from "../lib/membership-value";
+import {membershipValueFromMonthly,membershipValueDefaults} from "../lib/membership-value";
 import styles from "./membership-value.module.css";
 
 const money=(cents:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:cents%100?2:0}).format(cents/100);
@@ -30,9 +29,9 @@ function DollarAmount({label,value,onChange}:{label:string;value:number;onChange
 }
 
 export default function MembershipValueCalculator(){
- const [annualSpend,setAnnualSpend]=useState(membershipValueDefaults.annualSpend);
- const [annualTrades,setAnnualTrades]=useState(membershipValueDefaults.annualTrades);
- const value=membershipValue({...membershipValueDefaults,annualSpend,annualTrades});
+ const [monthlySpend,setMonthlySpend]=useState(membershipValueDefaults.annualSpend/12);
+ const [monthlyTrades,setMonthlyTrades]=useState(membershipValueDefaults.annualTrades/12);
+ const value=membershipValueFromMonthly(monthlySpend,monthlyTrades);
  const trailWidth=(amount:number)=>`${Math.max(0,Math.min(100,amount/value.totalBenefit*100))}%`;
  const sliderStyle=(amount:number)=>({"--range-progress":`${amount/20000*100}%`} as CSSProperties);
  return <section className={`membership-value-section ${styles.section}`} id="membership-value" aria-labelledby="membership-value-title">
@@ -41,17 +40,17 @@ export default function MembershipValueCalculator(){
    <div className={styles.calculator}>
     <div className={styles.inputs}>
      <div className={styles.range}>
-      <div className={styles.rangeHeading}><label htmlFor="annual-spend">Annual card spending</label><DollarAmount label="Annual card spending amount" value={annualSpend} onChange={setAnnualSpend}/></div>
-      <input id="annual-spend" style={sliderStyle(annualSpend)} type="range" min="0" max="20000" step="0.01" value={annualSpend} onKeyDown={event=>adjustRange(event,annualSpend,setAnnualSpend)} aria-valuetext={money(annualSpend*100)} onChange={event=>setAnnualSpend(Math.round(Number(event.target.value)/50)*50)}/>
+      <div className={styles.rangeHeading}><label htmlFor="monthly-spend">Monthly card spending</label><DollarAmount label="Monthly card spending amount" value={monthlySpend} onChange={setMonthlySpend}/></div>
+      <input id="monthly-spend" style={sliderStyle(monthlySpend)} type="range" min="0" max="20000" step="0.01" value={monthlySpend} onKeyDown={event=>adjustRange(event,monthlySpend,setMonthlySpend)} aria-valuetext={money(monthlySpend*100)} onChange={event=>setMonthlySpend(Math.round(Number(event.target.value)/50)*50)}/>
      </div>
      <div className={styles.range}>
-      <div className={styles.rangeHeading}><label htmlFor="annual-trades">Annual trade-in value</label><DollarAmount label="Annual trade-in amount" value={annualTrades} onChange={setAnnualTrades}/></div>
-      <input id="annual-trades" style={sliderStyle(annualTrades)} type="range" min="0" max="20000" step="0.01" value={annualTrades} onKeyDown={event=>adjustRange(event,annualTrades,setAnnualTrades)} aria-valuetext={money(annualTrades*100)} onChange={event=>setAnnualTrades(Math.round(Number(event.target.value)/50)*50)}/>
+      <div className={styles.rangeHeading}><label htmlFor="monthly-trades">Average monthly trade-in value</label><DollarAmount label="Average monthly trade-in amount" value={monthlyTrades} onChange={setMonthlyTrades}/></div>
+      <input id="monthly-trades" style={sliderStyle(monthlyTrades)} type="range" min="0" max="20000" step="0.01" value={monthlyTrades} onKeyDown={event=>adjustRange(event,monthlyTrades,setMonthlyTrades)} aria-valuetext={money(monthlyTrades*100)} onChange={event=>setMonthlyTrades(Math.round(Number(event.target.value)/50)*50)}/>
      </div>
     </div>
     <div className={styles.result} aria-live="polite" aria-atomic="true">
      <strong className={styles.benefit}>{money(value.netBenefit)}</strong>
-     <p className={styles.afterFee}>{membershipPromotionActive()?"First year value, after membership fees":"After membership fees"}</p>
+     <p className={styles.afterFee}>Estimated first-year value after membership</p>
      <dl className={styles.breakdown}>
       <div className={styles.trailRow}><dt>Buy for less</dt><dd>+{money(value.purchaseSavings)}</dd><dd className={styles.trail} aria-hidden="true"><span style={{width:trailWidth(value.purchaseSavings)}}/></dd></div>
       <div className={styles.trailRow}><dt>Trade for more</dt><dd>+{money(value.additionalCredit)}</dd><dd className={styles.trail} aria-hidden="true"><span style={{width:trailWidth(value.additionalCredit)}}/></dd></div>

@@ -8,8 +8,8 @@ export type ValueAssumptions = {
 };
 
 export const membershipValueDefaults: ValueAssumptions = {
-  annualSpend: 1700,
-  annualTrades: 2000,
+  annualSpend: 65 * 12,
+  annualTrades: 65 * 12,
   purchaseDiscount: 20,
   traditionalTradePercent: 85,
   memberTradePercent: 100,
@@ -29,4 +29,9 @@ export function membershipValue(input: ValueAssumptions) {
   const totalBenefit = purchaseSavings + additionalCredit + memberBenefits;
   const membershipFee = annualMembership.amountCents;
   return { retailPurchases, memberPurchases: retailPurchases - purchaseSavings, purchaseSavings, traditionalCredit, memberCredit, additionalCredit, memberBenefits, totalBenefit, membershipFee, netBenefit: totalBenefit - membershipFee };
+}
+
+/** Monthly dollar inputs feed the same annual comparison, with one annual fee. */
+export function membershipValueFromMonthly(monthlySpend:number,monthlyTrades:number) {
+  return membershipValue({...membershipValueDefaults,annualSpend:monthlySpend*12,annualTrades:monthlyTrades*12});
 }
