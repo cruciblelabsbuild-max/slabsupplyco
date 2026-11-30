@@ -3,6 +3,8 @@ import { ArrowRight } from "lucide-react";
 import { ClubHeader,ClubFooter } from "../../components/club/ClubShell";
 import FounderSignoff from '../../components/FounderSignoff';
 import styles from './promise.module.css';
+import letterStyles from '../../components/grails/grail-discovery.module.css';
+import Logo from '../Logo';
 
 export const metadata: Metadata = {
   title: "The Slab Supply Co. Promise",
@@ -61,16 +63,20 @@ export default function PromisePage() {
     </section>
 
     <section className={`promise-letter section-shell ${styles.letter}`}>
-      <div className="promise-letter-copy">
-        <span className="promise-letter-kicker">Why We Started</span>
+      <article className={styles.paper} aria-labelledby="founder-letter-title">
+        <header className={`${letterStyles.letterhead} ${styles.letterhead}`}><Logo/><span className={styles.eyebrow}>From the Founders</span></header>
+        <h2 id="founder-letter-title" className={styles.letterTitle}>Why we started.</h2>
+        <p className={letterStyles.salutation}>Dear fellow collectors,</p>
+        <div className={letterStyles.narrative}>
         <p>There’s something special about collecting. Finding a card you’ve been searching for, rediscovering a childhood favorite, or finally adding that one piece you’ve always wanted to your collection.</p>
         <p>We started Slab Supply Co. because we wanted more of those moments.</p>
         <p>Somewhere along the way, collecting became more complicated and more expensive than we felt it needed to be. We wondered what it would look like if we built something around collectors instead.</p>
         <p>A membership where great cards come at better prices, the cards you already own can help you find your next favorite, and exceptional finds are within reach of more people.</p>
         <p>That’s the membership we’re building. It’s the one we’d want to join ourselves.</p>
         <p><strong>We’re here to make collecting more rewarding, for all of us.</strong></p>
-        <div className="promise-founder-signoff"><FounderSignoff/></div>
-      </div>
+        </div>
+        <footer className={letterStyles.letterFooter}><div><span className={letterStyles.greeting}>Happy collecting,</span><FounderSignoff/></div></footer>
+      </article>
     </section>
 
     <section className="promise-page-close">

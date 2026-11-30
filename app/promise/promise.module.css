@@ -1,5 +1,5 @@
 .letter.letter {
-  grid-template-columns: minmax(0, 690px);
+  grid-template-columns: minmax(0, 820px);
   justify-content: center;
   gap: 0;
 }
@@ -11,4 +11,36 @@
 
 .principles h3 {
   min-height: 2.2em;
+}
+
+.paper {
+  min-width: 0;
+  padding: 44px 56px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffdf8;
+  box-shadow: 0 14px 40px rgba(38, 37, 61, .045);
+}
+
+.letterhead .eyebrow {
+  color: var(--coral);
+  font: 700 9px/1.6 Manrope, sans-serif;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.letterTitle {
+  margin: 32px 0 38px;
+  color: var(--forest);
+  font: 500 clamp(32px, 4vw, 44px)/1.15 "Fraunces", serif;
+  letter-spacing: -.035em;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .paper { padding: 26px 22px; }
+  .letterhead { gap: 14px; }
+  .letterhead :global(.brand) { max-width: 145px; }
+  .letterhead .eyebrow { max-width: 95px; font-size: 8px; }
+  .letterTitle { margin: 28px 0 30px; }
 }
