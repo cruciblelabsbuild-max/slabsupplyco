@@ -76,13 +76,20 @@
 /* The doubled tracks loop continuously; individual symbols drift independently. */
 .typeBackdrop{position:absolute;z-index:0;inset:-32px -16px;overflow:hidden;pointer-events:none;opacity:.55;transition:opacity .65s ease;contain:paint}.feature[data-phase=closed] .typeBackdrop{opacity:1}.feature[data-phase=closing] .typeBackdrop{opacity:1;transition-delay:1.25s}
 .typeRail{position:absolute;top:9%;left:0;width:200%;display:flex;color:#7c849eb3;transition:top 1.2s ease,bottom 1.2s ease;animation:type-banner 42s linear infinite}.typeRail:nth-child(2){top:auto;bottom:9%;animation-duration:53s;animation-direction:reverse}.typeGroup{flex:0 0 50%;display:flex;align-items:center;justify-content:space-around;gap:24px;padding:20px 24px;box-sizing:border-box}
-.typeRail svg{flex-shrink:0;width:54px;height:54px;stroke-width:1.2;animation:type-float 6.8s ease-in-out infinite alternate}.typeRail:nth-child(2) svg{width:46px;height:46px}.typeRail svg:nth-child(even){animation-duration:8.4s;animation-delay:-3s}.typeRail svg:nth-child(3n){animation-duration:9.7s;animation-delay:-5s}
-.typeRail:nth-child(3){top:40%;animation-duration:47s}.typeRail:nth-child(3) svg{width:42px;height:42px}
+.typeRail .typeSymbol{flex-shrink:0;position:relative;display:block;width:54px;height:54px;stroke-width:1.2;animation:type-float 6.8s ease-in-out infinite alternate}.typeRail:nth-child(2) .typeSymbol{width:46px;height:46px}.typeRail .typeSymbol:nth-child(even){animation-duration:8.4s;animation-delay:-3s}.typeRail .typeSymbol:nth-child(3n){animation-duration:9.7s;animation-delay:-5s}
+.typeRail:nth-child(3){top:40%;animation-duration:47s}.typeRail:nth-child(3) .typeSymbol{width:42px;height:42px}
 .feature:not([data-phase=closed]) .typeRail:first-child{top:-20px}.feature:not([data-phase=closed]) .typeRail:nth-child(2){bottom:-20px}
 @keyframes type-banner{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @keyframes type-float{from{transform:translateY(-5px) rotate(-5deg)}to{transform:translateY(9px) rotate(5deg)}}
-@media(max-width:1000px){.feature[data-phase=closing] .art{transition:none}.typeBackdrop{height:calc(360px / .65 + 64px);max-height:calc(100% + 64px);bottom:auto}.feature[data-phase=open] .typeBackdrop,.feature[data-phase=opening] .typeBackdrop,.feature[data-phase=closing] .typeBackdrop{height:calc(100% + 64px)}.typeGroup{gap:16px;padding-inline:16px}.typeRail svg,.typeRail:nth-child(2) svg{width:36px;height:36px}.typeRail svg:nth-child(2),.typeRail svg:nth-child(5),.typeRail svg:nth-child(8){display:none}.typeRail:nth-child(3){display:none}}
+@media(max-width:1000px){.feature[data-phase=closing] .art{transition:none}.typeBackdrop{height:calc(360px / .65 + 64px);max-height:calc(100% + 64px);bottom:auto}.feature[data-phase=open] .typeBackdrop,.feature[data-phase=opening] .typeBackdrop,.feature[data-phase=closing] .typeBackdrop{height:calc(100% + 64px)}.typeGroup{gap:16px;padding-inline:16px}.typeRail .typeSymbol,.typeRail:nth-child(2) .typeSymbol{width:36px;height:36px}.typeRail .typeSymbol:nth-child(2),.typeRail .typeSymbol:nth-child(5),.typeRail .typeSymbol:nth-child(8){display:none}.typeRail:nth-child(3){display:none}}
 @media(max-width:400px){.actionRow{gap:8px}.resetButton{flex-basis:40px}}
 
 @media(max-width:1000px){.feature[data-phase=closing]{gap:0;transition:gap 1.8s ease}.story[data-closing=true]{animation:letter-fold-away 1.8s cubic-bezier(.22,.61,.36,1) both;overflow:hidden}.story[data-closing=true] .inlineLetter{flex-shrink:0;width:100%}}
 @keyframes letter-fold-away{0%,20%{height:var(--story-height)}100%{height:0}}
+
+/* Keep both glyph layers mounted so the existing banner and drift never restart. */
+.typeSymbol svg { position:absolute;inset:0;width:100%;height:100%;transition:opacity .85s ease; }
+.mixedSymbol { opacity:1; }
+.fireSymbol { opacity:0; }
+.typeBackdrop[data-type=fire] .mixedSymbol { opacity:0; }
+.typeBackdrop[data-type=fire] .fireSymbol { opacity:1; }

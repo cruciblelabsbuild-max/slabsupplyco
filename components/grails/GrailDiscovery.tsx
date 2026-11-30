@@ -12,6 +12,7 @@ import {grailDateLabel,grailMonthLabel,grailCardState} from '../../lib/grail-pre
 import type {GrailDrop} from '../../lib/grail-data';
 import styles from './grail-discovery.module.css';
 const typeColors=new Map<LucideIcon,string>([[Leaf,'#86a082b3'],[Flame,'#dc826cb3'],[Droplets,'#729db6b3'],[Zap,'#bda052b3'],[Moon,'#9b83afb3'],[Snowflake,'#80a9adb3'],[Feather,'#9393adb3'],[Mountain,'#b2997ab3']]);
+const fireColors=['#dc826cb3','#bc6255b3','#dc9a69b3','#ca735ab3'];
 const typePatterns=[[Leaf,Flame,Droplets,Zap,Moon,Snowflake,Feather,Mountain],[Moon,Zap,Snowflake,Leaf,Droplets,Flame,Mountain,Feather],[Droplets,Mountain,Feather,Flame,Snowflake,Moon,Zap,Leaf]];
 type Props={drop:GrailDrop|null;now:string;active:boolean;seen:string[];unavailable?:boolean;intro?:ReactNode};
 export default function GrailDiscovery({drop,now,active,unavailable,intro}:Props){
@@ -53,7 +54,7 @@ export default function GrailDiscovery({drop,now,active,unavailable,intro}:Props
   <div className={styles.discovery}>
   {unavailable?<p className={styles.notice} role="status">Release details couldn’t load. Please refresh to try again.</p>:card?<>
    <div className={styles.feature} data-phase={phase} data-revealed={revealed} aria-busy={phase==='opening'||phase==='closing'}>
-    <div className={styles.typeBackdrop} aria-hidden="true">{typePatterns.map((icons,row)=><div className={styles.typeRail} key={row}>{[0,1].map(copy=><div className={styles.typeGroup} key={copy}>{icons.map((Icon,i)=><Icon key={i} style={{color:typeColors.get(Icon)}} size={40} strokeWidth={1.2}/>)}</div>)}</div>)}</div>
+    <div className={styles.typeBackdrop} data-type={revealed&&/charizard/i.test(card.name)?"fire":"mixed"} aria-hidden="true">{typePatterns.map((icons,row)=><div className={styles.typeRail} key={row}>{[0,1].map(copy=><div className={styles.typeGroup} key={copy}>{icons.map((Icon,i)=><span className={styles.typeSymbol} key={i}><Icon className={styles.mixedSymbol} style={{color:typeColors.get(Icon)}} size={40} strokeWidth={1.2}/><Flame className={styles.fireSymbol} style={{color:fireColors[(i+row)%fireColors.length]}} size={40} strokeWidth={1.2}/></span>)}</div>)}</div>)}</div>
     <div className={styles.art} data-phase={phase==='closing'?'closing':revealed?'open':phase}>
      <button type="button" className={styles.card} onClick={reset} disabled={!revealed} aria-label="Close grail reveal" aria-hidden={!revealed}><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grade.split(' ')[0]} eager/></button>
      {!revealed&&<button ref={revealButton} type="button" className={styles.revealButton} onClick={reveal} disabled={phase==='opening'||phase==='closing'} aria-label={`Discover ${grailMonthLabel(release.month)}’s grail`}>
