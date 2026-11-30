@@ -289,6 +289,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
             <p className="eyebrow">Monthly grail drops</p>
             <h2>The cards you watch for.<br /><em>At member pricing.</em></h2>
             <p>Once a month, members get first access to a curated drop of standout graded Pokémon cards—vintage icons, scarce promos, and modern grails—all at member pricing.</p>
+            <a className="button button-light" href="/join">Get access <ArrowRight size={16}/></a>
           </div>
           {homeGrail&&<HomeGrailPreview {...homeGrail}/>}
         </div>

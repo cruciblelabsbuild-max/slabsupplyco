@@ -16,17 +16,15 @@
  .details dl>div:first-child dd { font-size: 15px; }
 }
 
-.detailHeading { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:16px; }
+.detailHeading { text-align:center; margin-bottom:16px; }
 .detailHeading p { margin:6px 0 0; }
 .month { color:var(--coral);font:700 10px/1.5 Manrope,sans-serif;letter-spacing:.1em;text-transform:uppercase; }
-.details dl { max-width:420px; }
-.detailHeading>a { flex-shrink:0; }
+.details dl { max-width:420px; margin-inline:auto; }
 .countdown.countdown { top:170px; bottom:auto; right:0; }
 @media(max-width:560px) {
- .detailHeading { gap:12px; margin-bottom:12px; }
+ .detailHeading { margin-bottom:12px; }
  .detailHeading p { margin:5px 0 0; }
  .month { font-size:9px; }
- .detailHeading>a { padding-inline:12px; min-height:42px; font-size:10px; gap:7px; }
  .card.card { top:56px; }
  .countdown.countdown { top:120px;right:3%; }
 }
