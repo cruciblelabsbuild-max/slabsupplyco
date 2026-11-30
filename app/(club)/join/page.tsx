@@ -43,9 +43,9 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
     </div>
     <ul className={styles.benefits} aria-label="Included with membership">
       <li><Check size={16}/><span>Below-retail member prices</span></li>
-      <li><Check size={16}/><span>Up to 100% of fair market value in store credit<small>On qualifying trades.</small></span></li>
+      <li><Check size={16}/><span>Up to 100% of fair market value in store credit</span></li>
       <li><Check size={16}/><span>Monthly grail drops on the 15th</span></li>
-      <li><Check size={16}/><span>One Collect-A-Con general-admission ticket<small>Per membership year, subject to availability.</small></span></li>
+      <li><Check size={16}/><span>Select member perks, including one Collect-A-Con GA ticket per membership year</span></li>
     </ul>
   </section>;
 }
