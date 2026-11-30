@@ -235,9 +235,9 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
 
       <section className={`principle-strip ${homeMembershipStyles.benefitStrip}`} aria-label="Membership benefits">
         <div className={homeMembershipStyles.desktopBenefits}>
-        <span>BELOW-RETAIL MEMBER PRICING</span><i>✦</i><span>UP TO FULL VALUE IN TRADE CREDIT</span><i>✦</i><span>EXCLUSIVE MONTHLY GRAIL DROPS + MEMBER BENEFITS</span>
+        <span>BELOW-RETAIL MEMBER PRICING</span><i>✦</i><span>UP TO FULL VALUE IN TRADE CREDIT</span><i>✦</i><span>EXCLUSIVE MONTHLY GRAIL DROPS</span><i>✦</i><span>ANNUAL MEMBER BENEFITS</span>
         </div>
-        <div className={homeMembershipStyles.mobileBenefits}><span>Below retail member prices</span><span>Up to 100% trade-in credit</span><span>Monthly grail drops</span><span>Annual member perks</span></div>
+        <div className={homeMembershipStyles.mobileBenefits}><span>Below retail member prices</span><span>Up to 100% trade-in credit</span><span>Monthly grail drops</span><span>Annual member benefits</span></div>
       </section>
 
       <section className="shelf-section" id="sample-shelf">
