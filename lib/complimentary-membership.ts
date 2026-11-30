@@ -1,4 +1,12 @@
-/** Only verified Google identities can redeem server-managed complimentary access. */
+export type ComplimentaryIdentity={id:string;primaryEmailAddressId:string|null;emailAddresses:{id:string;emailAddress:string;verification:{status:string}|null}[];externalAccounts:{provider:string;emailAddress:string}[]};
+export function verifiedPrimaryEmail(user:Pick<ComplimentaryIdentity,'primaryEmailAddressId'|'emailAddresses'>){
+ return user.emailAddresses.find(e=>e.id===user.primaryEmailAddressId&&e.verification?.status==='verified')?.emailAddress.toLowerCase()||null;
+}
+export function canRedeemComplimentaryGrant(user:ComplimentaryIdentity,grant:{clerk_user_id:string|null},email:string){
+ if(verifiedPrimaryEmail(user)!==email.toLowerCase())return false;
+ return grant.clerk_user_id!==null?grant.clerk_user_id===user.id:verifiedGoogleEmail(user)===email.toLowerCase();
+}
+/** Legacy email grants require Google; new grants can be bound to one authenticated account. */
 export function verifiedGoogleEmail(user:{primaryEmailAddressId:string|null;emailAddresses:{id:string;emailAddress:string;verification:{status:string}|null}[];externalAccounts:{provider:string;emailAddress:string}[]}){
  const primary=user.emailAddresses.find(e=>e.id===user.primaryEmailAddressId&&e.verification?.status==='verified');
  if(!primary||!user.externalAccounts.some(a=>a.provider==='oauth_google'&&a.emailAddress.toLowerCase()===primary.emailAddress.toLowerCase()))return null;

@@ -1,5 +1,5 @@
 import {matchesStripeMode,stripeSecret,stripeCustomerField} from "./stripe-mode";
-import {verifiedGoogleEmail,complimentaryPeriod} from "./complimentary-membership";
+import {verifiedPrimaryEmail,canRedeemComplimentaryGrant,complimentaryPeriod} from "./complimentary-membership";
 import {complimentaryGrant} from "./complimentary-membership-store";
 import {cache} from "react";
 import { clerkClient } from "@clerk/nextjs/server";
@@ -13,10 +13,10 @@ export const membershipForUser=cache(async function membershipForUser(userId: st
   if (!/^user_[a-zA-Z0-9]+$/.test(userId)) return { state: "unavailable" };
   try {
     const user = await (await clerkClient()).users.getUser(userId);
-    const email=verifiedGoogleEmail(user);
+    const email=verifiedPrimaryEmail(user);
     if(email){
       const grant=await complimentaryGrant(email);
-      if(grant)return complimentaryPeriod(userId,grant.granted_at);
+      if(grant&&canRedeemComplimentaryGrant(user,grant,email))return complimentaryPeriod(userId,grant.granted_at);
     }
     stripeSecret();
     const stripe=getStripe();
