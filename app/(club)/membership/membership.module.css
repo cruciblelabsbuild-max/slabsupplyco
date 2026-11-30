@@ -15,3 +15,8 @@
   color: var(--sage);
   white-space: normal;
 }
+
+.benefitsSection :global(.club-benefits) { grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 60px; }
+.passPrice { display:grid;gap:7px; }
+.passRenewal { color:var(--sage);text-align:right;font:400 10px/1.5 Manrope,sans-serif; }
+@media(max-width:560px) { .benefitsSection :global(.club-benefits) { grid-template-columns:1fr;gap:28px; } }

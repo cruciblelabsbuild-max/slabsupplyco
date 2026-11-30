@@ -276,9 +276,9 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
       <section className="membership-section" id="membership">
         <div className="section-shell membership-layout">
           <div className="membership-copy">
-            <p className="eyebrow">Slab Supply Co. · Founding membership</p>
-            <h2>One membership.<br /><em>More from every card.</em></h2>
-            <p className="section-lede">One annual membership designed to deliver more value across the hobby.</p>
+            <p className="eyebrow">Membership details</p>
+            <h2>What you get<br /><em>as a member.</em></h2>
+            <p className="section-lede">We built the membership we’d want as collectors, with cards we’d keep, prices we’d be happy to pay, and perks we’d actually use.</p>
           </div>
           <div className="price-card" ref={membershipCardRef}>
             <div className="price-card-top"><span className="status-pill coral">founding annual price</span><div className="membership-emblem" aria-hidden="true"><i /><b>✦</b></div></div>
