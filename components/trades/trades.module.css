@@ -33,3 +33,63 @@
 
 .detailValue{display:flex;flex-direction:column;gap:7px;margin:20px 0 7px}.detailValue>span{display:block;margin:0;color:var(--ink);font:550 12px/1.5 Manrope,sans-serif;letter-spacing:0}.detailValue>strong{display:block;font:inherit;font-weight:400;line-height:1.15;font-variant-numeric:tabular-nums}
 @media(max-width:650px){.adminTop{align-items:flex-start;flex-direction:column;gap:18px}.adminTop nav{flex-wrap:wrap}.adminTop nav a{white-space:nowrap}}
+
+/* Member trade tabs only; admin tools and workflow controls retain their styles. */
+.experience .intro:not([data-detail=true]){margin-bottom:14px}
+.experience .intro:not([data-detail=true]) h1{margin:16px 0 14px}
+.experience .tabs{margin-bottom:20px}
+.newTradeLayout:has(.sentTransition){grid-template-columns:minmax(0,1fr)}
+.newTradeLayout:has(.sentTransition) .nextSteps{display:none}
+.newTradeLayout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px;align-items:start}
+.experience .newTradeLayout .submission{max-width:none;min-width:0;padding:26px}
+.experience .dropzone{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;min-height:120px;padding:20px;text-align:left}
+.experience .dropzone .uploadCopy{display:flex;flex-direction:column;gap:5px;min-width:0}
+.uploadCopy strong{color:var(--ink);font:500 13px/1.6 Manrope,sans-serif}
+.uploadCopy>span{color:var(--muted);font:400 10px/1.7 Manrope,sans-serif}
+.experience .dropzone .chooseFiles{min-height:40px;padding:0 14px;border:1px solid var(--forest);border-radius:5px;margin:0;background:transparent;color:var(--forest);font:700 11px/1.5 Manrope,sans-serif;white-space:nowrap}
+.experience .dropzone:hover .chooseFiles{background:var(--forest);color:var(--white)}
+.experience .description{margin:20px 0 16px}
+.experience .description .descriptionHint{display:block;font:400 11px/1.7 Manrope,sans-serif;color:var(--muted);margin:5px 0 0}
+.nextSteps{padding:25px 24px;border:1px solid var(--line);border-radius:8px;background:var(--white)}
+.nextSteps h2{font:600 14px/1.5 Manrope,sans-serif;margin:0 0 20px;letter-spacing:-.02em}
+.nextSteps ol{list-style:none;margin:0;padding:0}
+.nextSteps li+li{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+.nextSteps strong{font:600 12px/1.6 Manrope,sans-serif}
+.nextSteps p{font:400 12px/1.75 Manrope,sans-serif;color:var(--muted);margin:5px 0 0}
+.experience .tradeList{max-width:none}
+.experience .empty{display:flex;align-items:center;justify-content:space-between;gap:28px;padding:28px;border:1px solid var(--line);border-radius:8px;background:var(--white)}
+.experience .empty h2{font:500 30px/1.2 Fraunces,serif;margin:0 0 10px;letter-spacing:-.03em}
+.experience .empty p{font:400 13px/1.75 Manrope,sans-serif;margin:0;color:var(--muted)}
+.emptyCopy{min-width:0}
+.experience .empty>button{flex-shrink:0}
+.experience .tradeCard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px}
+.tradeSummary{display:flex;align-items:center;gap:18px;min-width:0}
+.tradeSummary>img{width:45px;height:60px;object-fit:contain;flex-shrink:0}
+.tradeSummary>div{min-width:0}
+.experience .tradeCard .listStatus{font-weight:600!important;font-size:12px!important}
+.experience .tradeCard h3{font-size:14px;margin:10px 0 7px}
+.experience .tradeCard .reference{font-size:10px;margin:0}
+.experience .nextAction{font:700 12px/1.5 Manrope,sans-serif;background:var(--forest);color:var(--white);border:1px solid var(--forest);border-radius:5px;min-height:40px;padding:9px 14px;margin-top:8px;white-space:normal}
+.experience .tradeCard:hover .nextAction{background:var(--forest-deep);color:var(--white)}
+@media(max-width:1000px){.newTradeLayout{grid-template-columns:minmax(0,1fr) 245px;gap:18px}.experience .dropzone{grid-template-columns:minmax(0,1fr) auto}.experience .dropzone>svg{display:none}}
+@media(max-width:820px){.newTradeLayout{grid-template-columns:minmax(0,1fr)}.nextSteps{padding:22px 24px}.nextSteps ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.nextSteps li+li{border:0;padding:0;margin:0}}
+@media(max-width:600px){
+ .experience .intro:not([data-detail=true]){margin-bottom:10px}
+ .experience .intro:not([data-detail=true]) h1{margin:14px 0 12px}
+ .experience .tabs{margin-bottom:18px}
+ .experience .newTradeLayout .submission{padding:21px 18px}
+ .experience .dropzone{display:flex!important;flex-direction:column;align-items:center;gap:12px;min-height:140px;padding:18px 14px;text-align:center}
+ .experience .dropzone .uploadCopy{align-items:center;max-width:none;gap:5px}
+ .uploadCopy strong{font-size:13px}
+ .experience .dropzone .chooseFiles{max-width:none}
+ .nextSteps{padding:22px 18px}
+ .nextSteps ol{display:block}
+ .nextSteps li+li{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+ .experience .empty{flex-direction:column;align-items:flex-start;gap:20px;padding:24px 20px}
+ .experience .empty h2{font-size:27px}
+ .experience .tradeCard{grid-template-columns:minmax(0,1fr);gap:16px}
+ .experience .tradeCard>.tradeSummary{max-width:none}
+ .experience .cardValue{width:auto;margin:0;flex-direction:column;align-items:flex-start;gap:5px}
+ .experience .nextAction{width:auto;margin:6px 0 0}
+ .experience .detail .actions{align-items:flex-start;flex-direction:column}
+}
