@@ -42,7 +42,7 @@
 .newTradeLayout:has(.sentTransition) .nextSteps{display:none}
 .newTradeLayout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr);gap:24px;align-items:start}
 .experience .newTradeLayout .submission{max-width:none;min-width:0;padding:26px}
-.experience .dropzone{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;min-height:120px;padding:20px;text-align:left}
+.experience .dropzone{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;min-height:96px;padding:16px 20px;text-align:left}
 .experience .dropzone .uploadCopy{display:flex;flex-direction:column;gap:5px;min-width:0}
 .uploadCopy strong{color:var(--ink);font:500 13px/1.6 Manrope,sans-serif}
 .uploadCopy>span{color:var(--muted);font:400 10px/1.7 Manrope,sans-serif}
@@ -50,12 +50,12 @@
 .experience .dropzone:hover .chooseFiles{background:var(--forest);color:var(--white)}
 .experience .description{margin:20px 0 16px}
 .experience .submission .description textarea{min-height:60px}
-.nextSteps{padding:25px 24px;border:1px solid var(--line);border-radius:8px;background:var(--cream)}
-.nextSteps h2{font:600 18px/1.5 Manrope,sans-serif;margin:0 0 20px;letter-spacing:-.02em}
+.nextSteps{padding:25px 24px;border:1px solid var(--forest-deep);border-radius:8px;background:var(--forest-deep);color:var(--white)}
+.nextSteps h2{color:var(--white);font:600 18px/1.5 Manrope,sans-serif;margin:0 0 20px;letter-spacing:-.02em}
 .nextSteps ol{list-style:none;margin:0;padding:0}
-.nextSteps li+li{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
-.nextSteps strong{font:600 12px/1.6 Manrope,sans-serif}
-.nextSteps p{font:400 12px/1.75 Manrope,sans-serif;color:var(--muted);margin:5px 0 0}
+.nextSteps li+li{border-top:1px solid rgba(255,253,249,.18);padding-top:16px;margin-top:16px}
+.nextSteps strong{color:var(--coral);font:600 12px/1.6 Manrope,sans-serif}
+.nextSteps p{font:400 12px/1.75 Manrope,sans-serif;color:rgba(255,253,249,.85);margin:5px 0 0}
 .experience .tradeList{max-width:none}
 .experience .empty{display:flex;align-items:center;justify-content:space-between;gap:28px;padding:28px;border:1px solid var(--line);border-radius:8px;background:var(--white)}
 .experience .empty h2{font:500 30px/1.2 Fraunces,serif;margin:0 0 10px;letter-spacing:-.03em}
@@ -78,13 +78,13 @@
  .experience .intro:not([data-detail=true]) h1{margin:14px 0 12px}
  .experience .tabs{margin-bottom:18px}
  .experience .newTradeLayout .submission{padding:21px 18px}
- .experience .dropzone{display:flex!important;flex-direction:column;align-items:center;gap:12px;min-height:140px;padding:18px 14px;text-align:center}
+ .experience .dropzone{display:flex!important;flex-direction:column;align-items:center;gap:10px;min-height:112px;padding:12px 14px;text-align:center}
  .experience .dropzone .uploadCopy{align-items:center;max-width:none;gap:5px}
  .uploadCopy strong{font-size:13px}
  .experience .dropzone .chooseFiles{max-width:none}
  .nextSteps{padding:22px 18px}
  .nextSteps ol{display:block}
- .nextSteps li+li{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+ .nextSteps li+li{border-top:1px solid rgba(255,253,249,.18);padding-top:14px;margin-top:14px}
  .experience .empty{flex-direction:column;align-items:flex-start;gap:20px;padding:24px 20px}
  .experience .empty h2{font-size:27px}
  .experience .tradeCard{grid-template-columns:minmax(0,1fr);gap:16px}
