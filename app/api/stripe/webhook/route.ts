@@ -1,3 +1,4 @@
+import {capturePaidCheckout,dispatchConversions} from "../../../../lib/meta/server";
 import {billingEvent} from "../../../../lib/billing-events";
 import {matchesStripeMode,stripeWebhookSecret} from "../../../../lib/stripe-mode";
 import {registerActivation} from "../../../../lib/membership-activation";
@@ -21,11 +22,12 @@ export async function POST(request:Request){
    const session=event.data.object as import("stripe").default.Checkout.Session;
    const verified=await stripe.checkout.sessions.retrieve(session.id,{expand:["subscription"]});
    await reconcileCheckout(verified);
+   try{await capturePaidCheckout(verified);}catch{/* The billing worker independently recovers confirmed conversions. */}
    if(verified.metadata?.clerk_user_id)await registerActivation(verified,verified.metadata.clerk_user_id);
    if(process.env.SHIPPO_AUTOMATION_ENABLED==="true"){try{await queueOrderShipping(verified);}catch{/* Shipping cannot roll back a verified payment or inventory update; the shipping worker retries. */}}
   }
   await billingEvent(event);
-  after(async()=>{try{await captureStripeEmail(event);}catch{/* The durable Stripe event scanner retries independently. */}await dispatchEmails();});
+  after(async()=>{try{await captureStripeEmail(event);}catch{/* The durable Stripe event scanner retries independently. */}await dispatchEmails();try{await dispatchConversions();}catch{/* Durable queue retries independently. */}});
   return NextResponse.json({received:true});
  }catch(error){console.error("Inventory webhook reconciliation failed",error instanceof Error?error.message:"Unknown error");return NextResponse.json({message:"Retry inventory update."},{status:500});}
 }

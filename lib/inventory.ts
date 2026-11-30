@@ -92,7 +92,7 @@ export async function cancelReservation(id:string,userId:string){
  await reconcileCheckout(session);
  return session.status==="complete"&&session.payment_status==="paid"?"paid":session.status==="expired"?"released":"pending";
 }
-export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"prices"|"creditCents"|"membershipOffer">&{useCredit?:boolean}){
+export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"prices"|"creditCents"|"membershipOffer">&{useCredit?:boolean},onCreated?:(session:import("stripe").default.Checkout.Session)=>Promise<void>){
  await ensurePurchaseLimits();
  await assertGrailPurchase(input.slugs,(await catalogSnapshot()).units,input.userId);
  await ensureCredit();await syncPendingInventory();const db=inventoryDb(),stripe=getStripe();let membershipOffer:Record<string,string>|undefined;
@@ -131,5 +131,6 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
  const session=checkout.session_id?await stripe.checkout.sessions.retrieve(checkout.session_id):await stripe.checkout.sessions.create(validCheckoutText(checkout.payload),{idempotencyKey:`bag-${checkout.id}`});
  await reconcileCheckout(session);
  if(session.status!=="open")throw new Error("This checkout has ended. Please refresh your bag.");
+ if(onCreated)await onCreated(session);
  return checkoutUrl(session);
 }

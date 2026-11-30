@@ -1,4 +1,6 @@
 "use client";
+import {trackMeta} from "../../lib/meta/client";
+import {recordUsage} from "../../lib/usage-client";
 import {membershipQuote,type MembershipQuote} from "../../lib/checkout-presentation";
 import {restoreEnrollmentReferral,saveEnrollmentReferral} from '../../lib/enrollment-referral';
 import {bagTotals} from "../../lib/bag";
@@ -65,6 +67,7 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
       const url=new URL(result.url);
       if(url.protocol!=="https:" || url.hostname!=="checkout.stripe.com")throw new Error("Checkout could not open. Please try again.");
       try{sessionStorage.removeItem(consentKey);sessionStorage.removeItem("ssc_join_details");}catch{}
+      trackMeta('InitiateCheckout',{},crypto.randomUUID());
       window.location.assign(url.toString());
     }catch(error){if(request.signal.aborted)return;setError(error instanceof Error ? error.message : "Checkout could not open.");setPending(false);}
   }
@@ -91,6 +94,7 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
   },[intentRestored,signedIn,ready,autoContinue,card,shoppingBag.slugs.length,codeValue,appliedCode?.code]);
   function proceed(){
     if(!accepted || pending || Boolean(codeValue&&!appliedCode))return;
+    recordUsage("signup_start");
     if(signedIn){void checkout(true,appliedCode?.code);return;}
     try{sessionStorage.setItem(consentKey,JSON.stringify({version:enrollmentTermsVersion,at:Date.now()}));}catch{}
     window.history.replaceState(window.history.state,"",enrollmentIdentityUrl(window.location.href,signIn?"sign-in":"sign-up"));

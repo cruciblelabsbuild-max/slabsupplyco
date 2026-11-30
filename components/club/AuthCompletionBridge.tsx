@@ -1,4 +1,5 @@
 "use client";
+import {recordUsage} from "../../lib/usage-client";
 import { useAuth } from "@clerk/nextjs";
 import { useEffect, useRef } from "react";
 // OAuth can activate the browser session while a pre-auth server tree is still
@@ -15,7 +16,7 @@ export default function AuthCompletionBridge({ destination }: { destination: str
       try {
         const token = await getToken({ skipCache: true });
         if (!token) throw new Error("Session is not ready.");
-        if(!canceled)window.location.replace(destination);
+        if(!canceled){recordUsage("auth_complete");window.location.replace(destination);}
       } catch {
         if(canceled)return;
         if (attempt < 2) timer = setTimeout(() => void finish(attempt + 1), 500);

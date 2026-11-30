@@ -1,0 +1,7 @@
+export const analyticsSchema=`CREATE TABLE IF NOT EXISTS ssc_usage_events(id bigserial PRIMARY KEY,session_id uuid NOT NULL,event text NOT NULL,path text NOT NULL,slug text NOT NULL DEFAULT '',bucket timestamptz NOT NULL DEFAULT date_trunc('minute',now()),created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(session_id,event,path,slug,bucket));
+ALTER TABLE ssc_usage_events ADD COLUMN IF NOT EXISTS observed_at timestamptz NOT NULL DEFAULT now();
+CREATE TABLE IF NOT EXISTS ssc_visit_sessions(id uuid PRIMARY KEY,source text NOT NULL,medium text NOT NULL DEFAULT '',campaign text NOT NULL DEFAULT '',ad text NOT NULL DEFAULT '',adset text NOT NULL DEFAULT '',landing text NOT NULL,device text NOT NULL,last_path text NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),last_seen timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS ssc_visit_time ON ssc_visit_sessions(created_at);
+CREATE TABLE IF NOT EXISTS ssc_marketing_checkouts(session_id text PRIMARY KEY,user_id text NOT NULL,visit_id uuid,context jsonb NOT NULL DEFAULT '{}',meta_allowed boolean NOT NULL DEFAULT false,created_at timestamptz NOT NULL DEFAULT now(),paid_at timestamptz);
+CREATE TABLE IF NOT EXISTS ssc_meta_queue(event_id text PRIMARY KEY,event jsonb NOT NULL,status text NOT NULL DEFAULT 'pending',attempts int NOT NULL DEFAULT 0,next_attempt timestamptz NOT NULL DEFAULT now(),lease_until timestamptz,sent_at timestamptz,error text);
+CREATE INDEX IF NOT EXISTS ssc_usage_time ON ssc_usage_events(created_at);`;

@@ -5,14 +5,20 @@ import {publicFormBody,FormRequestError} from "../../../../lib/public-form-reque
 import {validUsage} from "../../../../lib/analytics-core";
 import {ensureAnalytics} from "../../../../lib/analytics-store";
 import {inventoryDb} from "../../../../lib/inventory-db";
+import {cleanAttribution} from '../../../../lib/attribution';
+import {analyticsExclusionCookie,adsOptOutCookie,cookiePresent,privacyBlocked,excludedProfile} from '../../../../lib/meta/core';
 export async function POST(request:Request){
  try{
-  const body=await publicFormBody(request,1600);
+  const body=await publicFormBody(request,3000);
   if(!validUsage(body))return new Response(null,{status:400});
-  if(/bot|crawler|spider|headless|preview|prerender/i.test(request.headers.get("user-agent")||"")||request.headers.get("dnt")==="1")return new Response(null,{status:204});
-  const {userId}=await auth();if(userId&&(await(await clerkClient()).users.getUser(userId)).privateMetadata.tradeAdmin===true)return new Response(null,{status:204});
+  if(/bot|crawler|spider|headless|preview|prerender/i.test(request.headers.get("user-agent")||"")||privacyBlocked(request.headers)||cookiePresent(request.headers.get('cookie')||'',analyticsExclusionCookie)||cookiePresent(request.headers.get('cookie')||'',adsOptOutCookie))return new Response(null,{status:204});
+  const {userId}=await auth();if(userId&&excludedProfile(await(await clerkClient()).users.getUser(userId)))return new Response(null,{status:204});
+  if(body.event==='auth_complete'&&!userId)return new Response(null,{status:204});
   await ensureAnalytics();const db=inventoryDb(),session=String(body.session),event=String(body.event),path=String(body.path),slug=event==="bag_add"?String(body.slug):path.startsWith("/shop/")?(resolveCardAddress((await catalogSnapshot()).units,path.slice(6))?.productSlug||""):"";
-  await db`INSERT INTO ssc_usage_events(session_id,event,path,slug) SELECT ${session}::uuid,${event},${path},${slug} WHERE (SELECT count(*) FROM ssc_usage_events WHERE session_id=${session}::uuid AND created_at>now()-interval '1 hour')<300 ON CONFLICT DO NOTHING`;
+  const a=cleanAttribution(body.attribution);
+  await db`INSERT INTO ssc_visit_sessions(id,source,medium,campaign,ad,adset,landing,device,last_path) VALUES(${session}::uuid,${a.source},${a.medium},${a.campaign},${a.ad},${a.adset},${a.landing},${a.device},${path}) ON CONFLICT(id) DO UPDATE SET last_seen=now(),last_path=excluded.last_path`;
+  if(event==='heartbeat')return new Response(null,{status:204});
+  await db`INSERT INTO ssc_usage_events(session_id,event,path,slug) SELECT ${session}::uuid,${event},${path},${slug} WHERE (SELECT count(*) FROM ssc_usage_events WHERE session_id=${session}::uuid AND created_at>now()-interval '1 hour')<300 ON CONFLICT(session_id,event,path,slug,bucket) DO UPDATE SET observed_at=now()`;
   return new Response(null,{status:204});
  }catch(error){return new Response(null,{status:error instanceof FormRequestError?error.status:503});}
 }

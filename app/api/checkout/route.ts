@@ -1,3 +1,4 @@
+import {observeCheckout} from "../../../lib/meta/server";
 import {validatedReferral} from "../../../lib/referrals";
 import { getMember } from "../../../lib/member-session";
 import { membershipForUser } from "../../../lib/member-subscription";
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
     const referralCode=await validatedReferral(body?.referralCode,member.id);
     const stripe = getStripe();
     const customerId = await billingCustomer(stripe, { id: member.id, email: member.email });
-    const url=await managedCheckout({slugs:[],membership:true,priceId:config.priceId,origin,userId:member.id,customerId,referralCode});
+    const url=await managedCheckout({slugs:[],membership:true,priceId:config.priceId,origin,userId:member.id,customerId,referralCode},session=>observeCheckout(request,session));
     return NextResponse.json({ url }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Test checkout creation failed", error instanceof Error ? error.message : "Unknown error");

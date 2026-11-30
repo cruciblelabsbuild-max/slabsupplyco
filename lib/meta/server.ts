@@ -1,0 +1,65 @@
+import {createHash} from 'node:crypto';
+import type Stripe from 'stripe';
+import {currentUser} from '@clerk/nextjs/server';
+import {inventoryDb} from '../inventory-db';
+import {ensureAnalytics} from '../analytics-store';
+import {visitCookie,visitUuid} from '../attribution';
+import {analyticsExclusionCookie,adsOptOutCookie,cookiePresent,privacyBlocked,excludedProfile,purchaseDetails} from './core';
+import {metaEnabled,metaPixelId} from './config';
+import {getStripe} from '../stripe';
+function cookieValue(header:string,name:string){return header.split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))?.slice(name.length+1)||'';}
+export function matchingContext(headers:Headers){
+ const cookie=headers.get('cookie')||'',fbp=cookieValue(cookie,'_fbp'),fbc=cookieValue(cookie,'_fbc');
+ const valid=(v:string)=>/^fb\.\d+\.\d{10,16}\.[a-zA-Z0-9._-]{1,300}$/.test(v);
+ return {client_user_agent:(headers.get('user-agent')||'').slice(0,500),...(valid(fbp)?{fbp}:{}),...(valid(fbc)?{fbc}:{})};
+}
+/** Observe the verified server-created checkout, never a client-supplied price or payment. */
+export async function observeCheckout(request:Request,session:Stripe.Checkout.Session){
+ try{
+  const cookie=request.headers.get('cookie')||'';
+  if(privacyBlocked(request.headers)||cookiePresent(cookie,analyticsExclusionCookie)||cookiePresent(cookie,adsOptOutCookie))return;
+  const user=await currentUser();if(!user||excludedProfile(user)||session.client_reference_id!==user.id||session.metadata?.clerk_user_id!==user.id)return;
+  const visit=cookieValue(cookie,visitCookie),id=visitUuid.test(visit)?visit:null;
+  await ensureAnalytics();const db=inventoryDb();
+  await db`WITH added AS (INSERT INTO ssc_marketing_checkouts(session_id,user_id,visit_id,context,meta_allowed) VALUES(${session.id},${user.id},${id}::uuid,${JSON.stringify(matchingContext(request.headers))}::jsonb,${metaEnabled()}) ON CONFLICT DO NOTHING RETURNING visit_id) INSERT INTO ssc_usage_events(session_id,event,path) SELECT visit_id,'checkout_start','/checkout' FROM added WHERE visit_id IS NOT NULL ON CONFLICT DO NOTHING`;
+ }catch{/* Measurement cannot prevent checkout or alter its price. */}
+}
+export function conversionEvent(session:Parameters<typeof purchaseDetails>[0],userId:string,context:Record<string,unknown>,now=Date.now()){
+ const details=purchaseDetails(session,userId,now);if(!details||!context.client_user_agent||!context.fbp&&!context.fbc)return null;
+ return {event_name:'Purchase',event_id:createHash('sha256').update('ssc-purchase:'+session.id).digest('hex'),event_time:Math.floor(now/1000),action_source:'website',event_source_url:'https://www.slabsupply.co/checkout',user_data:context,custom_data:{value:details.value,currency:details.currency,content_type:details.content_type}};
+}
+export async function capturePaidCheckout(session:Stripe.Checkout.Session){
+ if(!session.livemode||session.payment_status!=='paid'||session.status!=='complete')return;
+ await ensureAnalytics();const db=inventoryDb();
+ const row=(await db`SELECT m.*,c.status FROM ssc_marketing_checkouts m JOIN ssc_checkouts c ON c.session_id=m.session_id AND c.user_id=m.user_id WHERE m.session_id=${session.id} AND c.status='paid'`)[0];
+ if(!row||!purchaseDetails(session,String(row.user_id)))return;
+ // Paid visits are retained even if advertising matching is unavailable.
+ await db`UPDATE ssc_marketing_checkouts SET paid_at=coalesce(paid_at,now()) WHERE session_id=${session.id}`;
+ if(!row.meta_allowed||!metaEnabled())return;
+ const event=conversionEvent(session,String(row.user_id),row.context);if(!event)return;
+ await db`INSERT INTO ssc_meta_queue(event_id,event) VALUES(${event.event_id},${JSON.stringify(event)}::jsonb) ON CONFLICT DO NOTHING`;
+ if(session.metadata?.membership==='founding-annual'){const registration={...event,event_name:'CompleteRegistration',event_id:event.event_id+'-membership',custom_data:{status:true}};await db`INSERT INTO ssc_meta_queue(event_id,event) VALUES(${registration.event_id},${JSON.stringify(registration)}::jsonb) ON CONFLICT DO NOTHING`;}
+}
+export async function dispatchConversions(){
+ if(!metaEnabled()||!process.env.META_CONVERSIONS_ACCESS_TOKEN)return {sent:0,configured:false};
+ await ensureAnalytics();const db=inventoryDb();
+ const rows=await db`WITH picked AS (SELECT event_id FROM ssc_meta_queue WHERE status IN ('pending','sending') AND next_attempt<=now() AND (lease_until IS NULL OR lease_until<now()) AND attempts<10 ORDER BY next_attempt LIMIT 20 FOR UPDATE SKIP LOCKED) UPDATE ssc_meta_queue q SET status='sending',lease_until=now()+interval '2 minutes',attempts=attempts+1 FROM picked WHERE q.event_id=picked.event_id RETURNING q.event_id,q.event`;
+ let sent=0;
+ for(const row of rows){
+  try{
+   if(Number(row.event.event_time)<Date.now()/1000-6*86400){await db`UPDATE ssc_meta_queue SET status='expired',lease_until=NULL,error='Event expired' WHERE event_id=${row.event_id}`;continue;}
+   const response=await fetch(`https://graph.facebook.com/v24.0/${metaPixelId}/events`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${process.env.META_CONVERSIONS_ACCESS_TOKEN}`},body:JSON.stringify({data:[row.event]}),signal:AbortSignal.timeout(12000)});
+   const result=await response.json() as {events_received?:number;error?:{code?:number}};
+   if(!response.ok||result.events_received!==1)throw Error(`Meta response ${response.status}, code ${result.error?.code||0}`);
+   await db`UPDATE ssc_meta_queue SET status='sent',sent_at=now(),lease_until=NULL,error=NULL WHERE event_id=${row.event_id}`;sent++;
+  }catch(error){await db`UPDATE ssc_meta_queue SET status='pending',next_attempt=now()+interval '15 minutes',lease_until=NULL,error=${error instanceof Error?error.message.slice(0,100):'Delivery requires retry'} WHERE event_id=${row.event_id}`;}
+ }
+ return {sent,configured:true};
+}
+export async function recoverConversions(){
+ await ensureAnalytics();const db=inventoryDb();
+ // Recover payments even when a webhook delivery or the customer's return was interrupted.
+ const rows=await db`SELECT m.session_id FROM ssc_marketing_checkouts m JOIN ssc_checkouts c ON c.session_id=m.session_id AND c.user_id=m.user_id WHERE c.status='paid' AND m.paid_at IS NULL AND m.created_at>now()-interval '1 day' LIMIT 30`;
+ for(const row of rows)await capturePaidCheckout(await getStripe().checkout.sessions.retrieve(String(row.session_id)));
+ return dispatchConversions();
+}

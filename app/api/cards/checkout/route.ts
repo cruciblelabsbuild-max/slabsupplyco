@@ -1,3 +1,4 @@
+import {observeCheckout} from "../../../../lib/meta/server";
 import {purchaseLimitMessage} from '../../../../lib/purchase-limit-errors';
 import {assertGrailPurchase} from '../../../../lib/grail-purchase';
 import {clerkClient} from '@clerk/nextjs/server';
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
     }
     const stripe = getStripe();
     const customerId = await billingCustomer(stripe, { id: member.id, email: member.email },{useProfileAddress:true});
-    const url=await managedCheckout({slugs,membership:includeMembership,priceId:config.priceId,origin,userId:member.id,customerId,referralCode,useCredit});
+    const url=await managedCheckout({slugs,membership:includeMembership,priceId:config.priceId,origin,userId:member.id,customerId,referralCode,useCredit},session=>observeCheckout(request,session));
     return NextResponse.json({ url }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Card checkout failed", error instanceof Error ? error.message : "Unknown error");
