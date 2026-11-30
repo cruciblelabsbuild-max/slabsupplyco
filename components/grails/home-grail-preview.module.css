@@ -33,17 +33,27 @@
 .visual { --art-center-y:241px; --orbit-size:445px; --seal-size:136px; }
 .visual::before { inset:auto; left:50%; top:var(--art-center-y); width:var(--orbit-size); height:var(--orbit-size); transform:translate(-50%,-50%); }
 .countdown.countdown { top:calc(var(--art-center-y) - var(--seal-size) / 2); }
-.fireAccents { position:absolute;left:50%;top:var(--art-center-y);width:var(--orbit-size);height:var(--orbit-size);transform:translate(-50%,-50%);pointer-events:none; }
-.fireAccents svg { position:absolute;color:var(--coral);opacity:.2;stroke-width:1.2;width:30px;height:30px;transform:translate(-50%,-50%);animation:ember-drift 9s ease-in-out infinite; }
-.fireAccents svg:nth-child(1) { left:14.645%;top:14.645%; }
-.fireAccents svg:nth-child(2) { left:85.355%;top:14.645%;animation-delay:-4.5s; }
-.fireAccents svg:nth-child(3) { left:14.645%;top:85.355%;animation-delay:-4.5s; }
-.fireAccents svg:nth-child(4) { left:85.355%;top:85.355%; }
-@keyframes ember-drift { 0%,100% { transform:translate(-50%,-50%) translateY(-3px);opacity:.16; } 50% { transform:translate(-50%,-50%) translateY(3px);opacity:.24; } }
+.fireAccents { position:absolute;left:50%;top:var(--art-center-y);width:var(--orbit-size);height:var(--orbit-size);transform:translate(-50%,-50%);border-radius:50%;overflow:hidden;pointer-events:none; }
+.fireAccents svg { position:absolute;left:var(--flame-inset);color:var(--coral);opacity:.18;stroke-width:1.2;width:24px;height:24px;transform:translate(-50%,-50%);animation:ember-drift 12s ease-in-out infinite; }
+.fireAccents svg:nth-child(5n+1) { --flame-inset:17%;top:24%; }
+.fireAccents svg:nth-child(5n+2) { --flame-inset:13%;top:37%; }
+.fireAccents svg:nth-child(5n+3) { --flame-inset:12%;top:50%; }
+.fireAccents svg:nth-child(5n+4) { --flame-inset:13%;top:63%; }
+.fireAccents svg:nth-child(5n+5) { --flame-inset:17%;top:76%; }
+.fireAccents svg:nth-child(n+6) { left:calc(100% - var(--flame-inset));animation-direction:reverse; }
+.fireAccents svg:nth-child(2n) { animation-delay:-3s; }
+.fireAccents svg:nth-child(3n) { animation-delay:-6s; }
+.fireAccents svg:nth-child(5n) { animation-delay:-9s; }
+@keyframes ember-drift {
+ 0%,100% { transform:translate(-50%,-50%) translate(-3px,-4px);opacity:.13; }
+ 25% { transform:translate(-50%,-50%) translate(3px,-6px);opacity:.18; }
+ 50% { transform:translate(-50%,-50%) translate(4px,3px);opacity:.22; }
+ 75% { transform:translate(-50%,-50%) translate(-2px,6px);opacity:.18; }
+}
 @media(max-width:1080px) { .visual { --art-center-y:214px;--orbit-size:390px; } }
 @media(max-width:560px) {
  .visual { --art-center-y:147px;--orbit-size:280px;--seal-size:104px; }
- .fireAccents svg { width:21px;height:21px; }
+ .fireAccents svg { width:18px;height:18px; }
 }
 
 @media(prefers-reduced-motion:reduce) { .fireAccents svg { animation:none; } }
