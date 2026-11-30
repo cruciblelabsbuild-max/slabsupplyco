@@ -6,25 +6,35 @@ export default function PromiseLetterReveal({children,className}:{children:React
  const ref=useRef<HTMLElement>(null);
  useEffect(()=>{
   const paper=ref.current;
-  if(!paper||!('IntersectionObserver' in window)||!paper.animate)return;
+  if(!paper)return;
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-  if(motion.matches)return;
-  const animations:Animation[]=[];
-  const finish=()=>animations.forEach(animation=>animation.finish());
-  const observer=new IntersectionObserver(entries=>{
-   if(!entries.some(entry=>entry.isIntersecting))return;
-   observer.disconnect();
-   if(motion.matches)return;
-   animations.push(paper.animate([
-    {clipPath:'inset(0 0 94% 0 round 12px)'},
-    {clipPath:'inset(0 0 0% 0 round 12px)'}
-   ],{duration:1000,easing:'cubic-bezier(.16,1,.3,1)'}));
-   for(const child of Array.from(paper.children))animations.push(child.animate([{opacity:.15},{opacity:1}],{duration:650,delay:120,easing:'ease-out',fill:'backwards'}));
-  },{threshold:0,rootMargin:'0px 0px -80px 0px'});
-  observer.observe(paper);
+  // Restored reading positions should never have their text hidden again.
+  if(motion.matches||paper.getBoundingClientRect().top<0)return;
+  let frame=0,progress=0,complete=false;
+  const finish=()=>{
+   complete=true;
+   window.cancelAnimationFrame(frame);
+   paper.style.removeProperty('clip-path');
+   window.removeEventListener('scroll',schedule);
+   window.removeEventListener('resize',schedule);
+  };
+  function update(){
+   frame=0;
+   if(complete)return;
+   const top=paper!.getBoundingClientRect().top,height=paper!.offsetHeight;
+   // Let the opening edge travel through the viewport as the reader scrolls,
+   // rather than finishing on a timer while the letter is still below the fold.
+   const revealed=window.innerHeight*.12+(window.innerHeight*.9-top)*.85;
+   progress=Math.max(progress,Math.min(1,Math.max(0,revealed/height)));
+   if(progress>=1){finish();return;}
+   paper!.style.clipPath=`inset(0 0 ${(1-progress)*100}% 0 round 12px)`;
+  }
+  function schedule(){if(!frame&&!complete)frame=window.requestAnimationFrame(update);}
+  update();
+  if(!complete){window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);}
   paper.addEventListener('focusin',finish);
   motion.addEventListener('change',finish);
-  return()=>{observer.disconnect();animations.forEach(animation=>animation.cancel());paper.removeEventListener('focusin',finish);motion.removeEventListener('change',finish);};
+  return()=>{finish();paper.removeEventListener('focusin',finish);motion.removeEventListener('change',finish);};
  },[]);
  return <article ref={ref} className={className} aria-labelledby="founder-letter-title">{children}</article>;
 }
