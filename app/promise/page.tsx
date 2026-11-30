@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ArrowRight } from "lucide-react";
 import { ClubHeader,ClubFooter } from "../../components/club/ClubShell";
+import PromiseLetterReveal from "../../components/PromiseLetterReveal";
 import FounderSignoff from '../../components/FounderSignoff';
 import styles from './promise.module.css';
 import letterStyles from '../../components/grails/grail-discovery.module.css';
@@ -63,7 +64,7 @@ export default function PromisePage() {
     </section>
 
     <section className={`promise-letter section-shell ${styles.letter}`}>
-      <article className={styles.paper} aria-labelledby="founder-letter-title">
+      <PromiseLetterReveal className={styles.paper}>
         <header className={`${letterStyles.letterhead} ${styles.letterhead}`}><Logo/><span className={styles.eyebrow}>From the Team</span></header>
         <h2 id="founder-letter-title" className={styles.letterTitle}>Why we started.</h2>
         <p className={letterStyles.salutation}>Dear fellow collectors,</p>
@@ -76,7 +77,7 @@ export default function PromisePage() {
         <p><strong>We’re here to make collecting more rewarding, for all of us.</strong></p>
         </div>
         <footer className={letterStyles.letterFooter}><div><span className={letterStyles.greeting}>Happy collecting,</span><FounderSignoff/></div></footer>
-      </article>
+      </PromiseLetterReveal>
     </section>
 
     <section className="promise-page-close">

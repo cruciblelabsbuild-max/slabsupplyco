@@ -9,7 +9,7 @@ import {useBag} from "./BagProvider";
 import {cardQuery} from "../../lib/card-intent";
 import AuthCompletionBridge from "./AuthCompletionBridge";
 import ExistingAccountRedirect from "./ExistingAccountRedirect";
-import { enrollmentSignInUrl } from "../../lib/enrollment-sign-in";
+import { enrollmentSignInUrl, enrollmentIdentityUrl, enrollmentAuthResume } from "../../lib/enrollment-sign-in";
 import { enrollmentArrivalUrl } from "../../lib/member-arrival";
 import { authAppearance } from "./auth-appearance";
 import { SignUp, SignIn } from "@clerk/nextjs";
@@ -75,7 +75,8 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
       const prefill=JSON.parse(sessionStorage.getItem("ssc_join_details") || "{}");
       setInitialValues({firstName:typeof prefill.firstName==="string" ? prefill.firstName:undefined,emailAddress:typeof prefill.emailAddress==="string" ? prefill.emailAddress:undefined});
       const consent=JSON.parse(sessionStorage.getItem(consentKey)||"null");
-      if(identity&&hasRecentEnrollmentConsent(consent)){setAccepted(true);setDetails(true);}
+      const resume=enrollmentAuthResume(identity,window.location.hash,consent);
+      if(resume.showIdentity){setAccepted(resume.accepted);setDetails(true);}
     }catch{/* Consent is never assumed from invalid or unavailable storage. */}
     setIntentRestored(true);
     });return()=>cancelAnimationFrame(frame);
@@ -92,9 +93,10 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
     if(!accepted || pending || Boolean(codeValue&&!appliedCode))return;
     if(signedIn){void checkout(true,appliedCode?.code);return;}
     try{sessionStorage.setItem(consentKey,JSON.stringify({version:enrollmentTermsVersion,at:Date.now()}));}catch{}
+    window.history.replaceState(window.history.state,"",enrollmentIdentityUrl(window.location.href,signIn?"sign-in":"sign-up"));
     setDetails(true);
   }
   if(!ready)return <>{membershipPrice}<div className="checkout-unavailable"><p>Checkout is unavailable. Please try again.</p></div></>;
   if(details && !signedIn)return <>{membershipPrice}{summary}<div className="join-inline-identity"><AuthCompletionBridge destination={returnUrl}/><p className="eyebrow">Your details</p>{signIn ? <SignIn oauthFlow="redirect" appearance={authAppearance} routing="hash" forceRedirectUrl={returnUrl} signUpForceRedirectUrl={returnUrl} signUpUrl={`/join?identity=sign-up${destinationSuffix}`}/>:<><ExistingAccountRedirect next={next} card={card}/><SignUp oauthFlow="redirect" appearance={authAppearance} routing="hash" initialValues={initialValues} forceRedirectUrl={returnUrl} signInForceRedirectUrl={returnUrl} signInUrl={enrollmentSignInUrl(next,card)}/></>}</div></>;
-  return <>{membershipPrice}{summary}<div className="checkout-controls"><details className="referral-entry" open={Boolean(codeValue)}><summary><span>Add a code</span><Plus size={14} strokeWidth={1.5} aria-hidden="true"/></summary><label><input aria-label="Code" value={referral} maxLength={32} autoCapitalize="characters" spellCheck={false} onChange={e=>{const code=e.target.value.toUpperCase();restoredReferral.current=null;setReferral(code);try{saveEnrollmentReferral(sessionStorage,mode,code);}catch{}const url=new URL(window.location.href);url.searchParams.delete('ref');window.history.replaceState(window.history.state,'',url);}} placeholder="Enter your code" aria-describedby="enrollment-code-status"/></label><p id="enrollment-code-status" className="enrollment-code-status" role="status">{codeStatus}</p>{codeStatus.includes("Try again")&&<button className="enrollment-code-retry" type="button" onClick={()=>retryCode(n=>n+1)}>Try again</button>}</details><label className="club-consent"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>I agree to the <Link href="/membership/terms">membership terms</Link>.</span></label><button className="button club-wide" type="button" onClick={proceed} disabled={!accepted || pending || Boolean(codeValue&&!appliedCode)}>{pending ? "Opening secure checkout…" : "Become a member"}<ArrowRight size={16}/></button><p className="club-small join-payment-note"><LockKeyhole size={12}/> Secure payment through Stripe.</p>{error && <p className="club-form-error" role="alert">{error}</p>}</div></>;
+  return <>{!signedIn&&<AuthCompletionBridge destination={returnUrl}/>}{membershipPrice}{summary}<div className="checkout-controls"><details className="referral-entry" open={Boolean(codeValue)}><summary><span>Add a code</span><Plus size={14} strokeWidth={1.5} aria-hidden="true"/></summary><label><input aria-label="Code" value={referral} maxLength={32} autoCapitalize="characters" spellCheck={false} onChange={e=>{const code=e.target.value.toUpperCase();restoredReferral.current=null;setReferral(code);try{saveEnrollmentReferral(sessionStorage,mode,code);}catch{}const url=new URL(window.location.href);url.searchParams.delete('ref');window.history.replaceState(window.history.state,'',url);}} placeholder="Enter your code" aria-describedby="enrollment-code-status"/></label><p id="enrollment-code-status" className="enrollment-code-status" role="status">{codeStatus}</p>{codeStatus.includes("Try again")&&<button className="enrollment-code-retry" type="button" onClick={()=>retryCode(n=>n+1)}>Try again</button>}</details><label className="club-consent"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>I agree to the <Link href="/membership/terms">membership terms</Link>.</span></label><button className="button club-wide" type="button" onClick={proceed} disabled={!accepted || pending || Boolean(codeValue&&!appliedCode)}>{pending ? "Opening secure checkout…" : "Become a member"}<ArrowRight size={16}/></button><p className="club-small join-payment-note"><LockKeyhole size={12}/> Secure payment through Stripe.</p>{error && <p className="club-form-error" role="alert">{error}</p>}</div></>;
 }

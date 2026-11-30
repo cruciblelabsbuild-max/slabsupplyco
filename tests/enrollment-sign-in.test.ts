@@ -11,3 +11,17 @@ test("sign-in transfer preserves enrollment and trade intent with no arbitrary r
   assert.equal(enrollmentSignInUrl("trades"), "/sign-in?checkout=continue&next=trades");
   assert.equal(enrollmentSignInUrl("https://other.test"), "/sign-in?checkout=continue");
 });
+
+test("Google return restores the first enrollment attempt without accepting expired consent", async () => {
+ const {enrollmentAuthResume,enrollmentIdentityUrl}=await import('../lib/enrollment-sign-in');
+ const {enrollmentTermsVersion}=await import('../lib/enrollment-consent');
+ const now=Date.now(),consent={version:enrollmentTermsVersion,at:now-1000};
+ assert.equal(enrollmentIdentityUrl('https://www.slabsupply.co/join?bag=1&ref=FRIEND&next=trades','sign-up'),'/join?bag=1&ref=FRIEND&next=trades&identity=sign-up');
+ assert.deepEqual(enrollmentAuthResume('sign-up','',consent,now),{showIdentity:true,accepted:true});
+ assert.deepEqual(enrollmentAuthResume(undefined,'#/sso-callback?transfer=1',consent,now),{showIdentity:true,accepted:true});
+ assert.deepEqual(enrollmentAuthResume(undefined,'#/sso-callback',null,now),{showIdentity:true,accepted:false});
+ assert.deepEqual(enrollmentAuthResume('sign-up','',{...consent,at:now-31*60000},now),{showIdentity:false,accepted:false});
+ assert.deepEqual(enrollmentAuthResume(undefined,'',consent,now),{showIdentity:false,accepted:true});
+ assert.deepEqual(enrollmentAuthResume(undefined,'#membership',null,now),{showIdentity:false,accepted:false});
+ assert.equal(enrollmentIdentityUrl('https://www.slabsupply.co/join?card=pikachu#/sso-callback','sign-in'),'/join?card=pikachu&identity=sign-in#/sso-callback');
+});
