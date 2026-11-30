@@ -64,7 +64,7 @@ export default function PromisePage() {
 
     <section className={`promise-letter section-shell ${styles.letter}`}>
       <article className={styles.paper} aria-labelledby="founder-letter-title">
-        <header className={`${letterStyles.letterhead} ${styles.letterhead}`}><Logo/><span className={styles.eyebrow}>From the Founders</span></header>
+        <header className={`${letterStyles.letterhead} ${styles.letterhead}`}><Logo/><span className={styles.eyebrow}>From the Team</span></header>
         <h2 id="founder-letter-title" className={styles.letterTitle}>Why we started.</h2>
         <p className={letterStyles.salutation}>Dear fellow collectors,</p>
         <div className={letterStyles.narrative}>
