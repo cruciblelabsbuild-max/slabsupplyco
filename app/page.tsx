@@ -20,6 +20,6 @@ export default async function HomePage() {
   for(let i=shelfSelection.length-1;i>0;i--){const j=randomInt(i+1);[shelfSelection[i],shelfSelection[j]]=[shelfSelection[j],shelfSelection[i]];}
   const now=new Date(),drop=await discoveryDrop(now).catch(()=>null);
   const card=drop?.cards[0]??applyCardPrices(catalog.products,prices).find(card=>card.saleChannel==="grail"&&inventoryUnitsFor(card.slug,catalog.units).some(unit=>stock.some(item=>item.slug===unit.slug&&item.status==="available")));
-  const homeGrail=card?{card,startsAt:drop?.starts_at||nextMonthlyGrailRelease(now).startsAt,now:now.toISOString()}:null;
+  const homeGrail=card?{card,month:drop?.month||nextMonthlyGrailRelease(now).month,startsAt:drop?.starts_at||nextMonthlyGrailRelease(now).startsAt,now:now.toISOString()}:null;
   return <HomeLanding shelfSelection={shelfSelection} homeGrail={homeGrail} />;
 }

@@ -1,4 +1,5 @@
 "use client";
+import HomeHeroCards from "../components/HomeHeroCards";
 import HomeGrailPreview,{type HomeGrailFeature} from "../components/grails/HomeGrailPreview";
 import MembershipPrice from "../components/MembershipPrice";
 import {listingImageryFaq} from "../lib/listing-faq";
@@ -206,26 +207,14 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
 
       <section className="hero hero-v2 section-shell">
         <div className="hero-copy">
-          <p className="eyebrow"><Sparkles size={14} /> THE POKÉMON COLLECTORS’ BUYING CLUB</p>
+          <p className="eyebrow"><Sparkles size={14} /> The membership for graded Pokémon collectors.</p>
           <h1>Collect more.<br /><em>Spend less.</em></h1>
           <p className="hero-lede">Buy graded Pokémon cards below market prices. Trade eligible slabs for up to 100% of fair market value in club credit. Unlock exclusive drops and member benefits.</p>
           <div className="hero-actions"><Link className="button" href="/shop">Explore member deals <ArrowRight size={16} /></Link><a className="text-button" href="#how">How membership works <ArrowRight size={15} /></a></div>
           <p className="hero-membership-note"><MembershipPrice/> {annualMembership.amount<annualMembership.regularAmount?"first year":"/year"} founding membership · Card purchases sold separately</p>
         </div>
 
-        <div className="hero-visual" aria-label="Curated graded card display">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <div className="slab slab-back">
-            <div className="slab-label"><span>ARCHIVE</span><b>SPECIMEN 02</b><small>SLAB SUPPLY CO.</small></div>
-            <div className="card-art art-two"><span>02</span></div>
-          </div>
-          <div className="slab slab-front">
-            <div className="slab-label"><span>ARCHIVE</span><b>SPECIMEN 01</b><small>SLAB SUPPLY CO.</small></div>
-            <div className="card-art art-one"><span className="art-star">✦</span><b>FIRST EDITION</b><small>MEMBER DEALS</small></div>
-            <div className="slab-bottom"><span>Member deals</span><b>$148</b><small>verified retail: $172</small></div>
-          </div>
-        </div>
+        <HomeHeroCards/>
 
       </section>
 
@@ -300,7 +289,6 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
             <p className="eyebrow">Monthly grail drops</p>
             <h2>The cards you watch for.<br /><em>At member pricing.</em></h2>
             <p>Once a month, members get first access to a curated drop of standout graded Pokémon cards—vintage icons, scarce promos, and modern grails—all at member pricing.</p>
-            <a className="button button-light" href="/join">Get drop access <ArrowRight size={16} /></a>
           </div>
           {homeGrail&&<HomeGrailPreview {...homeGrail}/>}
         </div>
