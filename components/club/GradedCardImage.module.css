@@ -33,6 +33,8 @@
 .label span { color:var(--coral);font:850 clamp(8px,4.15cqw,14px)/1.2 "Manrope",sans-serif;-webkit-text-stroke:.1px currentColor; }
 .mark { width:clamp(18px,12cqw,38px);height:auto; }
 .image { position:relative;min-height:0;height:100%;overflow:hidden;border-radius:4px;background:#fffaf2; }
+/* Contain the full silver-bordered Pikachu card; omit the black scan surround. */
+.trimmedScan { display:block;width:100%;height:100%; }
 .image img { display:block!important;width:100%!important;height:100%!important;padding:0!important;object-fit:contain!important;transform:none!important;filter:none!important; }
 /* Round the photo itself, including when contained within a wider image well. */
 .roundedArtwork { display:flex;align-items:center;justify-content:center; }
