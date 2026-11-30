@@ -1,0 +1,17 @@
+.benefitsSection {
+  background: var(--forest-deep);
+  color: var(--cream);
+}
+
+.benefitsSection :global(.eyebrow) {
+  color: var(--coral);
+}
+
+.benefitsSection :global(.club-benefits) article {
+  border-color: rgba(243, 234, 220, .22);
+}
+
+.benefitsSection :global(.club-benefits) p {
+  color: var(--sage);
+  white-space: normal;
+}
