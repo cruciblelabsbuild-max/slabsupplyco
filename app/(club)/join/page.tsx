@@ -43,7 +43,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
       <p className="club-renewal">{annualMembership.renewalCopy} {card?"Your card is a one-time purchase.":"Card purchases are separate."}</p>
       <CheckoutReturnStatus id={canceled} membership/>
       {canceled==="1"&&<p className="club-notice" role="status">You left checkout before completing it. No membership was activated.</p>}
-      <CheckoutButton cardPriceCents={card?Math.round(card.member*100):undefined} card={bag==="1"?"bag":card?.slug} key={identity||"enroll"} ready={config.ready} signedIn={Boolean(member)} autoContinue={checkout==="continue"} next={next==="trades"?"trades":undefined} identity={identity==="sign-in"||identity==="sign-up"?identity:undefined}/>
+      <CheckoutButton mode={config.mode} cardPriceCents={card?Math.round(card.member*100):undefined} card={bag==="1"?"bag":card?.slug} key={identity||"enroll"} ready={config.ready} signedIn={Boolean(member)} autoContinue={checkout==="continue"} next={next==="trades"?"trades":undefined} identity={identity==="sign-in"||identity==="sign-up"?identity:undefined}/>
       <Link className="club-text-link" href="/membership/terms">Renewal & cancellation details</Link>
     </div>
   </section>;
