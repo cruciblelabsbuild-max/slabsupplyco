@@ -1,7 +1,6 @@
 "use client";
-import MembershipPrice from "../MembershipPrice";
+import MembershipOfferBanner from "../MembershipOfferBanner";
 import {identityFirstName} from "../../lib/member-name";
-import { annualMembership } from "../../lib/membership-plan";
 
 import Link from "next/link";
 import {BagTrigger} from "./BagProvider";
@@ -36,7 +35,7 @@ function Navigation({ name, onSignOut, authenticated=false }: { name: string | n
   }
   if(path==="/membership/welcome")return <header className="site-header club-header"><Logo href="/account"/></header>;
   if (name) return <MemberNavigation onSignOut={logout} leaving={leaving} error={error}/>;
-  return <><div className="announcement"><span>Founding memberships now open · <MembershipPrice/> {annualMembership.amount<annualMembership.regularAmount?"first year":"/year"}</span></div>
+  return <><MembershipOfferBanner/>
     <header className="site-header club-header">
       <Logo href="/" />
       <nav id="club-navigation" className={open ? "nav-links open" : "nav-links"} aria-label="Primary navigation">

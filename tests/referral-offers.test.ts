@@ -28,5 +28,5 @@ test('existing combined coupons receive a clear label without changing their dis
  const coupon={id:offer.membership_offer,name:'First-year membership offer',livemode:false,valid:true,duration:'once',amount_off:6000,currency:'usd',applies_to:{products:['prod_membership']},redeem_by:1798779599};
  const stripe={coupons:{retrieve:async()=>coupon,update:async(...args:unknown[])=>{updates.push(args);return coupon;}}} as unknown as Stripe;
  assert.deepEqual(await ensureReferralCoupon(stripe,{product:'prod_membership'} as Stripe.Price,1000),offer);
- assert.deepEqual(updates,[[offer.membership_offer,{name:'Founding offer $50 + Code $10'}]]);
+ assert.deepEqual(updates,[[offer.membership_offer,{name:'First-year offer $50 + Code $10'}]]);
 });

@@ -9,7 +9,7 @@ test('membership checkout separates founding and code savings while preserving t
  assert.deepEqual(membershipQuote(1000),{regularCents:14900,foundingDiscountCents:5000,codeDiscountCents:1000,membershipCents:8900});
  assert.equal(membershipQuote(9850).membershipCents,50);
  for(const amount of [-1,0.5,9900,Infinity,NaN])assert.throws(()=>membershipQuote(amount));
- assert.equal(referralCouponLabel(5000,1000),'Founding offer $50 + Code $10');
+ assert.equal(referralCouponLabel(5000,1000),'First-year offer $50 + Code $10');
  assert.equal(referralCouponLabel(0,1000),'Code $10');
 });
 test('membership-only returns to enrollment, card purchases keep the bag, paid membership returns to confirmation',()=>{
@@ -26,6 +26,6 @@ test('the Stripe summary names both discount sources and uses the actual first-y
  const params=bagCheckoutParams({slugs:[],membership:true,priceId:'price_annual',origin:'https://www.slabsupply.co',userId:'user_fixture',customerId:'cus_fixture',reservationId:'fixture',expiresAt:1900000000,referralCode:'SLABJONATHAN',membershipOffer:metadata});
  assert.equal(params.cancel_url,'https://www.slabsupply.co/join?canceled=fixture');
  const message=(params.custom_text?.submit as {message:string}).message;
- assert.match(message,/Founding offer: \$50.00 off/);assert.match(message,/SLABJONATHAN: an additional \$10.00 off membership/);assert.match(message,/\$89.00 for the first year, then \$149\/year/);
+ assert.match(message,/First-year offer: \$50.00 off/);assert.match(message,/SLABJONATHAN: an additional \$10.00 off membership/);assert.match(message,/\$89.00 for the first year, then \$149\/year/);
  assert.doesNotMatch(message,/Cards are one-time purchases/);
 });

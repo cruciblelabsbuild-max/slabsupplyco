@@ -1,4 +1,5 @@
 "use client";
+import homeMembershipStyles from "../components/home-membership.module.css";
 import HomeHeroCards from "../components/HomeHeroCards";
 import HomeGrailPreview,{type HomeGrailFeature} from "../components/grails/HomeGrailPreview";
 import MembershipPrice from "../components/MembershipPrice";
@@ -218,15 +219,17 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
           <h1>Collect more.<br /><em>Spend less.</em></h1>
           <p className="hero-lede">Buy graded Pokémon cards below market prices. Trade eligible slabs for up to 100% of fair market value in club credit. Unlock exclusive drops and member benefits.</p>
           <div className="hero-actions"><Link className="button" href="/shop">Explore member deals <ArrowRight size={16} /></Link><a className="text-button" href="#membership" onClick={showMembershipDetails}>See membership details <ArrowRight size={15} /></a></div>
-          <p className="hero-membership-note"><MembershipPrice/> {annualMembership.amount<annualMembership.regularAmount?"first year":"/year"} founding membership · Card purchases sold separately</p>
         </div>
 
         <HomeHeroCards/>
 
       </section>
 
-      <section className="principle-strip" aria-label="Our operating principles">
+      <section className={`principle-strip ${homeMembershipStyles.benefitStrip}`} aria-label="Membership benefits">
+        <div className={homeMembershipStyles.desktopBenefits}>
         <span>BELOW-RETAIL MEMBER PRICING</span><i>✦</i><span>UP TO FULL VALUE IN TRADE CREDIT</span><i>✦</i><span>EXCLUSIVE MONTHLY GRAIL DROPS + MEMBER BENEFITS</span>
+        </div>
+        <div className={homeMembershipStyles.mobileBenefits}><span>Below retail member prices</span><span>Up to 100% trade-in credit</span><span>Monthly grail drops</span><span>Annual member perks</span></div>
       </section>
 
       <section className="shelf-section" id="sample-shelf">
@@ -281,8 +284,9 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
             <p className="section-lede">We built the membership we’d want as collectors, with cards we’d keep, prices we’d be happy to pay, and perks we’d actually use.</p>
           </div>
           <div className="price-card" ref={membershipCardRef}>
-            <div className="price-card-top"><span className="status-pill coral">founding annual price</span><div className="membership-emblem" aria-hidden="true"><i /><b>✦</b></div></div>
-            <div className="price"><MembershipPrice large/><span>{annualMembership.amount<annualMembership.regularAmount?"first year":"/ year"}</span></div>
+            <div className="price-card-top"><span className="status-pill coral">Annual membership</span><div className="membership-emblem" aria-hidden="true"><i /><b>✦</b></div></div>
+            <div className={`price ${homeMembershipStyles.ratePrice}`}><strong>{annualMembership.display}</strong><span>{annualMembership.amount<annualMembership.regularAmount?"first year":"/ year"}</span></div>
+            {annualMembership.amount<annualMembership.regularAmount&&<p className={homeMembershipStyles.nextRate}>Then {annualMembership.regularDisplay}/year</p>}
             <p>Member pricing, premium trade-in value, exclusive drops, and member benefits—built around collectors.</p>
             <ul>
               <li><Check /> Below-retail member pricing on eligible graded Pokémon cards.</li>
