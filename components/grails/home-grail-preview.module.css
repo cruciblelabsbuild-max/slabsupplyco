@@ -16,7 +16,7 @@
  .details dl>div:first-child dd { font-size: 15px; }
 }
 
-.detailHeading { text-align:center; margin-bottom:16px; }
+.detailHeading { max-width:420px; margin-inline:auto; text-align:left; margin-bottom:16px; }
 .detailHeading p { margin:6px 0 0; }
 .month { color:var(--coral);font:700 10px/1.5 Manrope,sans-serif;letter-spacing:.1em;text-transform:uppercase; }
 .details dl { max-width:420px; margin-inline:auto; }
