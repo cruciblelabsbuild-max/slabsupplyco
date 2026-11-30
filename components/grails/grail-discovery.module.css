@@ -93,3 +93,5 @@
 .fireSymbol { opacity:0; }
 .typeBackdrop[data-type=fire] .mixedSymbol { opacity:0; }
 .typeBackdrop[data-type=fire] .fireSymbol { opacity:1; }
+
+.typeSymbol:nth-child(4n+2) .fireSymbol { fill:currentColor;fill-opacity:.2; }
