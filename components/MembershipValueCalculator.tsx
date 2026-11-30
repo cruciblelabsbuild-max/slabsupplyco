@@ -8,7 +8,7 @@ const money=(cents:number)=>new Intl.NumberFormat("en-US",{style:"currency",curr
 
 function adjustRange(event:KeyboardEvent<HTMLInputElement>,value:number,onChange:(value:number)=>void){
  const direction=event.key==="ArrowRight" || event.key==="ArrowUp" ? 1 : event.key==="ArrowLeft" || event.key==="ArrowDown" ? -1 : 0;
- if(direction){event.preventDefault();onChange(Math.min(20000,Math.max(0,Math.round((value+direction*50)*100)/100)));}
+ if(direction){event.preventDefault();onChange(Math.min(1000,Math.max(0,Math.round((value+direction*5)*100)/100)));}
 }
 
 function DollarAmount({label,value,onChange}:{label:string;value:number;onChange:(value:number)=>void}){
@@ -21,7 +21,7 @@ function DollarAmount({label,value,onChange}:{label:string;value:number;onChange
    const next=event.target.value;
    setDraft(next);
    const normalized=next.replace(/[$,\s]/g,"");
-   if(normalized && /^\d*(\.\d{0,2})?$/.test(normalized) && Number.isFinite(Number(normalized))) onChange(Math.min(20000,Number(normalized)));
+   if(normalized && /^\d*(\.\d{0,2})?$/.test(normalized) && Number.isFinite(Number(normalized))) onChange(Math.min(1000,Number(normalized)));
   }}
   onBlur={()=>setEditing(false)}
   onKeyDown={event=>{if(event.key==="Enter" || event.key==="Escape"){event.preventDefault();if(event.key==="Escape") onChange(startingValue.current);returnFocus.current=true;setEditing(false);}}}/>
@@ -33,7 +33,7 @@ export default function MembershipValueCalculator(){
  const [monthlyTrades,setMonthlyTrades]=useState(membershipValueDefaults.annualTrades/12);
  const value=membershipValueFromMonthly(monthlySpend,monthlyTrades);
  const trailWidth=(amount:number)=>`${Math.max(0,Math.min(100,amount/value.totalBenefit*100))}%`;
- const sliderStyle=(amount:number)=>({"--range-progress":`${amount/20000*100}%`} as CSSProperties);
+ const sliderStyle=(amount:number)=>({"--range-progress":`${amount/1000*100}%`} as CSSProperties);
  return <section className={`membership-value-section ${styles.section}`} id="membership-value" aria-labelledby="membership-value-title">
   <div className="section-shell">
    <div className="value-heading"><p className="eyebrow">The membership math</p><h2 id="membership-value-title">See how the<br/><em>savings add up.</em></h2></div>
@@ -41,11 +41,11 @@ export default function MembershipValueCalculator(){
     <div className={styles.inputs}>
      <div className={styles.range}>
       <div className={styles.rangeHeading}><label htmlFor="monthly-spend">Monthly card spending</label><DollarAmount label="Monthly card spending amount" value={monthlySpend} onChange={setMonthlySpend}/></div>
-      <input id="monthly-spend" style={sliderStyle(monthlySpend)} type="range" min="0" max="20000" step="0.01" value={monthlySpend} onKeyDown={event=>adjustRange(event,monthlySpend,setMonthlySpend)} aria-valuetext={money(monthlySpend*100)} onChange={event=>setMonthlySpend(Math.round(Number(event.target.value)/50)*50)}/>
+      <input id="monthly-spend" style={sliderStyle(monthlySpend)} type="range" min="0" max="1000" step="5" value={monthlySpend} onKeyDown={event=>adjustRange(event,monthlySpend,setMonthlySpend)} aria-valuetext={money(monthlySpend*100)} onChange={event=>setMonthlySpend(Math.round(Number(event.target.value)/5)*5)}/>
      </div>
      <div className={styles.range}>
       <div className={styles.rangeHeading}><label htmlFor="monthly-trades">Average monthly trade-in value</label><DollarAmount label="Average monthly trade-in amount" value={monthlyTrades} onChange={setMonthlyTrades}/></div>
-      <input id="monthly-trades" style={sliderStyle(monthlyTrades)} type="range" min="0" max="20000" step="0.01" value={monthlyTrades} onKeyDown={event=>adjustRange(event,monthlyTrades,setMonthlyTrades)} aria-valuetext={money(monthlyTrades*100)} onChange={event=>setMonthlyTrades(Math.round(Number(event.target.value)/50)*50)}/>
+      <input id="monthly-trades" style={sliderStyle(monthlyTrades)} type="range" min="0" max="1000" step="5" value={monthlyTrades} onKeyDown={event=>adjustRange(event,monthlyTrades,setMonthlyTrades)} aria-valuetext={money(monthlyTrades*100)} onChange={event=>setMonthlyTrades(Math.round(Number(event.target.value)/5)*5)}/>
      </div>
     </div>
     <div className={styles.result} aria-live="polite" aria-atomic="true">
