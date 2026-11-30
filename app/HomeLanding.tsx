@@ -105,6 +105,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
   const [shelfPageSize, setShelfPageSize] = useState(1);
   const [faqIndex, setFaqIndex] = useState(0);
   const [noteStartedAt, setNoteStartedAt] = useState(0);
+  const noteRequestId = useRef<string|null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -149,6 +150,9 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
   }
 
   function openNote() {
+    if(noteState==="submitting"){setNoteOpen(true);return;}
+    noteRequestId.current=crypto.randomUUID();
+    setNoteState("idle");setNoteMessage("");
     setNoteStartedAt(Date.now());
     setNoteOpen(true);
     track("note_started");
@@ -156,10 +160,12 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
 
   async function submitNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if(noteState==="submitting")return;
     setNoteState("submitting");
     setNoteMessage("");
     const data = new FormData(event.currentTarget);
     const payload = {
+      requestId: noteRequestId.current ||= crypto.randomUUID(),
       firstName: data.get("firstName"),
       email: data.get("email"),
       message: data.get("message"),
@@ -172,15 +178,17 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(30000),
       });
-      const result = await response.json() as { message?: string };
+      if(!response.headers.get("content-type")?.includes("application/json"))throw new TypeError("Contact service unavailable.");
+      const result = await response.json().catch(()=>{throw new TypeError("Contact service unavailable.");}) as { message?: string };
       if (!response.ok) throw new Error(result.message || "We couldn’t send your note. Please try again.");
       setNoteState("success");
       setNoteMessage(result.message || "Your note is on its way.");
       track("note_submitted");
     } catch (error) {
       setNoteState("error");
-      setNoteMessage(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+      setNoteMessage(error instanceof Error && !(error instanceof TypeError) && error.name!=="TimeoutError" ? error.message : "We couldn’t reach the contact desk. Please try again or email hello@slabsupply.co.");
     }
   }
 
@@ -362,7 +370,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
                 <div className="field-row"><label><span>First name</span><input name="firstName" autoComplete="given-name" maxLength={60} required /></label><label><span>Email</span><input name="email" type="email" autoComplete="email" maxLength={160} required /></label></div>
                 <label className="full-field"><span>Your note</span><textarea name="message" rows={6} maxLength={1600} placeholder="Tell us what you’re looking for…" required /></label>
                 <label className="honeypot" aria-hidden="true">Company<input name="company" tabIndex={-1} autoComplete="off" /></label>
-                <label className="consent"><input type="checkbox" name="consent" /><span>I agree to receive a reply about this note.</span></label>
+                <label className="consent"><input type="checkbox" name="consent" required /><span>I agree to receive a reply about this note.</span></label>
                 <button className="button submit-button" disabled={noteState === "submitting"} type="submit">{noteState === "submitting" ? "Sending…" : <>Send note <ArrowRight size={17} /></>}</button>
                 {noteMessage && <p className="form-message error" role="alert">{noteMessage}</p>}
               </form>

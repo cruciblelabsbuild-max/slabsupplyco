@@ -35,7 +35,7 @@ export async function processEmailQueue(){
    const built=await buildEmailContent(row.type as EmailType,row.user_id,row.source);
    if((await db`SELECT 1 FROM ssc_email_suppression WHERE address=${built.to.toLowerCase()}`).length)throw new SkipEmail('Recipient is suppressed.');
    let message=row.request as ResendMessage|null;
-   if(!message){message={...resendMessage(row.type,built.to,built.data,row.user_id),...(built.attachments?{attachments:built.attachments}:{})};await db`UPDATE ssc_email_outbox SET request=${JSON.stringify(message)}::jsonb WHERE id=${row.id}`;}
+   if(!message){message={...resendMessage(row.type,built.to,built.data,row.user_id),...(built.replyTo?{reply_to:built.replyTo}:{}),...(built.attachments?{attachments:built.attachments}:{})};await db`UPDATE ssc_email_outbox SET request=${JSON.stringify(message)}::jsonb WHERE id=${row.id}`;}
    // A recipient change must never send an old frozen payload to a previous mailbox.
    if(message.to[0]!==built.to)throw new SkipEmail('Recipient changed during delivery.');
    if(promotional(row.type)&&message.html!==resendMessage(row.type,built.to,built.data,row.user_id).html)throw new SkipEmail('Promotional content or availability changed during delivery.');

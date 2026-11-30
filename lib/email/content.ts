@@ -20,7 +20,14 @@ export class SkipEmail extends Error {}
 const date=(seconds:number)=>new Intl.DateTimeFormat('en-US',{dateStyle:'long',timeZone:'America/New_York'}).format(new Date(seconds*1000));
 function skip(message:string):never{throw new SkipEmail(message);}
 export const emailContentDependencies={user:async(id:string)=>(await clerkClient()).users.getUser(id),stripe:getStripe,db:inventoryDb,trade:getTrade,balance:tradeCreditBalance,membership:membershipForUser,drop:confirmedGrailDrop,preference:emailPreference,deal:availableFeaturedDeal,referral:memberReferral};
-export async function buildEmailContent(type:EmailType,userId:string,source:Record<string,string>,deps=emailContentDependencies):Promise<{to:string;data:EmailContent;attachments?:Array<{filename:string;content:string}>}>{
+export async function buildEmailContent(type:EmailType,userId:string,source:Record<string,string>,deps=emailContentDependencies):Promise<{to:string;data:EmailContent;replyTo?:string;attachments?:Array<{filename:string;content:string}>}>{
+ if(type==='contact_received'||type==='contact_team'){
+  if(!/^contact:[0-9a-f-]{36}$/i.test(userId)||source.noteId!==userId.slice(8))skip('Invalid contact notification.');
+  const note=(await deps.db()`SELECT id,first_name,email,message,consent FROM ssc_site_notes WHERE id=${source.noteId}::uuid`)[0];
+  if(!note?.consent)skip('Contact consent missing.');
+  const hello=process.env.EMAIL_HELLO||'hello@slabsupply.co';
+  return {to:type==='contact_received'?note.email:hello,...(type==='contact_team'?{replyTo:note.email}:{}),data:{name:note.first_name,ctaUrl:emailOrigin()+'/',...(type==='contact_team'?{noteText:note.message,memberEmail:note.email,reference:'NOTE-'+String(note.id).slice(0,8).toUpperCase()}: {})}};
+ }
  const user=await deps.user(userId);
  const email=user.emailAddresses.find(e=>e.id===user.primaryEmailAddressId&&e.verification?.status==='verified')?.emailAddress;
  if(!email)skip('No verified recipient.');const name=user.firstName||user.fullName||'Member';
