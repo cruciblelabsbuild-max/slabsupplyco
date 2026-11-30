@@ -543,6 +543,7 @@ footer { padding: 28px 0 20px; background: var(--paper); } .footer-top { display
   .promise-thesis { position: static; }
   .promise-page-seal { right: 7%; bottom: 45px; width: 120px; height: 120px; }
   .promise-page-seal span { top: 58px; }
+  .promise-principles-heading { flex-direction: column; align-items: flex-start; text-align: left; }
   .promise-principles-grid { grid-template-columns: repeat(2,1fr); }
 }
 
