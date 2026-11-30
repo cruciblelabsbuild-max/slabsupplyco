@@ -40,7 +40,7 @@
 .experience .tabs{margin-bottom:20px}
 .newTradeLayout:has(.sentTransition){grid-template-columns:minmax(0,1fr)}
 .newTradeLayout:has(.sentTransition) .nextSteps{display:none}
-.newTradeLayout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px;align-items:start}
+.newTradeLayout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr);gap:24px;align-items:start}
 .experience .newTradeLayout .submission{max-width:none;min-width:0;padding:26px}
 .experience .dropzone{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;min-height:120px;padding:20px;text-align:left}
 .experience .dropzone .uploadCopy{display:flex;flex-direction:column;gap:5px;min-width:0}
