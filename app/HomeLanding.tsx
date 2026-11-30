@@ -1,4 +1,5 @@
 "use client";
+import HomeGrailPreview,{type HomeGrailFeature} from "../components/grails/HomeGrailPreview";
 import MembershipPrice from "../components/MembershipPrice";
 import {listingImageryFaq} from "../lib/listing-faq";
 import { annualMembership } from "../lib/membership-plan";
@@ -92,7 +93,7 @@ function track(event: string, metadata: Record<string, unknown> = {}) {
   }
 }
 
-export default function Home({shelfSelection}:{shelfSelection:LaunchCard[]}) {
+export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCard[];homeGrail:HomeGrailFeature|null}) {
   const bag=useBag();
   const shelfCards=shelfSelection.filter(card=>inventoryUnitsFor(card.slug,bag.selection).some(unit=>!bag.stock.some(item=>item.slug===unit.slug&&["sold","withdrawn"].includes(item.status))));
   const [noteOpen, setNoteOpen] = useState(false);
@@ -301,12 +302,7 @@ export default function Home({shelfSelection}:{shelfSelection:LaunchCard[]}) {
             <p>Once a month, members get first access to a curated drop of standout graded Pokémon cards—vintage icons, scarce promos, and modern grails—all at member pricing.</p>
             <a className="button button-light" href="/join">Get drop access <ArrowRight size={16} /></a>
           </div>
-          <div className="grail-visual" aria-label="A selection of graded cards from a monthly grail drop">
-            <img className="grail-card grail-card-one" src="/cards/lugia-psa8-normalized.webp" alt="2000 Neo Genesis Lugia graded card" />
-            <img className="grail-card grail-card-two" src="/cards/charizard-151-psa10-normalized.webp" alt="2023 151 Charizard ex graded card" />
-            <img className="grail-card grail-card-three" src="/cards/pikachu-grey-felt-psa10-normalized.webp" alt="2023 Pikachu art promo graded card" />
-            <div className="drop-seal"><span>DROP 01</span><b>MEMBERS</b><b>FIRST</b></div>
-          </div>
+          {homeGrail&&<HomeGrailPreview {...homeGrail}/>}
         </div>
       </section>
 

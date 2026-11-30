@@ -1,0 +1,17 @@
+.card.card { aspect-ratio: .65; box-shadow: none; }
+.card>div { width: 100%; max-width: none; }
+.details { position: absolute; bottom: 0; left: 0; width: calc(100% - 160px); }
+.details>p { margin: 0 0 14px; color: var(--cream); font: 600 13px/1.5 Manrope, sans-serif; }
+.details dl { border-color: rgba(243,234,220,.2); }
+.details dt { color: var(--sage); }
+.details dd { color: var(--cream); }
+.details dl>div:first-child dd { color: var(--sage); }
+.details dl>div:last-child { border-color: rgba(243,234,220,.2); }
+.details dl>div:last-child dd { color: var(--coral); }
+.countdown b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media(max-width:560px) {
+ .details { left: 18px; width: calc(100% - 148px); }
+ .details>p { font-size: 10px; margin-bottom: 9px; }
+ .details dd { font-size: 22px; }
+ .details dl>div:first-child dd { font-size: 15px; }
+}
