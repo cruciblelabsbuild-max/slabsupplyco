@@ -7,7 +7,7 @@ export default function GradedCardImage({image,name,grade,grader,eager=false}:Pr
     {image:"starter-charmander",name:"Charmander #051"},
     {image:"squirtle",name:"Squirtle #052"},
   ].map(card=><GradedCardImage key={card.image} image={`/cards/launch/${card.image}.webp?v=20261127`} name={card.name} grade={grade} grader={grader} eager={eager}/>)}</div>;
-  const roundArtwork=/^(Topsun Charizard|Rocket[’']s Zapdos|Dark Gyarados|Poliwrath)\b/.test(name);
+  const roundArtwork=/^(Topsun Charizard|Rocket[’']s Zapdos|Dark Gyarados|Poliwrath|Pidgeot)\b/.test(name);
   return <div className={styles.holder}>
     <div className={styles.label} aria-hidden="true"><div className={styles.identity}><strong>{name.split(" #")[0]}</strong><span>{grade}</span></div>
       <svg className={styles.mark} viewBox="0 0 58 56" focusable="false">
