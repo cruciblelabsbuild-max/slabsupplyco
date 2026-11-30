@@ -1,3 +1,4 @@
+import {validCheckoutText} from "./checkout-text";
 import {assertGrailPurchase} from './grail-purchase';
 import {affiliateMembershipOffer} from './affiliate-discounts';
 import {ensureCredit,storeCreditBalance,creditPayment} from "./store-credit";
@@ -63,7 +64,7 @@ export async function syncPendingInventory(){
   // A lost create response never frees stock while its fixed Stripe expiry can
   // still be payable. Reuse the original request and idempotency key to recover.
   if(Number(checkout.expires_at)>Date.now()/1000+30*60){
-   const recovered=await stripe.checkout.sessions.create(checkout.payload,{idempotencyKey:`bag-${checkout.id}`});
+   const recovered=await stripe.checkout.sessions.create(validCheckoutText(checkout.payload),{idempotencyKey:`bag-${checkout.id}`});
    await reconcileCheckout(recovered);
   }else if(Date.now()/1000>Number(checkout.expires_at)+300){
    // No session exists for this reservation, and its immutable expires_at is
@@ -125,7 +126,7 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
   if(error instanceof Error&&error.message.includes("CARD_UNAVAILABLE"))throw new Error("One of these cards has sold or is unavailable. Please review your bag.");
   if(error instanceof Error&&error.message.includes("CHECKOUT_ALREADY_OPEN"))throw new Error("Another checkout is being prepared for your account. Please try again shortly.");throw error;
  }
- const session=checkout.session_id?await stripe.checkout.sessions.retrieve(checkout.session_id):await stripe.checkout.sessions.create(checkout.payload,{idempotencyKey:`bag-${checkout.id}`});
+ const session=checkout.session_id?await stripe.checkout.sessions.retrieve(checkout.session_id):await stripe.checkout.sessions.create(validCheckoutText(checkout.payload),{idempotencyKey:`bag-${checkout.id}`});
  await reconcileCheckout(session);
  if(session.status!=="open")throw new Error("This checkout has ended. Please refresh your bag.");
  return checkoutUrl(session);

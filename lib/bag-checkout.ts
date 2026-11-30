@@ -1,3 +1,4 @@
+import {validCheckoutText} from "./checkout-text";
 import {checkoutCancelPath} from "./checkout-presentation";
 import {allocateCredit} from "./store-credit";
 import {matchesStripeMode,stripeMode} from "./stripe-mode";
@@ -14,7 +15,7 @@ export function bagCheckoutParams(input:BagCheckoutInput):Stripe.Checkout.Sessio
  const totals=bagTotals(slugs,input.prices,input.selection||memberSelection);
  const allocations=allocateCredit(totals.cards,input.creditCents||0);
  const metadata:Record<string,string>={credit_cents:String(input.creditCents||0),...(input.referralCode?{referral_code:input.referralCode}:{}),kind:slugs.length?"bag-order-v2":"membership-v2",phase:stripeMode(),clerk_user_id:input.userId,reservation_id:input.reservationId,card_count:String(slugs.length),physical_card_count:String(totals.physicalCount),retail_cents:String(totals.retailCents),card_cents:String(totals.memberCents),...(input.membership?(input.membershipOffer||membershipOfferMetadata()):{membership_cents:"0"}),...(input.membership?{membership:"founding-annual",membership_price:input.priceId}:{})};
- return {
+ return validCheckoutText({
   mode:input.membership?"subscription":"payment",customer:input.customerId,client_reference_id:input.userId,
   expires_at:input.expiresAt,
   ...(metadata.membership_offer?{discounts:[{coupon:metadata.membership_offer}]}:{}),
@@ -28,7 +29,7 @@ export function bagCheckoutParams(input:BagCheckoutInput):Stripe.Checkout.Sessio
   customer_update:{address:"auto",name:"auto",...(slugs.length?{shipping:"auto" as const}:{})},
   saved_payment_method_options:{payment_method_save:"enabled"},
   custom_text:{submit:{message:`${input.membershipOffer?`Founding offer: $${(Number(metadata.membership_base_discount_cents||0)/100).toFixed(2)} off. Code ${input.referralCode||"discount"}: an additional $${(Number(metadata.referral_discount_cents||0)/100).toFixed(2)} off membership. `:""}${stripeMode()==='test'?'Test checkout. No real payment or shipment.':''}${input.membership?` ${input.membershipOffer?`$${((Number(metadata.membership_cents)-Number(metadata.membership_discount_cents))/100).toFixed(2)} for the first year, then $149/year. Renews annually until canceled.`:annualMembership.renewalCopy} ${slugs.length?"Cards are one-time purchases.":""}`:""}`}},
- };
+ });
 }
 export function checkoutUrl(session:Pick<Stripe.Checkout.Session,"url"|"livemode">){
  if(!matchesStripeMode(session)||!session.url)throw new Error("Checkout unavailable.");

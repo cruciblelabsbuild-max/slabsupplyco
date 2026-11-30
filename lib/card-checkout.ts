@@ -1,3 +1,4 @@
+import {validCheckoutText} from "./checkout-text";
 import {cardUrl} from "./card-url";
 import {matchesStripeMode,stripeMode} from "./stripe-mode";
 import {verifyMembershipOffer} from "./membership-offer";
@@ -20,7 +21,7 @@ export async function createCardCheckout(stripe: Stripe, input: { slug: string; 
   }
   const priceKey=`${Math.round(card.retail*100)}-${Math.round(card.member*100)}`;
   const metadata = { kind: "card-order-v1", phase: stripeMode(), clerk_user_id: input.userId, card_slug: card.slug, card_name: card.name, card_grade: card.grade, card_image: card.image, retail_cents: String(Math.round(card.retail * 100)), card_cents: String(Math.round(card.member * 100)), ...(input.membership ? membershipOfferMetadata() : {membership_cents:"0"}), ...(input.membership ? { membership: "founding-annual", membership_price: input.priceId } : {}) };
-  const session = await stripe.checkout.sessions.create({
+  const session = await stripe.checkout.sessions.create(validCheckoutText({
     mode: input.membership ? "subscription" : "payment",
     customer: input.customerId,
     client_reference_id: input.userId,
@@ -39,7 +40,7 @@ export async function createCardCheckout(stripe: Stripe, input: { slug: string; 
     customer_update: { address: "auto", name: "auto", shipping: "auto" },
     saved_payment_method_options: { payment_method_save: "enabled" },
     custom_text: { submit: { message: `${stripeMode()==='test'?'Test purchase. No real payment or card shipment.':''}${input.membership ? ` ${annualMembership.renewalCopy} The card is a one-time purchase.` : ""}` } },
-  }, { idempotencyKey: input.membership ? `founding-${input.userId}-${input.key}-${priceKey}` : `card-${input.userId}-${card.slug}-${input.key}-${priceKey}` });
+  }), { idempotencyKey: input.membership ? `founding-${input.userId}-${input.key}-${priceKey}` : `card-${input.userId}-${card.slug}-${input.key}-${priceKey}` });
   if (!matchesStripeMode(session) || !session.url) throw new Error("Test checkout unavailable.");
   const url = new URL(session.url);
   if (url.protocol !== "https:" || url.hostname !== "checkout.stripe.com") throw new Error("Unexpected checkout destination.");
