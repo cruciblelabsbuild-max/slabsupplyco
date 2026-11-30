@@ -55,7 +55,7 @@ export default function MembershipValueCalculator(){
      <dl className={styles.breakdown}>
       <div className={styles.trailRow}><dt>Buy for less</dt><dd>+{money(value.purchaseSavings)}</dd><dd className={styles.trail} aria-hidden="true"><span style={{width:trailWidth(value.purchaseSavings)}}/></dd></div>
       <div className={styles.trailRow}><dt>Trade for more</dt><dd>+{money(value.additionalCredit)}</dd><dd className={styles.trail} aria-hidden="true"><span style={{width:trailWidth(value.additionalCredit)}}/></dd></div>
-      <div className={styles.trailRow}><dt>Member benefits</dt><dd>+{money(value.memberBenefits)}</dd><dd className={styles.trail} aria-hidden="true"><span style={{width:trailWidth(value.memberBenefits)}}/></dd></div>
+      <div className={styles.trailRow}><dt>Other member benefits</dt><dd>+{money(value.memberBenefits)}</dd><dd className={styles.trail} aria-hidden="true"><span style={{width:trailWidth(value.memberBenefits)}}/></dd></div>
      </dl>
     </div>
    </div>
