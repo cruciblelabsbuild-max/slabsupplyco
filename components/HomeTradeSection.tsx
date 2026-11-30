@@ -2,17 +2,18 @@
 import {useRef,useState,type KeyboardEvent} from 'react';
 import {ArrowRight,ImagePlus,ClipboardCheck,Package,WalletCards} from 'lucide-react';
 import GradedCardImage from './club/GradedCardImage';
+import Logo from '../app/Logo';
 import styles from './home-trade-section.module.css';
 
 // Editorial trade examples supplied for this section; these are not shop inventory or quotes.
 const examples=[
- {name:'Dark Dragonite Holo #5/82',set:'Team Rocket Unlimited',grade:'PSA 8',image:'dark-dragonite',cents:28000},
- {name:'Milotic ex Holo #96/106',set:'EX Emerald',grade:'PSA 7',image:'milotic-ex',cents:60000},
- {name:'Ninetales #199/197',set:'Obsidian Flames',grade:'PSA 9',image:'ninetales',cents:2900},
- {name:'Magikarp #203/193',set:'Paldea Evolved · Unstamped',grade:'PSA 9',image:'magikarp',cents:28586},
+ {name:'Dark Dragonite Holo #5/82',set:'Team Rocket Unlimited',grade:'PSA 8',image:'dark-dragonite',value:280,otherRate:.8},
+ {name:'Milotic ex Holo #96/106',set:'EX Emerald',grade:'PSA 7',image:'milotic-ex',value:600,otherRate:.9},
+ {name:'Ninetales #199/197',set:'Obsidian Flames',grade:'PSA 9',image:'ninetales',value:29,otherRate:.7},
+ {name:'Magikarp #203/193',set:'Paldea Evolved · Unstamped',grade:'PSA 9',image:'magikarp',value:286,otherRate:.85},
 ];
 const steps=[{icon:ImagePlus,label:'Upload photos'},{icon:ClipboardCheck,label:'Review your offer'},{icon:Package,label:'Ship if you accept'},{icon:WalletCards,label:'Receive credit after inspection'}];
-const money=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:cents%100?2:0,maximumFractionDigits:2}).format(cents/100);
+const money=(value:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(Math.round(value));
 export default function HomeTradeSection({onRequestQuote}:{onRequestQuote:()=>void}){
  const [selected,setSelected]=useState(0),buttons=useRef<(HTMLButtonElement|null)[]>([]);
  const card=examples[selected];
@@ -21,7 +22,7 @@ export default function HomeTradeSection({onRequestQuote}:{onRequestQuote:()=>vo
   const next=event.key==='Home'?0:event.key==='End'?examples.length-1:offset!==null?(index+offset+examples.length)%examples.length:null;
   if(next===null)return;event.preventDefault();setSelected(next);buttons.current[next]?.focus();
  }
- return <section className={`section-shell trade-process ${styles.section}`} id="trade-ins">
+ return <section className="section-shell trade-process" id="trade-ins">
   <div className={styles.layout}>
    <div className={styles.copy}>
     <p className="eyebrow">The trade-in desk</p>
@@ -38,8 +39,8 @@ export default function HomeTradeSection({onRequestQuote}:{onRequestQuote:()=>vo
     </div>
     <div className={styles.pricePanel} aria-live="polite" aria-atomic="true">
      <header><h3>{card.name}</h3><p>{card.set} · {card.grade}</p></header>
-     <dl><div><dt>30-day sale reference</dt><dd>{money(card.cents)}</dd></div><div><dt>Example store credit</dt><dd>{money(card.cents)}</dd></div></dl>
-     <p className={styles.exampleNote} id="trade-example-note">Illustrative example. Actual offers depend on eligibility and inspection.</p>
+     <dl><div><dt>With others</dt><dd>{money(card.value*card.otherRate)}</dd></div><div><dt className={styles.brandLabel}>With <Logo/></dt><dd>{money(card.value)}</dd></div></dl>
+     <p className={styles.exampleNote} id="trade-example-note">Illustrative store credit: 70–90% elsewhere, up to 100% with Slab Supply. Actual offers depend on eligibility and inspection.</p>
     </div>
    </div>
   </div>
