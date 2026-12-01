@@ -1,5 +1,6 @@
-.ratePrice.ratePrice { gap:14px;white-space:nowrap; }
+.ratePrice.ratePrice { gap:9px;white-space:nowrap;align-items:center; }
 .ratePrice.ratePrice strong { letter-spacing:-.035em; }
+.ratePrice.ratePrice span { font:600 14px/1.2 Manrope,sans-serif;transform:translateY(7px); }
 .desktopBenefits { display:contents; }
 .mobileBenefits { display:none; }
 .nextRate.nextRate { margin:0 0 14px;font:400 12px/1.7 Manrope,sans-serif;color:var(--muted); }

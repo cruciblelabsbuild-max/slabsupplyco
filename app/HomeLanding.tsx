@@ -101,6 +101,15 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
   const [noteMessage, setNoteMessage] = useState("");
   const shelfRef = useRef<HTMLDivElement>(null);
   const membershipCardRef = useRef<HTMLDivElement>(null);
+  const membershipJoinRef = useRef<HTMLAnchorElement>(null);
+  const [membershipJoinVisible,setMembershipJoinVisible] = useState(false);
+  useEffect(()=>{
+    const button=membershipJoinRef.current;
+    if(!button||typeof IntersectionObserver==='undefined')return;
+    const observer=new IntersectionObserver(([entry])=>setMembershipJoinVisible(entry.isIntersecting),{threshold:0});
+    observer.observe(button);
+    return()=>observer.disconnect();
+  },[]);
   const [shelfIndex, setShelfIndex] = useState(0);
   const [shelfPageSize, setShelfPageSize] = useState(1);
   const [faqIndex, setFaqIndex] = useState(0);
@@ -225,7 +234,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
         <div className="hero-copy">
           <p className="eyebrow"><Sparkles size={14} /> The membership for graded Pokémon collectors.</p>
           <h1>Collect more.<br /><em>Spend less.</em></h1>
-          <p className="hero-lede">Buy graded Pokémon cards below market prices. Trade eligible slabs for up to 100% of fair market value in club credit. Unlock exclusive drops and member benefits.</p>
+          <p className="hero-lede">Buy graded Pokémon cards below market prices. Trade eligible slabs for up to 100% of fair market value in store credit. Unlock exclusive drops and member benefits.</p>
           <div className="hero-actions"><Link className="button" href="/shop">Explore member deals <ArrowRight size={16} /></Link><a className="text-button" href="#membership" onClick={showMembershipDetails}>See membership details <ArrowRight size={15} /></a></div>
         </div>
 
@@ -294,18 +303,19 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
           <div className="price-card" ref={membershipCardRef}>
             <div className="price-card-top"><span className="status-pill coral">Annual membership</span><div className="membership-emblem" aria-hidden="true"><i /><b>✦</b></div></div>
             <div className={`price ${homeMembershipStyles.ratePrice}`}><strong>{annualMembership.display}</strong><span>{annualMembership.amount<annualMembership.regularAmount?"first year":"/ year"}</span></div>
-            <p>Member pricing, premium trade-in value, exclusive drops, and member benefits—built around collectors.</p>
+            <p className={homeMembershipStyles.nextRate}>{annualMembership.amount<annualMembership.regularAmount?`Then ${annualMembership.regularDisplay}/year. `:""}Renews annually until canceled.</p>
             <ul>
-              <li><Check /> Below-retail member pricing on eligible graded Pokémon cards.</li>
-              <li><Check /> Premium trade-in credit, up to 100% of fair market value on eligible graded slabs.</li>
-              <li><Check /> Exclusive monthly grail drops and member benefits—including one Collect-A-Con general-admission ticket each year.</li>
+              <li><Check /> Below retail prices on eligible graded Pokémon cards</li>
+              <li><Check /> Up to 100% of fair market value in store credit on qualifying trades</li>
+              <li><Check /> Member-only monthly grail drops</li>
+              <li><Check /> One Collect-A-Con general-admission ticket per membership year</li>
             </ul>
             <div className="membership-promise">
               <span>Our Promise</span>
               <p>Your annual membership supports leaner card margins, transparent pricing, and more value returned to collectors.</p>
             </div>
-            <a className="button submit-button" href="/join">Become a member <ArrowRight size={17} /></a>
-            <p className="fine-print membership-renewal">{annualMembership.renewalCopy} Card purchases, applicable taxes, and shipping are separate.</p>
+            <a className="button submit-button" href="/join" ref={membershipJoinRef}>Become a member <ArrowRight size={17} /></a>
+            <p className="fine-print membership-renewal">Card purchases, applicable taxes, and shipping are separate.</p>
           </div>
         </div>
       </section>
@@ -345,7 +355,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
         <div className="final-orbit" />
         <div className="section-shell final-content">
           <p className="eyebrow">The collection should keep moving</p><h2>Be there for<br /><em>the first drop.</em></h2>
-          <p>Join the Pokémon collectors’ club for better card prices, premium trade-in value, exclusive monthly grail drops, and other member benefits.</p>
+          <p>Join Slab Supply for better card prices, premium trade-in value, exclusive monthly grail drops, and other member benefits.</p>
           <div className="final-actions"><a className="button button-light" href="/join">Become a member <ArrowRight size={17} /></a><Link className="button button-ghost" href="/shop">Explore member deals</Link></div>
         </div>
       </section>
@@ -355,7 +365,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
         <div className="section-shell footer-bottom"><p>© 2026 Slab Supply Co. All rights reserved.</p><p>Not affiliated with or endorsed by Nintendo, The Pokémon Company, Game Freak, Creatures, or any grading company. All trademarks belong to their respective owners.</p></div>
       </footer>
 
-      <MobileAccountBar />
+      <div hidden={membershipJoinVisible}><MobileAccountBar /></div>
 
       {noteOpen && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setNoteOpen(false); }}>
