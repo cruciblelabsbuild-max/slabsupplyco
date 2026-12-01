@@ -315,7 +315,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
               <p>Your annual membership supports leaner card margins, transparent pricing, and more value returned to collectors.</p>
             </div>
             <a className="button submit-button" href="/join" ref={membershipJoinRef}>Become a member <ArrowRight size={17} /></a>
-            <p className="fine-print membership-renewal">Card purchases, applicable taxes, and shipping are separate.</p>
+            <p className="fine-print membership-renewal">Card purchases and applicable taxes are separate.</p>
           </div>
         </div>
       </section>
