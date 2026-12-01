@@ -41,7 +41,7 @@ function Navigation({ name, onSignOut, authenticated=false }: { name: string | n
       <Logo href="/" />
       <nav id="club-navigation" className={open ? "nav-links open" : "nav-links"} aria-label="Primary navigation">
         <div className="mobile-session"><span className="session-avatar"><UserRound size={18} /></span><div><strong>Welcome aboard.</strong><p>{authenticated?"Complete your membership to get started.":"You’re browsing as a guest"}</p></div></div>
-        {guestLinks.map(([href,label])=><Link key={href} href={href} aria-current={path.startsWith(href)?"page":undefined} onClick={()=>setOpen(false)}>{label}</Link>)}
+        {guestLinks.map(([href,label])=><Link key={href} href={href} aria-current={path.startsWith(href)?"page":undefined} onClick={()=>setOpen(false)}>{path==="/"&&href==="/trade-ins"?"Trades":label}</Link>)}
         <div className="mobile-account-actions">{authenticated?<button className="button" type="button" onClick={logout} disabled={leaving}>Sign out<LogOut size={15}/></button>:<Link className="button" href="/sign-in" onClick={()=>setOpen(false)}>Sign in<ArrowRight size={15}/></Link>}<Link href="/join" onClick={()=>setOpen(false)}>Become a member</Link></div>
       </nav>
       <div className="club-header-actions"><BagTrigger/>{authenticated?<button type="button" className="session-sign-in" style={{border:0,background:"none"}} onClick={logout} disabled={leaving}><LogOut size={15}/><span>Sign out</span></button>:<Link className="session-sign-in" href="/sign-in"><UserRound size={15}/><span>Sign in</span></Link>}<Link className="button button-small" href="/join">Become a member<ArrowRight size={14}/></Link></div>
