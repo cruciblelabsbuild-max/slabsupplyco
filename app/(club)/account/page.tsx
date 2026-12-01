@@ -1,3 +1,5 @@
+import {accountEntryDestination} from "../../../lib/account-entry";
+import SupportLink from "../../../components/club/SupportLink";
 import {stripeMode} from "../../../lib/stripe-mode";
 import {pendingActivation} from "../../../lib/membership-activation";
 import {redirect} from "next/navigation";
@@ -16,7 +18,9 @@ export const metadata = { title: "Member home · Slab Supply Co.", robots: { ind
 export default async function MemberArea() {
  const member = await requireMember();
  const membership=await membershipForUser(member.id);
- if(membership.state!=="active-test")redirect("/join?checkout=continue");
+ const destination=accountEntryDestination(membership.state);
+ if(destination==='/join')redirect(destination);
+ if(!destination)return <section className="section-shell club-section-bottom"><div className="club-page-intro"><p className="eyebrow">My account</p><h1>We couldn’t load<br/><em>your membership.</em></h1><p>Please refresh to try again.</p><a className="button" href="/account">Try again</a></div><SupportLink category="members"/></section>;
  const activation=await pendingActivation(member.id);if(activation)redirect(activation);
  const [user,orders,grails] = await Promise.all([(await clerkClient()).users.getUser(member.id).catch(()=>null),ordersForUser(member.id),confirmedGrailDrop(grailCycle().current).then(drop=>({drop,unavailable:false})).catch(()=>({drop:null,unavailable:true}))]);
  const metrics=memberHomeMetrics(user?(stripeMode()==='live'?{}:user.privateMetadata):null);
