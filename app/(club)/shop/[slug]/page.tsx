@@ -41,17 +41,14 @@ export default async function CardPage({params,searchParams}:{params:Promise<{sl
  return <ProductVisibility slug={card.productSlug}><div className="section-shell club-section-bottom">
   <Link className="club-back" href={card.saleChannel==='grail'?'/drops':'/shop'}><ArrowLeft size={14}/> Back to {card.saleChannel==='grail'?'grail drops':'member deals'}</Link>
   <div className={styles.detail}>
-   <div className={styles.imageColumn}>
-    <div className={styles.art}><CardBagBadge slug={card.productSlug}/><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grader} eager/></div>
-    <section className={styles.imageNote}><h2>About our cards</h2><p>We use representative images in a consistent Slab Supply display holder and keep individual certification numbers private. You’ll receive the card, edition, grading company, and grade shown in the listing, in its original certified holder. The certification number and small visual details may vary.</p></section>
-   </div>
+   <div className={styles.art}><CardBagBadge slug={card.productSlug}/><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grader} eager/></div>
    <div className={styles.copy}>
     <p className={styles.meta}>{card.year} · {card.set} · {card.language}</p>
     <h1 className={styles.title}>{card.name}</h1>
     <span className={styles.grade}><BadgeCheck size={15}/> {card.grade}</span>
     <section className={styles.note}><h2>Why we chose it</h2><p>{card.description}</p></section>
     <div className={styles.pricing}><LaunchCardPrices slug={card.productSlug} retail={card.retail} member={card.member}/></div>
-    <div className={styles.actions}><BuyCardButton slug={card.productSlug} hasAccess={hasAccess}/></div>
+    <div className={styles.actions}><BuyCardButton slug={card.productSlug} hasAccess={hasAccess}/><details className={styles.imageNote}><summary>About our cards</summary><p>We use representative images in a consistent Slab Supply display holder and keep individual certification numbers private. You’ll receive the card, edition, grading company, and grade shown in the listing, in its original certified holder. The certification number and small visual details may vary.</p></details></div>
    </div>
   </div>
  </div></ProductVisibility>;
