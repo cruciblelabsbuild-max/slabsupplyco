@@ -1,4 +1,3 @@
-import {supportedMarketEstimate} from "./market-comparison";
 import {catalogSnapshot} from "./inventory-catalog";
 import {cache} from "react";
 import {inventoryDb,ensureInventory} from "./inventory-db";
@@ -19,11 +18,7 @@ export async function readPricingRecords(includeRemoved=false):Promise<PricingRe
  const overrides=new Map(rows.map(row=>[row.slug,row]));return defaultPricingRecords((await catalogSnapshot(includeRemoved)).products).map(row=>overrides.get(row.slug)||row);
 }
 // Request-scoped only: new storefront requests always read the saved prices.
-export const pricingSnapshot=cache(async()=>{
- const prices=pricesFromRecords(await readPricingRecords());
- for(const card of (await catalogSnapshot()).products){const price=prices[card.slug];if(price)price.estimateSupported=supportedMarketEstimate(card,price.retail);}
- return prices;
-});
+export const pricingSnapshot=cache(async()=>pricesFromRecords(await readPricingRecords()));
 export async function saveCardPricing(body:Record<string,unknown>,actorId:string){
  if(!actorId)throw Error("Admin identity is required.");
  const products=(await catalogSnapshot()).products;const input=pricingInput(body,products);await ensureCardPricing();
