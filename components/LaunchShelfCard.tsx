@@ -12,9 +12,9 @@ export function LaunchCardPrices({retail,member,slug}:{retail:number;member:numb
   const bag=useBag(),saved=slug?bag.prices[slug]:undefined;
   if(saved){retail=saved.retail;member=saved.member;}
   return <dl className={styles.pricing}>
-    <div className={styles.retail}><dt>Retail</dt><dd><s>{dollars(retail)}</s></dd></div>
+    <div className={styles.retail}><dt>Est. Retail</dt><dd><s>{dollars(retail)}</s></dd></div>
     <div className={styles.member}><dt>Member price</dt><dd>{dollars(member)}</dd></div>
-    <div className={styles.savings}><dt>Your savings</dt><dd>{dollars(Math.floor((Math.round(retail*100)-member*100)/100))}</dd></div>
+    <div className={styles.savings}><dt>Est. savings</dt><dd>{dollars(Math.floor((Math.round(retail*100)-member*100)/100))}</dd></div>
   </dl>;
 }
 export default function LaunchShelfCard({card,eager=false,heading="h2"}:{card:Card;eager?:boolean;heading?:"h2"|"h3"}) {
