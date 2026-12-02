@@ -1,4 +1,5 @@
 "use client";
+import {analyticsPageLabel} from "../../lib/analytics-journey-core";
 import VisitorJourneys from "./VisitorJourneys";
 import Link from "next/link";
 import {useState,useRef,useEffect,type FormEvent} from "react";
@@ -38,7 +39,7 @@ export default function AnalyticsDashboard({initial}:{initial:BusinessAnalytics|
     <section className={styles.panel}><h2>Next grail votes</h2><p className={styles.subtext}>{new Date(`${data.grailMonth}-01T12:00:00Z`).toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"})} · current active votes</p><Ranking rows={data.grails.map(g=>({name:g.name,count:g.votes,detail:g.grade}))} empty={data.inventory?"No votes yet.":"Grail votes could not load."}/></section>
     <section className={styles.panel}><h2>Favorite Pokémon</h2><p className={styles.subtext}>Preferences from active members</p>{interests?<Ranking rows={interests.favorites} empty="No favorite Pokémon saved yet."/>:<p className={styles.empty}>Member preferences could not load.</p>}</section>
     <section className={styles.panel}><h2>Collecting interests</h2><p className={styles.subtext}>Sets, eras, and styles requested in member profiles</p>{interests?<><Ranking rows={interests.themes} empty="No collecting themes saved yet."/><p className={styles.footnote}>{interests.completed} of {interests.total} active member profiles include collecting preferences.</p></>:<p className={styles.empty}>Member preferences could not load.</p>}</section>
-    <section className={styles.panel}><h2>Popular pages</h2><Ranking rows={(data.traffic?.pages||[]).map(p=>({name:p.path,count:p.views,detail:`${p.visits} visits`}))} empty={data.traffic?"No page visits in this period.":"Website activity could not load."}/></section>
+    <section className={styles.panel}><h2>Popular pages</h2><p className={styles.subtext}>Page views and distinct visit IDs with page activity in the selected UTC dates. Includes activity before journey tracking began.</p><Ranking rows={(data.traffic?.pages||[]).map(p=>({name:analyticsPageLabel(p.path),count:p.views,detail:`${p.visits} visits`}))} empty={data.traffic?"No page visits in this period.":"Website activity could not load."}/></section>
    </div>
    <div className={styles.threeColumns}>
     <section className={styles.panel}><h2>Inventory</h2><dl className={styles.rows}><div><dt>Available units</dt><dd>{data.inventory?.available??"—"}</dd></div><div><dt>Reserved at checkout</dt><dd>{data.inventory?.reserved??"—"}</dd></div><div><dt>Sold units</dt><dd>{data.inventory?.sold??"—"}</dd></div></dl><Link className={styles.textButton} href="/trade-admin/inventory">Open inventory →</Link></section>

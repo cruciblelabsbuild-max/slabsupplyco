@@ -61,13 +61,13 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
     setPending(true);setError("");
     try {
       const response=await fetch(card?"/api/cards/checkout":"/api/checkout",{method:"POST",headers:{"Content-Type":"application/json"},signal:request.signal,body:JSON.stringify({acceptRenewal:true,referralCode:verifiedReferral,...(card==="bag"?{slugs:shoppingBag.slugs}:card?{slug:card}:{})})});
-      const result=await response.json() as {url?:string;message?:string};
+      const result=await response.json() as {url?:string;message?:string;checkoutEventId?:string};
       if(request.signal.aborted)return;
       if(!response.ok || !result.url)throw new Error(result.message || "Checkout could not open. Please try again.");
       const url=new URL(result.url);
       if(url.protocol!=="https:" || url.hostname!=="checkout.stripe.com")throw new Error("Checkout could not open. Please try again.");
       try{sessionStorage.removeItem(consentKey);sessionStorage.removeItem("ssc_join_details");}catch{}
-      trackMeta('InitiateCheckout',{},crypto.randomUUID());
+      trackMeta('InitiateCheckout',{},result.checkoutEventId||crypto.randomUUID());
       window.location.assign(url.toString());
     }catch(error){if(request.signal.aborted)return;setError(error instanceof Error ? error.message : "Checkout could not open.");setPending(false);}
   }
@@ -81,6 +81,7 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
       const resume=enrollmentAuthResume(identity,window.location.hash,consent);
       if(resume.showIdentity){setAccepted(resume.accepted);setDetails(true);}
     }catch{/* Consent is never assumed from invalid or unavailable storage. */}
+    try{if(signedIn&&sessionStorage.getItem('ssc_membership_auth_pending')==='1'){void recordUsage('auth_complete',undefined,'membership');sessionStorage.removeItem('ssc_membership_auth_pending');}}catch{}
     setIntentRestored(true);
     });return()=>cancelAnimationFrame(frame);
   // Restore the external enrollment intent; field edits must not restart checkout.
@@ -94,7 +95,8 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
   },[intentRestored,signedIn,ready,autoContinue,card,shoppingBag.slugs.length,codeValue,appliedCode?.code]);
   function proceed(){
     if(!accepted || pending || Boolean(codeValue&&!appliedCode))return;
-    recordUsage("signup_start");
+    recordUsage("signup_start",undefined,"membership");
+    if(!signedIn){recordUsage("auth_required",undefined,"membership");try{sessionStorage.setItem("ssc_membership_auth_pending","1");}catch{}}
     if(signedIn){void checkout(true,appliedCode?.code);return;}
     try{sessionStorage.setItem(consentKey,JSON.stringify({version:enrollmentTermsVersion,at:Date.now()}));}catch{}
     window.history.replaceState(window.history.state,"",enrollmentIdentityUrl(window.location.href,signIn?"sign-in":"sign-up"));

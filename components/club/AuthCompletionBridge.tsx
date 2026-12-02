@@ -16,7 +16,7 @@ export default function AuthCompletionBridge({ destination }: { destination: str
       try {
         const token = await getToken({ skipCache: true });
         if (!token) throw new Error("Session is not ready.");
-        if(!canceled){recordUsage("auth_complete");window.location.replace(destination);}
+        if(!canceled){await recordUsage("auth_complete",undefined,destination.includes("/join")?"membership":"browse");if(!canceled)window.location.replace(destination);}
       } catch {
         if(canceled)return;
         if (attempt < 2) timer = setTimeout(() => void finish(attempt + 1), 500);

@@ -1,3 +1,6 @@
+import {measurementQa} from '../measurement-qa';
+import {checkoutMeasurement} from '../checkout-measurement';
+import {stripeMode} from '../stripe-mode';
 import {createHash} from 'node:crypto';
 import type Stripe from 'stripe';
 import {currentUser} from '@clerk/nextjs/server';
@@ -16,12 +19,20 @@ export function matchingContext(headers:Headers){
 /** Observe the verified server-created checkout, never a client-supplied price or payment. */
 export async function observeCheckout(request:Request,session:Stripe.Checkout.Session){
  try{
-  const cookie=request.headers.get('cookie')||'';
-  if(privacyBlocked(request.headers)||cookiePresent(cookie,analyticsExclusionCookie)||cookiePresent(cookie,adsOptOutCookie))return;
-  const user=await currentUser();if(!user||excludedProfile(user)||session.client_reference_id!==user.id||session.metadata?.clerk_user_id!==user.id)return;
+  const cookie=request.headers.get('cookie')||'',qa=await measurementQa(request);
+  if(privacyBlocked(request.headers)||!qa&&cookiePresent(cookie,analyticsExclusionCookie)||cookiePresent(cookie,adsOptOutCookie))return;
+  const user=await currentUser();if(!user||!qa&&excludedProfile(user))return;
+  const facts=checkoutMeasurement(session,user.id,stripeMode()==='live');if(!facts)return;
   const visit=cookieValue(cookie,visitCookie),id=visitUuid.test(visit)?visit:null;
-  await ensureAnalytics();const db=inventoryDb();
-  await db`WITH added AS (INSERT INTO ssc_marketing_checkouts(session_id,user_id,visit_id,context,meta_allowed) VALUES(${session.id},${user.id},${id}::uuid,${JSON.stringify(matchingContext(request.headers))}::jsonb,${metaEnabled()}) ON CONFLICT DO NOTHING RETURNING visit_id) INSERT INTO ssc_usage_events(session_id,event,path) SELECT visit_id,'checkout_start','/checkout' FROM added WHERE visit_id IS NOT NULL ON CONFLICT DO NOTHING`;
+  await ensureAnalytics();const db=inventoryDb(),context=matchingContext(request.headers);
+  await db`INSERT INTO ssc_marketing_checkouts(session_id,user_id,visit_id,context,meta_allowed,checkout_kind,includes_membership,qa_run_id) VALUES(${session.id},${user.id},${id}::uuid,${JSON.stringify(context)}::jsonb,${metaEnabled()},${facts.kind},${facts.membership},${qa?.id||null}::uuid) ON CONFLICT DO NOTHING`;
+  if(id)await db`INSERT INTO ssc_usage_events(session_id,event,path,intent) VALUES(${id}::uuid,'checkout_start',${facts.membership?'/join':'/checkout'},${facts.membership?'membership':'cards'}) ON CONFLICT DO NOTHING`;
+  const matching=qa?{client_user_agent:context.client_user_agent,external_id:[createHash('sha256').update('measurement-qa:'+qa.id).digest('hex')]}:context;
+  if(metaEnabled()&&(qa||context.fbp||context.fbc)){
+   const event={event_name:'InitiateCheckout',event_id:facts.id,event_time:Math.floor(Date.now()/1000),action_source:'website',event_source_url:`https://www.slabsupply.co${facts.membership?'/join':'/checkout'}`,user_data:matching,custom_data:{currency:'USD',...(facts.value!==undefined?{value:facts.value}:{}),content_type:'product'}};
+   await db`INSERT INTO ssc_meta_queue(event_id,event,qa_run_id,test_event_code) VALUES(${facts.id},${JSON.stringify(event)}::jsonb,${qa?.id||null}::uuid,${qa?.testCode||null}) ON CONFLICT DO NOTHING`;
+  }
+  return facts.id;
  }catch{/* Measurement cannot prevent checkout or alter its price. */}
 }
 export function conversionEvent(session:Parameters<typeof purchaseDetails>[0],userId:string,context:Record<string,unknown>,now=Date.now()){
@@ -34,8 +45,8 @@ export async function capturePaidCheckout(session:Stripe.Checkout.Session){
  const row=(await db`SELECT m.*,c.status FROM ssc_marketing_checkouts m JOIN ssc_checkouts c ON c.session_id=m.session_id AND c.user_id=m.user_id WHERE m.session_id=${session.id} AND c.status='paid'`)[0];
  if(!row||!purchaseDetails(session,String(row.user_id)))return;
  // Paid visits are retained even if advertising matching is unavailable.
- await db`UPDATE ssc_marketing_checkouts SET paid_at=coalesce(paid_at,now()) WHERE session_id=${session.id}`;
- if(!row.meta_allowed||!metaEnabled())return;
+ await db`UPDATE ssc_marketing_checkouts m SET paid_at=coalesce(m.paid_at,now()),first_membership=m.includes_membership AND NOT EXISTS(SELECT 1 FROM ssc_checkouts prior WHERE prior.user_id=m.user_id AND prior.status='paid' AND prior.session_id<>m.session_id AND prior.payload->'metadata'->>'membership'='founding-annual' AND prior.created_at<m.created_at) WHERE m.session_id=${session.id}`;
+ if(row.qa_run_id||!row.meta_allowed||!metaEnabled())return;
  const event=conversionEvent(session,String(row.user_id),row.context);if(!event)return;
  await db`INSERT INTO ssc_meta_queue(event_id,event) VALUES(${event.event_id},${JSON.stringify(event)}::jsonb) ON CONFLICT DO NOTHING`;
  if(session.metadata?.membership==='founding-annual'){const registration={...event,event_name:'CompleteRegistration',event_id:event.event_id+'-membership',custom_data:{status:true}};await db`INSERT INTO ssc_meta_queue(event_id,event) VALUES(${registration.event_id},${JSON.stringify(registration)}::jsonb) ON CONFLICT DO NOTHING`;}
@@ -43,12 +54,13 @@ export async function capturePaidCheckout(session:Stripe.Checkout.Session){
 export async function dispatchConversions(){
  if(!metaEnabled()||!process.env.META_CONVERSIONS_ACCESS_TOKEN)return {sent:0,configured:false};
  await ensureAnalytics();const db=inventoryDb();
- const rows=await db`WITH picked AS (SELECT event_id FROM ssc_meta_queue WHERE status IN ('pending','sending') AND next_attempt<=now() AND (lease_until IS NULL OR lease_until<now()) AND attempts<10 ORDER BY next_attempt LIMIT 20 FOR UPDATE SKIP LOCKED) UPDATE ssc_meta_queue q SET status='sending',lease_until=now()+interval '2 minutes',attempts=attempts+1 FROM picked WHERE q.event_id=picked.event_id RETURNING q.event_id,q.event`;
+ const rows=await db`WITH picked AS (SELECT event_id FROM ssc_meta_queue WHERE status IN ('pending','sending') AND next_attempt<=now() AND (lease_until IS NULL OR lease_until<now()) AND attempts<10 ORDER BY next_attempt LIMIT 20 FOR UPDATE SKIP LOCKED) UPDATE ssc_meta_queue q SET status='sending',lease_until=now()+interval '2 minutes',attempts=attempts+1 FROM picked WHERE q.event_id=picked.event_id RETURNING q.event_id,q.event,q.qa_run_id,q.test_event_code`;
  let sent=0;
  for(const row of rows){
   try{
+   if(row.qa_run_id&&!row.test_event_code)throw Error('QA event requires a Meta test code');
    if(Number(row.event.event_time)<Date.now()/1000-6*86400){await db`UPDATE ssc_meta_queue SET status='expired',lease_until=NULL,error='Event expired' WHERE event_id=${row.event_id}`;continue;}
-   const response=await fetch(`https://graph.facebook.com/v24.0/${metaPixelId}/events`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${process.env.META_CONVERSIONS_ACCESS_TOKEN}`},body:JSON.stringify({data:[row.event]}),signal:AbortSignal.timeout(12000)});
+   const response=await fetch(`https://graph.facebook.com/v24.0/${metaPixelId}/events`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${process.env.META_CONVERSIONS_ACCESS_TOKEN}`},body:JSON.stringify({data:[row.event],...(row.test_event_code?{test_event_code:row.test_event_code}:{})}),signal:AbortSignal.timeout(12000)});
    const result=await response.json() as {events_received?:number;error?:{code?:number}};
    if(!response.ok||result.events_received!==1)throw Error(`Meta response ${response.status}, code ${result.error?.code||0}`);
    await db`UPDATE ssc_meta_queue SET status='sent',sent_at=now(),lease_until=NULL,error=NULL WHERE event_id=${row.event_id}`;sent++;

@@ -18,11 +18,11 @@ export function BagCheckoutButton({active,autoContinue=false}:{active:boolean;au
  const total=bagTotals(bag.slugs,bag.prices,bag.selection).memberCents;const applied=creditPayment(total,availableCredit||0,useCredit).creditCents;const fullyCovered=total>0&&applied===total;
  async function checkout(){checkoutRequest.current?.abort();const request=new AbortController();checkoutRequest.current=request;setPending(true);setError("");try{
   const response=await fetch("/api/cards/checkout",{method:"POST",headers:{"Content-Type":"application/json"},signal:request.signal,body:JSON.stringify({slugs:bag.slugs,useCredit,requestId:requestId.current})});
-  const result=await response.json() as {url?:string;message?:string};
+  const result=await response.json() as {url?:string;message?:string;checkoutEventId?:string};
   if(request.signal.aborted)return;
   if(response.status===401||response.status===400){router.push("/join?bag=1");return;}
   if(!response.ok||!result.url)throw Error(result.message||"Checkout could not open.");
-  const url=new URL(result.url);if(!(url.origin===window.location.origin&&url.pathname==="/account/orders")&&(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com"))throw Error("Checkout could not open.");if(url.hostname==='checkout.stripe.com')trackMeta('InitiateCheckout',{value:(total-applied)/100,currency:'USD',num_items:bag.slugs.length},crypto.randomUUID());window.location.assign(url.toString());
+  const url=new URL(result.url);if(!(url.origin===window.location.origin&&url.pathname==="/account/orders")&&(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com"))throw Error("Checkout could not open.");if(url.hostname==='checkout.stripe.com')trackMeta('InitiateCheckout',{value:(total-applied)/100,currency:'USD',num_items:bag.slugs.length},result.checkoutEventId||crypto.randomUUID());window.location.assign(url.toString());
  }catch(error){if(request.signal.aborted)return;setError(error instanceof Error?error.message:"Please try again.");setPending(false);await bag.refresh();}}
  useEffect(()=>{if(autoContinue&&active&&availableCredit!==null&&!fullyCovered&&bag.slugs.length&&!started.current){started.current=true;const url=new URL(window.location.href);url.searchParams.delete('continue');window.history.replaceState(window.history.state,'',url);void checkout();}
  // The authenticated return consumes this checkout intent once after the bag loads.

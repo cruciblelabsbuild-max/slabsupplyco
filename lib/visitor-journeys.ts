@@ -1,13 +1,50 @@
 import {inventoryDb} from './inventory-db';
 import {ensureAnalytics} from './analytics-store';
 import type {AnalyticsRange} from './analytics-core';
+import {emptyJourneyMetrics,paidMetaAttribution,verifiedMetaAds,type JourneySegment} from './analytics-journey-core';
+export const journeyCohortSql=`WITH activity AS (
+ SELECT session_id,min(created_at) AS first_at,max(observed_at) AS last_at,
+ bool_or(event='page_view' AND path='/join') AS joined,bool_or(event='signup_start' AND path='/join') AS clicked,
+ bool_or(event='auth_required' AND intent='membership') AS auth_required,bool_or(event='auth_complete' AND intent='membership') AS auth_completed,
+ bool_or(event='page_view' AND path LIKE '/shop/%') AS cards,bool_or(event='bag_add') AS bags
+ FROM ssc_usage_events WHERE created_at>=$1::timestamptz AND created_at<$2::timestamptz GROUP BY session_id
+ ), checkout_activity AS (
+ SELECT visit_id,bool_or(includes_membership AND created_at>=$1::timestamptz AND created_at<$2::timestamptz) AS membership_checkout,bool_or(NOT includes_membership AND checkout_kind IN ('bag-order-v2','card-order-v1') AND created_at>=$1::timestamptz AND created_at<$2::timestamptz) AS card_checkout,
+ bool_or(includes_membership AND first_membership AND paid_at IS NOT NULL AND paid_at>=$1::timestamptz AND paid_at<$2::timestamptz) AS membership_paid,
+ bool_or(NOT includes_membership AND paid_at IS NOT NULL AND paid_at>=$1::timestamptz AND paid_at<$2::timestamptz) AS card_paid
+ FROM ssc_marketing_checkouts WHERE (created_at>=$1::timestamptz AND created_at<$2::timestamptz) OR (paid_at>=$1::timestamptz AND paid_at<$2::timestamptz) GROUP BY visit_id
+ ), cohort AS (
+ SELECT id FROM ssc_visit_sessions WHERE created_at>=$1::timestamptz AND created_at<$2::timestamptz
+ UNION SELECT session_id FROM activity UNION SELECT visit_id FROM checkout_activity WHERE visit_id IS NOT NULL
+ ) SELECT c.id::text,v.source,v.medium,v.campaign,v.ad,v.device,v.qa_run_id::text,v.id IS NULL AS historical,
+ coalesce(v.landing,'') AS landing,coalesce(v.last_path,'') AS last_path,coalesce(v.last_seen,a.last_at)::text AS last_seen,
+ coalesce(a.joined,false) AS joined,coalesce(a.clicked,false) AS clicked,coalesce(a.auth_required,false) AS auth_required,
+ coalesce(a.auth_completed,false) AS auth_completed,
+ coalesce(a.cards,false) AS cards,coalesce(a.bags,false) AS bags,coalesce(k.membership_checkout,false) AS membership_checkout,coalesce(k.membership_paid,false) AS membership_paid,
+ coalesce(k.card_checkout,false) AS card_checkout,coalesce(k.card_paid,false) AS card_paid,
+ coalesce((SELECT jsonb_agg(t.path ORDER BY t.at) FROM (SELECT path,min(created_at) AS at FROM ssc_usage_events e WHERE e.session_id=c.id AND e.event='page_view' AND e.created_at>=$1::timestamptz AND e.created_at<$2::timestamptz GROUP BY path ORDER BY at LIMIT 15)t),'[]'::jsonb) AS pages
+ FROM cohort c LEFT JOIN ssc_visit_sessions v ON v.id=c.id LEFT JOIN activity a ON a.session_id=c.id LEFT JOIN checkout_activity k ON k.visit_id=c.id`;
+export const joinReconciliationSql=`WITH first_tracking AS (SELECT min(created_at) AS at FROM ssc_visit_sessions WHERE qa_run_id IS NULL), joins AS (
+ SELECT e.session_id,min(e.created_at) AS first_join,count(*)::int AS views FROM ssc_usage_events e LEFT JOIN ssc_visit_sessions v ON v.id=e.session_id WHERE e.event='page_view' AND e.path='/join' AND e.created_at>=$1::timestamptz AND e.created_at<$2::timestamptz AND v.qa_run_id IS NULL GROUP BY e.session_id
+ ) SELECT j.session_id::text,j.first_join::text,j.views,v.created_at::text AS journey_created,(SELECT at::text FROM first_tracking) AS tracking_started,
+ CASE WHEN v.id IS NULL AND j.first_join<(SELECT at FROM first_tracking) THEN 'Before journey tracking' WHEN v.id IS NULL THEN 'Missing journey record' WHEN v.created_at<$1::timestamptz OR v.created_at>=$2::timestamptz THEN 'Journey started outside selected dates' ELSE 'Recorded journey' END AS reason
+ FROM joins j LEFT JOIN ssc_visit_sessions v ON v.id=j.session_id ORDER BY j.first_join`;
 export async function visitorJourneys(range:AnalyticsRange){
  await ensureAnalytics();const db=inventoryDb(),from=new Date(range.from).toISOString(),to=new Date(range.to).toISOString();
- const [campaigns,funnel,exits,recent]=await Promise.all([
- db`SELECT v.source,v.medium,v.campaign,v.ad,v.adset,v.device,count(*)::int AS visits,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM ssc_usage_events e WHERE e.session_id=v.id AND e.event='bag_add'))::int AS bags,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM ssc_marketing_checkouts c WHERE c.visit_id=v.id))::int AS checkouts,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM ssc_marketing_checkouts c WHERE c.visit_id=v.id AND c.paid_at IS NOT NULL))::int AS purchases FROM ssc_visit_sessions v WHERE v.created_at>=${from}::timestamptz AND v.created_at<${to}::timestamptz GROUP BY v.source,v.medium,v.campaign,v.ad,v.adset,v.device ORDER BY visits DESC LIMIT 50`,
- db`SELECT count(*)::int AS visits,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM ssc_usage_events e WHERE e.session_id=v.id AND e.path LIKE '/shop/%' AND e.event='page_view'))::int AS cards,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM ssc_usage_events e WHERE e.session_id=v.id AND e.event='bag_add'))::int AS bags,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM ssc_usage_events e WHERE e.session_id=v.id AND e.path='/join' AND e.event='page_view'))::int AS joins,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM ssc_marketing_checkouts c WHERE c.visit_id=v.id))::int AS checkouts,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM ssc_marketing_checkouts c WHERE c.visit_id=v.id AND c.paid_at IS NOT NULL))::int AS purchases FROM ssc_visit_sessions v WHERE v.created_at>=${from}::timestamptz AND v.created_at<${to}::timestamptz`,
- db`SELECT last_path,count(*)::int AS visits FROM ssc_visit_sessions v WHERE v.created_at>=${from}::timestamptz AND v.created_at<${to}::timestamptz AND v.last_seen<now()-interval '30 minutes' AND NOT EXISTS(SELECT 1 FROM ssc_marketing_checkouts c WHERE c.visit_id=v.id AND c.paid_at IS NOT NULL) GROUP BY last_path ORDER BY visits DESC LIMIT 10`,
- db`SELECT v.id,v.source,v.campaign,v.ad,v.device,v.landing,v.last_path,v.last_seen,v.last_seen>=now()-interval '30 minutes' AS active,EXISTS(SELECT 1 FROM ssc_marketing_checkouts c WHERE c.visit_id=v.id AND c.paid_at IS NOT NULL) AS purchased,coalesce((SELECT jsonb_agg(t.path ORDER BY t.created_at) FROM (SELECT e.path,min(e.created_at) AS created_at FROM ssc_usage_events e WHERE e.session_id=v.id AND e.event='page_view' GROUP BY e.path ORDER BY min(e.created_at) LIMIT 15) t),'[]'::jsonb) AS pages FROM ssc_visit_sessions v WHERE v.created_at>=${from}::timestamptz AND v.created_at<${to}::timestamptz ORDER BY v.last_seen DESC LIMIT 30`,
+ const [rows,reconciliation]=await Promise.all([
+ db.query(journeyCohortSql,[from,to]),
+ db.query(joinReconciliationSql,[from,to]),
  ]);
- return {campaigns:campaigns.map(r=>({source:String(r.source),medium:String(r.medium),campaign:String(r.campaign),ad:String(r.ad),adset:String(r.adset),device:String(r.device),visits:Number(r.visits),bags:Number(r.bags),checkouts:Number(r.checkouts),purchases:Number(r.purchases)})),funnel:{visits:Number(funnel[0].visits),cards:Number(funnel[0].cards),bags:Number(funnel[0].bags),joins:Number(funnel[0].joins),checkouts:Number(funnel[0].checkouts),purchases:Number(funnel[0].purchases)},exits:exits.map(r=>({path:String(r.last_path),visits:Number(r.visits)})),recent:recent.map(r=>({id:String(r.id).slice(0,8),source:String(r.source),campaign:String(r.campaign),ad:String(r.ad),device:String(r.device),landing:String(r.landing),lastPath:String(r.last_path),lastSeen:new Date(r.last_seen).toISOString(),active:Boolean(r.active),purchased:Boolean(r.purchased),pages:r.pages as string[]}))};
+ const groups=new Map<string,JourneySegment>();
+ const recent=rows.map(r=>{
+  const actual={source:String(r.source||'direct'),medium:String(r.medium||''),ad:String(r.ad||'')},paidMeta=paidMetaAttribution(actual);
+  const dims={source:paidMeta?actual.source:'Unattributed',medium:paidMeta?actual.medium:'',campaign:paidMeta?String(r.campaign||''):'',ad:paidMeta?actual.ad:'',adName:paidMeta?verifiedMetaAds[actual.ad].name:'Unattributed',paidMeta,device:String(r.device||'unknown'),qaRun:r.qa_run_id?String(r.qa_run_id):null};
+  const key=JSON.stringify(dims),g=groups.get(key)||{...dims,...emptyJourneyMetrics()};
+  const m={visits:1,joins:Number(r.joined),clicks:Number(r.clicked),authRequired:Number(r.auth_required),authCompleted:Number(r.auth_completed),checkouts:Number(r.membership_checkout),memberships:Number(r.membership_paid),cardViews:Number(r.cards),bags:Number(r.bags),cardCheckouts:Number(r.card_checkout),cardPurchases:Number(r.card_paid),historical:Number(r.historical)};
+  for(const k of Object.keys(m) as (keyof typeof m)[])g[k]+=m[k];groups.set(key,g);
+  return {...dims,id:String(r.id).slice(0,8),originalSource:actual.source,landing:String(r.landing),lastPath:String(r.last_path)||(r.pages as string[]).at(-1)||'Unknown',lastSeen:r.last_seen?new Date(r.last_seen).toISOString():null,active:!!r.last_seen&&Date.parse(r.last_seen)>Date.now()-1800000,purchased:Boolean(r.membership_paid||r.card_paid),pages:r.pages as string[]};
+ }).sort((a,b)=>(b.lastSeen?Date.parse(b.lastSeen):0)-(a.lastSeen?Date.parse(a.lastSeen):0));
+ const tracking=(await db`SELECT min(created_at)::text AS started FROM ssc_visit_sessions WHERE qa_run_id IS NULL`)[0]?.started;
+ const joinAudit={pageVisits:reconciliation.length,recordedJourneys:reconciliation.filter(r=>r.journey_created).length,oldReportJourneys:reconciliation.filter(r=>r.reason==='Recorded journey').length,beforeTracking:reconciliation.filter(r=>r.reason==='Before journey tracking').length,missingRecords:reconciliation.filter(r=>r.reason==='Missing journey record').length,outsideStartDate:reconciliation.filter(r=>r.reason==='Journey started outside selected dates').length,visits:reconciliation.map(r=>({id:String(r.session_id).slice(0,8),firstJoin:String(r.first_join),journeyCreated:r.journey_created?String(r.journey_created):null,reason:String(r.reason)}))};
+ return {segments:[...groups.values()],recent,trackingStartedAt:tracking?new Date(tracking).toISOString():null,joinAudit,ads:Object.entries(verifiedMetaAds).map(([id,ad])=>({id,name:ad.name}))};
 }
