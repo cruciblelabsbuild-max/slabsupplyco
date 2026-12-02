@@ -48,7 +48,7 @@ export default async function CardPage({params,searchParams}:{params:Promise<{sl
     <span className={styles.grade}><BadgeCheck size={15}/> {card.grade}</span>
     <section className={styles.note}><h2>Why we chose it</h2><p>{card.description}</p></section>
     <div className={styles.pricing}><LaunchCardPrices slug={card.productSlug} retail={card.retail} member={card.member}/></div>
-    <div className={styles.actions}><BuyCardButton slug={card.productSlug} hasAccess={hasAccess}/><details className={styles.imageNote}><summary>About our cards</summary><p>We use representative images in a consistent Slab Supply display holder and keep individual certification numbers private. You’ll receive the card, edition, grading company, and grade shown in the listing, in its original certified holder. The certification number and small visual details may vary.</p></details></div>
+    <div className={styles.actions}><BuyCardButton slug={card.productSlug} hasAccess={hasAccess}/><details className={styles.imageNote}><summary>About our cards</summary><p>We use representative images to keep individual certification numbers private. Using one image for matching copies also saves us the cost of photographing and listing each slab separately, which helps keep member prices lean.</p><p>The Slab Supply holder is part of the display graphic. Your card ships in its original certified holder and matches the listing’s card, edition, grading company, and grade. Small visual details may vary.</p></details></div>
    </div>
   </div>
  </div></ProductVisibility>;
