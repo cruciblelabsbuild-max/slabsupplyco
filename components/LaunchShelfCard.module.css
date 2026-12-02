@@ -29,3 +29,11 @@
 
 .art>div:first-child { transition:transform .25s ease; }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) { .card:hover .art>div:first-child { transform:translateY(-4px); } }
+
+/* Member-deal comparisons retain the existing three-column price layout. */
+.estimatedPricing { align-items:start; }
+.estimatedPricing .member dd { font-size:28px; }
+.estimatedPricing .savings dd { font-size:22px; }
+.estimatedPricing .savings small { display:block;white-space:normal;max-width:17ch;margin-top:6px;font:500 9px/1.5 "Manrope",sans-serif;letter-spacing:0;color:var(--muted); }
+.memberOnly { grid-template-columns:1fr; }
+@media(max-width:560px) { .estimatedPricing .member dd { font-size:21px; }.estimatedPricing .savings dd { font-size:18px; }.estimatedPricing .savings small { font-size:8px; } }

@@ -1,5 +1,5 @@
 import {launchCards,type LaunchCard} from "./launch-inventory";
-export type CardPrice={retail:number;member:number};
+export type CardPrice={retail:number;member:number;estimateSupported?:boolean};
 export type CardPrices=Record<string,CardPrice>;
 export type PricingRecord={slug:string;retailCents:number;discountBps:number;revision:number;updatedAt:string|null;fullCostCents?:number|null};
 export class PricingError extends Error {}
