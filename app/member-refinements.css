@@ -135,7 +135,7 @@
 .bag-membership-item>div:last-child{gap:0}
 .bag-membership-item .bag-membership-title{margin:0;color:var(--ink)}
 .bag-membership-benefits{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:5px}
-.bag-membership-benefits li{display:flex;align-items:flex-start;gap:8px;font:400 13px/1.5 Manrope,sans-serif;color:var(--ink)}
+.bag-membership-benefits li{display:flex;align-items:flex-start;gap:8px;font:400 10px/1.7 Manrope,sans-serif;color:var(--muted)}
 .bag-membership-benefits li span{font:inherit;color:inherit}
 .bag-membership-benefits svg{flex:none;color:var(--coral);margin-top:4px;stroke-width:1.7}
 
