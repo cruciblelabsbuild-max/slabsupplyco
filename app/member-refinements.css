@@ -138,3 +138,10 @@
 .bag-membership-benefits li{display:flex;align-items:flex-start;gap:8px;font:400 14px/1.5 Manrope,sans-serif;color:var(--ink)}
 .bag-membership-benefits li span{font:inherit;color:inherit}
 .bag-membership-benefits svg{flex:none;color:var(--coral);margin-top:4px;stroke-width:1.7}
+
+@media(max-width:560px){
+ .bag-checkout-page .bag-membership-item{padding-block:18px;row-gap:10px}
+ .bag-membership-item>div:last-child{display:contents}
+ .bag-membership-item .bag-membership-title{grid-column:2/-1;align-self:center}
+ .bag-membership-item .bag-membership-benefits{grid-column:1/-1;margin:0}
+}
