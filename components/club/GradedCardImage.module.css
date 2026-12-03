@@ -45,3 +45,7 @@
 .trio>.holder:nth-child(3) { left:49%;transform:translateY(-48%) rotate(7deg); }
 .trio .label { min-height:clamp(32px,23cqw,55px);padding:5px;gap:3px; }
 @media(max-width:560px) { .holder { padding:6px;border-radius:9px; }.label { margin-bottom:5px;padding:5px; }.trio .holder { padding:4px; }.trio .label { margin-bottom:4px; }.trio .mark { width:14px; } }
+
+/* Level the photographed Topsun card while keeping its crop and holder fixed. */
+.topsunScan { container-type:inline-size;position:relative;height:100%;aspect-ratio:482 / 706;max-width:100%;overflow:hidden;border-radius:4.98% / 3.4%; }
+.image .topsunScan img { position:absolute;left:-1.037344%;top:-.424929%;width:102.074689%!important;height:100.991501%!important;max-width:none;max-height:none;border-radius:0;object-fit:fill!important;transform-origin:0 0;transform:perspective(125cqw) rotateY(-1deg) scaleX(.986)!important; }
