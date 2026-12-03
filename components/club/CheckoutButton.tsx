@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, LockKeyhole, Plus } from "lucide-react";
 const consentKey = "ssc_membership_consent";
 import { enrollmentTermsVersion, hasRecentEnrollmentConsent } from "../../lib/enrollment-consent";
-export default function CheckoutButton({ ready,mode, signedIn = false, autoContinue = false, identity, next,card,cardPriceCents }: { ready: boolean;mode:'test'|'live'; signedIn?: boolean; autoContinue?: boolean; identity?: "sign-in" | "sign-up"; next?: "trades";card?:string;cardPriceCents?:number }) {
+export default function CheckoutButton({ ready,mode, signedIn = false, autoContinue = false, identity, next,card,cardPriceCents,bagCheckout=false }: { ready: boolean;mode:'test'|'live'; signedIn?: boolean; autoContinue?: boolean; identity?: "sign-in" | "sign-up"; next?: "trades";card?:string;cardPriceCents?:number;bagCheckout?:boolean }) {
   const shoppingBag=useBag();
   const [referral,setReferral]=useState("");
   const restoredReferral=useRef<string|null>(null);
@@ -65,9 +65,10 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
       if(request.signal.aborted)return;
       if(!response.ok || !result.url)throw new Error(result.message || "Checkout could not open. Please try again.");
       const url=new URL(result.url);
-      if(url.protocol!=="https:" || url.hostname!=="checkout.stripe.com")throw new Error("Checkout could not open. Please try again.");
+      const creditOrder=Boolean(card)&&url.origin===window.location.origin&&url.pathname==="/account/orders";
+      if(!creditOrder&&(url.protocol!=="https:" || url.hostname!=="checkout.stripe.com"))throw new Error("Checkout could not open. Please try again.");
       try{sessionStorage.removeItem(consentKey);sessionStorage.removeItem("ssc_join_details");}catch{}
-      trackMeta('InitiateCheckout',{},result.checkoutEventId||crypto.randomUUID());
+      if(!creditOrder)trackMeta('InitiateCheckout',{},result.checkoutEventId||crypto.randomUUID());
       window.location.assign(url.toString());
     }catch(error){if(request.signal.aborted)return;setError(error instanceof Error ? error.message : "Checkout could not open.");setPending(false);}
   }
@@ -102,7 +103,32 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
     window.history.replaceState(window.history.state,"",enrollmentIdentityUrl(window.location.href,signIn?"sign-in":"sign-up"));
     setDetails(true);
   }
+  function changeConsent(value:boolean){
+    setAccepted(value);
+    if(bagCheckout)try{if(value)sessionStorage.setItem(consentKey,JSON.stringify({version:enrollmentTermsVersion,at:Date.now()}));else sessionStorage.removeItem(consentKey);}catch{}
+  }
+  function beginBagIdentity(){
+    if(!accepted&&!signIn)return;
+    if(accepted){void recordUsage("signup_start",undefined,"membership");void recordUsage("auth_required",undefined,"membership");try{sessionStorage.setItem("ssc_membership_auth_pending","1");}catch{}}
+  }
+  const codeEntry=<details className="referral-entry" open={Boolean(codeValue)}><summary><span>Add a code</span><Plus size={14} strokeWidth={1.5} aria-hidden="true"/></summary><label><input aria-label="Code" value={referral} maxLength={32} autoCapitalize="characters" spellCheck={false} onChange={e=>{const code=e.target.value.toUpperCase();restoredReferral.current=null;setReferral(code);try{saveEnrollmentReferral(sessionStorage,mode,code);}catch{}const url=new URL(window.location.href);url.searchParams.delete('ref');window.history.replaceState(window.history.state,'',url);}} placeholder="Enter your code" aria-describedby="enrollment-code-status"/></label><p id="enrollment-code-status" className="enrollment-code-status" role="status">{codeStatus}</p>{codeStatus.includes("Try again")&&<button className="enrollment-code-retry" type="button" onClick={()=>retryCode(n=>n+1)}>Try again</button>}</details>;
+  const consentField=<label className="club-consent"><input type="checkbox" checked={accepted} onChange={e=>changeConsent(e.target.checked)}/><span>I agree to the <Link href="/membership/terms">membership terms</Link>.</span></label>;
+  const bagIdentityAppearance={...authAppearance,options:{...authAppearance.options,socialButtonsPlacement:"top" as const},elements:{...authAppearance.elements,footerAction:{display:"none"},...(!accepted&&!signIn?{form:{...authAppearance.elements.form,display:"none"},dividerRow:{display:"none"}}:{})}};
+  if(bagCheckout)return <div className="bag-enrollment">
+    {!signedIn&&<AuthCompletionBridge destination={returnUrl}/>}
+    {!signedIn&&signIn?<dl className="enrollment-price-summary"><div><dt>Cards</dt><dd>{priceMoney(bagTotals(shoppingBag.slugs,shoppingBag.prices,shoppingBag.selection).memberCents)}</dd></div></dl>:<><EnrollmentPriceSummary compact quote={quote} code={appliedCode?.code} cardCents={bagTotals(shoppingBag.slugs,shoppingBag.prices,shoppingBag.selection).memberCents}/><p className="bag-membership-renewal">{firstYear?`Then ${priceMoney(quote.regularCents)}/year. `:''}Renews annually until canceled.</p></>}
+    {!ready?<p className="club-form-error">Checkout is unavailable. Please try again.</p>:<div className="checkout-controls">
+      {(!signIn||signedIn)&&<>{codeEntry}{consentField}</>}
+      {signedIn?<button className="button club-wide" type="button" onClick={proceed} disabled={!accepted||pending||Boolean(codeValue&&!appliedCode)}>{pending?"Opening secure checkout…":"Continue to payment"}<ArrowRight size={16}/></button>:<div className="bag-checkout-auth" onClickCapture={event=>{if((event.target as HTMLElement).closest('button'))beginBagIdentity();}} onSubmitCapture={beginBagIdentity}>
+        <div className="bag-account-heading"><span>{signIn?"Sign in to continue":"Create your account"}</span><Link href={signIn?"/checkout?bag=1&identity=sign-up":"/checkout?bag=1&identity=sign-in"}>{signIn?"Create an account":"Sign in instead"}</Link></div>
+        <fieldset disabled={(!accepted&&!signIn)||(!signIn&&Boolean(codeValue&&!appliedCode))}><legend className="sr-only">Your account</legend>
+        {signIn?<SignIn oauthFlow="redirect" appearance={bagIdentityAppearance} routing="hash" forceRedirectUrl={returnUrl} signUpForceRedirectUrl={returnUrl} signUpUrl="/checkout?bag=1&identity=sign-up"/>:<><ExistingAccountRedirect bagCheckout card="bag"/><SignUp oauthFlow="redirect" appearance={bagIdentityAppearance} routing="hash" initialValues={initialValues} forceRedirectUrl={returnUrl} signInForceRedirectUrl={returnUrl} signInUrl="/checkout?bag=1&identity=sign-in"/></>}
+        </fieldset>
+      </div>}
+      <p className="club-small join-payment-note"><LockKeyhole size={12}/>Secure payment through Stripe.</p>{error&&<p className="club-form-error" role="alert">{error}</p>}
+    </div>}
+  </div>;
   if(!ready)return <>{membershipPrice}<div className="checkout-unavailable"><p>Checkout is unavailable. Please try again.</p></div></>;
   if(details && !signedIn)return <>{membershipPrice}{summary}<div className="join-inline-identity"><AuthCompletionBridge destination={returnUrl}/><p className="eyebrow">Your details</p>{signIn ? <SignIn oauthFlow="redirect" appearance={authAppearance} routing="hash" forceRedirectUrl={returnUrl} signUpForceRedirectUrl={returnUrl} signUpUrl={`/join?identity=sign-up${destinationSuffix}`}/>:<><ExistingAccountRedirect next={next} card={card}/><SignUp oauthFlow="redirect" appearance={authAppearance} routing="hash" initialValues={initialValues} forceRedirectUrl={returnUrl} signInForceRedirectUrl={returnUrl} signInUrl={enrollmentSignInUrl(next,card)}/></>}</div></>;
-  return <>{!signedIn&&<AuthCompletionBridge destination={returnUrl}/>}{membershipPrice}{summary}<div className="checkout-controls"><details className="referral-entry" open={Boolean(codeValue)}><summary><span>Add a code</span><Plus size={14} strokeWidth={1.5} aria-hidden="true"/></summary><label><input aria-label="Code" value={referral} maxLength={32} autoCapitalize="characters" spellCheck={false} onChange={e=>{const code=e.target.value.toUpperCase();restoredReferral.current=null;setReferral(code);try{saveEnrollmentReferral(sessionStorage,mode,code);}catch{}const url=new URL(window.location.href);url.searchParams.delete('ref');window.history.replaceState(window.history.state,'',url);}} placeholder="Enter your code" aria-describedby="enrollment-code-status"/></label><p id="enrollment-code-status" className="enrollment-code-status" role="status">{codeStatus}</p>{codeStatus.includes("Try again")&&<button className="enrollment-code-retry" type="button" onClick={()=>retryCode(n=>n+1)}>Try again</button>}</details><label className="club-consent"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>I agree to the <Link href="/membership/terms">membership terms</Link>.</span></label><button className="button club-wide" type="button" onClick={proceed} disabled={!accepted || pending || Boolean(codeValue&&!appliedCode)}>{pending ? "Opening secure checkout…" : "Become a member"}<ArrowRight size={16}/></button><p className="club-small join-payment-note"><LockKeyhole size={12}/> Secure payment through Stripe.</p>{error && <p className="club-form-error" role="alert">{error}</p>}</div></>;
+  return <>{!signedIn&&<AuthCompletionBridge destination={returnUrl}/>}{membershipPrice}{summary}<div className="checkout-controls">{codeEntry}{consentField}<button className="button club-wide" type="button" onClick={proceed} disabled={!accepted || pending || Boolean(codeValue&&!appliedCode)}>{pending ? "Opening secure checkout…" : "Become a member"}<ArrowRight size={16}/></button><p className="club-small join-payment-note"><LockKeyhole size={12}/> Secure payment through Stripe.</p>{error && <p className="club-form-error" role="alert">{error}</p>}</div></>;
 }

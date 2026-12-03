@@ -1,3 +1,4 @@
+import {safeCardSlug} from "../../lib/card-intent";
 import {emailDestination} from "../../lib/email/links";
 import MemberArrival from "../../components/club/MemberArrival";
 import {redirect} from "next/navigation";
@@ -17,5 +18,6 @@ export default async function SignInComplete({searchParams}:{searchParams:Promis
  if(!activeMembership)redirect(destination);
  const pending=await pendingActivation(member.id);
  if(pending)redirect(pending);
+ if(bag==="1"||safeCardSlug(card))redirect(destination);
  return <MemberArrival destination={destination} name={member.name} allowStoredTradeIntent={false} freshNavigation/>;
 }

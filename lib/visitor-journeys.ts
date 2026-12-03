@@ -4,7 +4,7 @@ import type {AnalyticsRange} from './analytics-core';
 import {emptyJourneyMetrics,paidMetaAttribution,verifiedMetaAds,type JourneySegment} from './analytics-journey-core';
 export const journeyCohortSql=`WITH activity AS (
  SELECT session_id,min(created_at) AS first_at,max(observed_at) AS last_at,
- bool_or(event='page_view' AND path='/join') AS joined,bool_or(event='signup_start' AND path='/join') AS clicked,
+ bool_or(event='page_view' AND path='/join') AS joined,bool_or(event='signup_start' AND (path='/join' OR intent='membership')) AS clicked,
  bool_or(event='auth_required' AND intent='membership') AS auth_required,bool_or(event='auth_complete' AND intent='membership') AS auth_completed,
  bool_or(event='page_view' AND path LIKE '/shop/%') AS cards,bool_or(event='bag_add') AS bags
  FROM ssc_usage_events WHERE created_at>=$1::timestamptz AND created_at<$2::timestamptz GROUP BY session_id

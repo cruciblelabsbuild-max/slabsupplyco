@@ -26,10 +26,10 @@ export async function observeCheckout(request:Request,session:Stripe.Checkout.Se
   const visit=cookieValue(cookie,visitCookie),id=visitUuid.test(visit)?visit:null;
   await ensureAnalytics();const db=inventoryDb(),context=matchingContext(request.headers);
   await db`INSERT INTO ssc_marketing_checkouts(session_id,user_id,visit_id,context,meta_allowed,checkout_kind,includes_membership,qa_run_id) VALUES(${session.id},${user.id},${id}::uuid,${JSON.stringify(context)}::jsonb,${metaEnabled()},${facts.kind},${facts.membership},${qa?.id||null}::uuid) ON CONFLICT DO NOTHING`;
-  if(id)await db`INSERT INTO ssc_usage_events(session_id,event,path,intent) VALUES(${id}::uuid,'checkout_start',${facts.membership?'/join':'/checkout'},${facts.membership?'membership':'cards'}) ON CONFLICT DO NOTHING`;
+  if(id)await db`INSERT INTO ssc_usage_events(session_id,event,path,intent) VALUES(${id}::uuid,'checkout_start',${facts.kind==='membership-v2'?'/join':'/checkout'},${facts.membership?'membership':'cards'}) ON CONFLICT DO NOTHING`;
   const matching=qa?{client_user_agent:context.client_user_agent,external_id:[createHash('sha256').update('measurement-qa:'+qa.id).digest('hex')]}:context;
   if(metaEnabled()&&(qa||context.fbp||context.fbc)){
-   const event={event_name:'InitiateCheckout',event_id:facts.id,event_time:Math.floor(Date.now()/1000),action_source:'website',event_source_url:`https://www.slabsupply.co${facts.membership?'/join':'/checkout'}`,user_data:matching,custom_data:{currency:'USD',...(facts.value!==undefined?{value:facts.value}:{}),content_type:'product'}};
+   const event={event_name:'InitiateCheckout',event_id:facts.id,event_time:Math.floor(Date.now()/1000),action_source:'website',event_source_url:`https://www.slabsupply.co${facts.kind==='membership-v2'?'/join':'/checkout'}`,user_data:matching,custom_data:{currency:'USD',...(facts.value!==undefined?{value:facts.value}:{}),content_type:'product'}};
    await db`INSERT INTO ssc_meta_queue(event_id,event,qa_run_id,test_event_code) VALUES(${facts.id},${JSON.stringify(event)}::jsonb,${qa?.id||null}::uuid,${qa?.testCode||null}) ON CONFLICT DO NOTHING`;
   }
   return facts.id;

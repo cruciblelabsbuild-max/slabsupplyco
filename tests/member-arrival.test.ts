@@ -20,8 +20,8 @@ test("only paid sign-ins proceed to member destinations",()=>{assert.equal(membe
 
 test("unpaid Google returns retain card and bag checkout intent without member destinations",()=>{
  for(const enrollment of [true,false]){
-  assert.equal(memberArrivalDestination({enrollment,activeMembership:false,card:"bag"}),"/join?checkout=continue&bag=1");
-  assert.equal(memberArrivalDestination({enrollment,activeMembership:false,card:"selection-aerodactyl"}),"/join?checkout=continue&card=selection-aerodactyl");
+  assert.equal(memberArrivalDestination({enrollment,activeMembership:false,card:"bag"}),"/checkout?bag=1&continue=1");
+  assert.equal(memberArrivalDestination({enrollment,activeMembership:false,card:"selection-aerodactyl"}),"/checkout?card=selection-aerodactyl&continue=1");
   assert.equal(memberArrivalDestination({enrollment,activeMembership:false,card:"https://other.test"}),"/join?checkout=continue");
  }
 });

@@ -27,7 +27,7 @@ test('one checkout contains every selected card once and exactly one annual fee 
 });
 test('bag intent survives enrollment and checkout URLs reject live or external destinations',()=>{
  assert.equal(memberArrivalDestination({enrollment:true,activeMembership:true,card:'bag'}),'/checkout?bag=1&continue=1');
- assert.equal(memberArrivalDestination({enrollment:true,activeMembership:false,card:'bag'}),'/join?checkout=continue&bag=1');
+ assert.equal(memberArrivalDestination({enrollment:true,activeMembership:false,card:'bag'}),'/checkout?bag=1&continue=1');
  for(const url of ['https://evil.test','http://checkout.stripe.com'])assert.throws(()=>checkoutUrl({url,livemode:false}));
  assert.throws(()=>checkoutUrl({url:'https://checkout.stripe.com/c/pay/example',livemode:true}));
 });

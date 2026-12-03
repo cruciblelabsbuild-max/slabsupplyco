@@ -58,6 +58,6 @@ test("Google transfers preserve the card without allowing an external redirect",
  assert.equal(enrollmentArrivalUrl(undefined,slug),`/member-entry?checkout=continue&card=${slug}`);
  assert.equal(enrollmentSignInUrl(undefined,slug),`/sign-in?checkout=continue&card=${slug}`);
  assert.equal(memberArrivalDestination({enrollment:true,activeMembership:true,card:slug}),`/checkout?card=${slug}&continue=1`);
- assert.equal(memberArrivalDestination({enrollment:true,activeMembership:false,card:slug}),`/join?checkout=continue&card=${slug}`);
+ assert.equal(memberArrivalDestination({enrollment:true,activeMembership:false,card:slug}),`/checkout?card=${slug}&continue=1`);
  assert.equal(enrollmentArrivalUrl(undefined,"https://evil.test"),"/member-entry?checkout=continue");
 });
