@@ -102,7 +102,7 @@
 .bag-checkout-page{max-width:1120px;padding-block:36px 52px}
 .bag-page-heading{margin-bottom:24px}.bag-page-heading h1{font-size:clamp(36px,4vw,44px);line-height:1.1;margin:12px 0 0}
 .bag-checkout-layout{grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:36px}
-.bag-checkout-layout>.bag-items{border-top:1px solid var(--line)}
+.bag-checkout-layout>.bag-items,.bag-checkout-layout>.bag-checkout-selection{border-top:1px solid var(--line)}
 .bag-checkout-layout>aside{padding:24px}.bag-summary-heading{font:600 16px/1.5 Manrope,sans-serif;letter-spacing:-.02em;margin:0 0 18px}
 .bag-checkout-layout>aside .bag-totals{margin-top:0}
 .bag-checkout-page .bag-item a{font-size:21px;line-height:1.2}
@@ -128,3 +128,13 @@
 .bag-enrollment .club-consent{display:flex;align-items:flex-start;gap:10px;margin-top:18px}
 .bag-enrollment .club-consent span{font:400 12px/1.6 Manrope,sans-serif;text-transform:none;letter-spacing:0;color:var(--ink)}
 .bag-enrollment .club-consent input{width:16px;height:16px;min-height:16px;flex:0 0 16px;margin:2px 0 0;accent-color:var(--forest)}
+
+/* Included membership follows the card rows; billing remains in the summary. */
+.bag-membership-item .bag-membership-icon{display:grid;place-items:start center;gap:0}
+.bag-membership-icon .brand-mark{width:64px;height:64px}
+.bag-membership-item .bag-membership-title{margin:0;font:500 21px/1.2 Fraunces,serif;letter-spacing:-.02em;color:var(--ink)}
+.bag-membership-benefits{list-style:none;margin:5px 0 0;padding:0;display:grid;gap:9px}
+.bag-membership-benefits li{display:flex;align-items:flex-start;gap:12px;font:650 13px/1.7 Manrope,sans-serif;color:var(--ink)}
+.bag-membership-benefits li span{font:inherit;color:inherit}
+.bag-membership-benefits svg{flex:none;color:var(--coral);margin-top:4px;stroke-width:1.7}
+@media(max-width:560px){.bag-membership-icon .brand-mark{width:52px;height:52px}.bag-membership-item .bag-membership-title{font-size:19px}.bag-membership-benefits li{font-size:12px;gap:9px}}

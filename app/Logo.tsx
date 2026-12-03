@@ -1,8 +1,7 @@
 import Link from "next/link";
 
-export default function Logo({ href = "/#top" }: { href?: string }) {
+export function SlabSupplyMark() {
   return (
-    <Link className="brand" href={href} aria-label="Slab Supply Co. home">
       <svg className="brand-mark" viewBox="0 0 58 56" aria-hidden="true">
         <g className="brand-mark-back" transform="rotate(-9 20 29)">
           <rect x="5" y="8" width="32" height="43" rx="6" />
@@ -19,6 +18,13 @@ export default function Logo({ href = "/#top" }: { href?: string }) {
           <path className="brand-star" d="m37.2 25.2 1.2 3.2 3.2 1.2-3.2 1.2-1.2 3.2-1.2-3.2-3.2-1.2 3.2-1.2 1.2-3.2Z" />
         </g>
       </svg>
+  );
+}
+
+export default function Logo({ href = "/#top" }: { href?: string }) {
+  return (
+    <Link className="brand" href={href} aria-label="Slab Supply Co. home">
+      <SlabSupplyMark />
       <span className="brand-wordmark">
         {/* Fixed outlines from the existing Manrope bold/regular assets prevent font-loading shifts.
             Ink bounds align the rules with S and the final period with Y. */}

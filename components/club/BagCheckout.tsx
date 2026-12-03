@@ -1,5 +1,6 @@
 "use client";
 import CheckoutButton from "./CheckoutButton";
+import BagMembershipRow from "./BagMembershipRow";
 import {trackMeta} from "../../lib/meta/client";
 import CheckoutReturnStatus from "./CheckoutReturnStatus";
 import Link from "next/link";
@@ -36,7 +37,7 @@ export default function BagCheckout({active,autoContinue=false,canceled,initialS
  const bag=useBag();
  useEffect(()=>{if(initialSlug)bag.seed(initialSlug);},[initialSlug,bag.seed]);
  const hydrated=useSyncExternalStore(subscribeHydration,()=>true,()=>false);
- return <section className="section-shell bag-checkout-page"><header className="bag-page-heading"><p className="eyebrow">Your selection</p><h1>Your bag.</h1></header><CheckoutReturnStatus id={canceled}/>{!hydrated?<div className="bag-page-placeholder" aria-hidden="true"/>:bag.slugs.length?<div className="bag-checkout-layout"><BagItems/><aside><h2 className="bag-summary-heading">Order summary</h2><>{active?<><BagSummary/><BagCheckoutButton active autoContinue={!canceled&&autoContinue}/></>:<CheckoutButton bagCheckout mode={mode} ready={ready} signedIn={signedIn} card="bag" autoContinue={!canceled&&autoContinue} identity={identity}/>}</><Link className="club-text-link" href="/shop">Keep browsing</Link></aside></div>:<div className="club-empty"><h2>Find your next card.</h2><Link className="button" href="/shop">Browse member deals<ArrowRight size={16}/></Link></div>}</section>;
+ return <section className="section-shell bag-checkout-page"><header className="bag-page-heading"><p className="eyebrow">Your selection</p><h1>Your bag.</h1></header><CheckoutReturnStatus id={canceled}/>{!hydrated?<div className="bag-page-placeholder" aria-hidden="true"/>:bag.slugs.length?<div className="bag-checkout-layout"><div className="bag-checkout-selection"><BagItems/><BagMembershipRow included={!active&&(signedIn||identity!=="sign-in")}/></div><aside><h2 className="bag-summary-heading">Order summary</h2><>{active?<><BagSummary/><BagCheckoutButton active autoContinue={!canceled&&autoContinue}/></>:<CheckoutButton bagCheckout mode={mode} ready={ready} signedIn={signedIn} card="bag" autoContinue={!canceled&&autoContinue} identity={identity}/>}</><Link className="club-text-link" href="/shop">Keep browsing</Link></aside></div>:<div className="club-empty"><h2>Find your next card.</h2><Link className="button" href="/shop">Browse member deals<ArrowRight size={16}/></Link></div>}</section>;
 }
 export function JoinBagSummary(){const bag=useBag();return bag.slugs.length?<div className="join-bag-summary"><BagItems/><BagSummary/></div>:null;}
 export function ClearPurchasedBag({slugs}:{slugs:string[]}){const {removePurchased}=useBag();const key=slugs.join(",");useEffect(()=>{if(key)removePurchased(key.split(","));
