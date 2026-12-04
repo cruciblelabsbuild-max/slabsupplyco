@@ -8,13 +8,13 @@ import GradedCardImage from "./club/GradedCardImage";
 import styles from "./LaunchShelfCard.module.css";
 
 type Card = {slug:string;productSlug?:string;image:string;name:string;year:string;set:string;language:string;grade:string;grader:string;retail:number;member:number};
-export function LaunchCardPrices({retail,member,slug}:{retail:number;member:number;slug?:string}) {
-  const bag=useBag(),saved=slug?bag.prices[slug]:undefined;
-  if(saved){retail=saved.retail;member=saved.member;}
+export function LaunchCardPrices({retail,member,slug,priceCheck=false}:{retail:number;member:number;slug?:string;priceCheck?:boolean}) {
+  const bag=useBag(),saved=slug?bag.standardPrices[slug]:undefined;
+  if(saved){retail=saved.retail;member=priceCheck&&slug&&bag.priceChecks[slug]?.originalCents===Math.round(saved.member*100)?bag.priceChecks[slug].finalCents/100:saved.member;}
   return <dl className={styles.pricing}>
     <div className={styles.retail}><dt>Est. Retail</dt><dd><s>{dollars(retail)}</s></dd></div>
     <div className={styles.member}><dt>Member price</dt><dd>{dollars(member)}</dd></div>
-    <div className={styles.savings}><dt>Est. savings</dt><dd>{dollars(Math.floor((Math.round(retail*100)-member*100)/100))}</dd></div>
+    <div className={styles.savings}><dt>Est. savings</dt><dd>{dollars(priceCheck&&slug&&bag.priceChecks[slug]?(Math.round(retail*100)-Math.round(member*100))/100:Math.floor((Math.round(retail*100)-member*100)/100))}</dd></div>
   </dl>;
 }
 export default function LaunchShelfCard({card,eager=false,heading="h2"}:{card:Card;eager?:boolean;heading?:"h2"|"h3"}) {

@@ -10,7 +10,7 @@ import {reconcileCheckout} from "./inventory";
 import {orderCharge} from "./stripe-charge";
 export {orderCharge} from "./stripe-charge";
 import { getStripe } from "./stripe";
-export type OrderCard={slug:string;name:string;grade:string;image:string;cardCents:number;retailCents:number};
+export type OrderCard={originalMemberCents?:number;extraDiscountCents?:number;slug:string;name:string;grade:string;image:string;cardCents:number;retailCents:number};
 export type CardOrder = {
   creditUsedCents?:number;memberName?:string;email?:string;physicalCount?:number;
   stockConflict?:"refund-pending"|"refunded";
@@ -74,7 +74,8 @@ export function bagOrderFromSession(session:Stripe.Checkout.Session,lines:Stripe
   const info=product.metadata,credit=Number(info.credit_cents||0),cardCents=line.amount_subtotal+credit,retailCents=Number(info.retail_cents);
   if(!Number.isSafeInteger(credit)||credit<0||credit>cardCents)return null;
   if(line.quantity!==1||line.price?.recurring||!/^(?:selection|launch|inventory)-[a-z0-9-]+$/.test(info.card_slug)||!validProductImage(info.card_image)||!Number.isSafeInteger(retailCents)||retailCents<0||cardCents<=0)return null;
-  items.push({slug:info.card_slug,name:product.name.replace(` · ${info.card_grade}`,""),grade:info.card_grade,image:info.card_image,cardCents,retailCents});
+  if(info.original_member_cents){const original=Number(info.original_member_cents),extra=Number(info.extra_discount_cents||0),promo=Number(info.card_discount_cents||0),final=Number(info.final_card_cents);if(![original,extra,promo,final].every(Number.isSafeInteger)||original<cardCents||extra<0||extra>Math.floor(original*5/100)||promo<0||original-extra-promo!==cardCents||final!==cardCents)return null;}
+  items.push({...(/^[0-9]+$/.test(info.original_member_cents||"")?{originalMemberCents:Number(info.original_member_cents),extraDiscountCents:Number(info.extra_discount_cents||0)}:{}),slug:info.card_slug,name:product.name.replace(` · ${info.card_grade}`,""),grade:info.card_grade,image:info.card_image,cardCents,retailCents});
  }
  const cardCents=items.reduce((sum,item)=>sum+item.cardCents,0),retailCents=items.reduce((sum,item)=>sum+item.retailCents,0),membershipCents=Number(data.membership_cents);
  if(!items.length||items.length!==Number(data.card_count)||new Set(items.map(item=>item.slug)).size!==items.length||cardCents!==Number(data.card_cents)||retailCents!==Number(data.retail_cents)||!Number.isSafeInteger(membershipCents)||membershipCents<0||session.amount_subtotal!==cardCents+membershipCents-Number(data.credit_cents||0))return null;

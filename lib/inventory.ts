@@ -1,3 +1,5 @@
+import {publicPriceChecks} from "./price-checks";
+import {cardDiscountPlan} from "./price-check-core";
 import {ensureCardOffers,quoteCardOffer,cardOfferFailure} from "./card-offers";
 import {ensurePurchaseLimits} from "./purchase-limits";
 import {validCheckoutText} from "./checkout-text";
@@ -93,7 +95,7 @@ export async function cancelReservation(id:string,userId:string){
  await reconcileCheckout(session);
  return session.status==="complete"&&session.payment_status==="paid"?"paid":session.status==="expired"?"released":"pending";
 }
-export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"prices"|"creditCents"|"membershipOffer"|"cardOffer">&{useCredit?:boolean;cardOfferCode?:string},onCreated?:(session:import("stripe").default.Checkout.Session)=>Promise<void>){
+export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"prices"|"creditCents"|"membershipOffer"|"cardOffer"|"priceChecks">&{priceCheckSession?:string|null;expectedCardCents?:number;useCredit?:boolean;cardOfferCode?:string},onCreated?:(session:import("stripe").default.Checkout.Session)=>Promise<void>){
  await ensurePurchaseLimits();
  await assertGrailPurchase(input.slugs,(await catalogSnapshot()).units,input.userId);
  await ensureCredit();await syncPendingInventory();const db=inventoryDb(),stripe=getStripe();let membershipOffer:Record<string,string>|undefined;
@@ -114,16 +116,18 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
  const prior=await db`SELECT * FROM ssc_checkouts WHERE user_id=${input.userId} AND status IN ('creating','open')` as InventoryCheckout[];
  let cardOffer;
  if(input.cardOfferCode){await ensureCardOffers();cardOffer=await quoteCardOffer(input.cardOfferCode,input.userId,totals.memberCents,prior[0]?.id);if(!cardOffer)throw Error("This card code is not available.");}
- const netCardCents=totals.memberCents-(cardOffer?.discountCents||0);
+ const plan=cardDiscountPlan(totals.cards,(await publicPriceChecks(input.priceCheckSession||null)).offers,cardOffer);cardOffer=plan.promo;
+ const netCardCents=plan.totalCents;
+ if(input.expectedCardCents!==undefined&&input.expectedCardCents!==netCardCents)throw Error("Your card price changed. Review your bag before payment.");
  const creditCents=!input.membership&&input.useCredit?creditPayment(netCardCents,await storeCreditBalance(input.userId,prior[0]?.id)).creditCents:0;
  if(creditCents===netCardCents&&netCardCents>0)throw Error("Use the credit checkout to complete this order.");
- const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin,input.membership?annualMembership.termsVersion:null,totals.memberCents,totals.retailCents,creditCents,input.referralCode||null,membershipOffer||null,cardOffer||null])).digest("hex");
+ const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin,input.membership?annualMembership.termsVersion:null,totals.memberCents,totals.retailCents,creditCents,input.referralCode||null,membershipOffer||null,cardOffer||null,plan.priceChecks])).digest("hex");
  if(prior[0]&&prior[0].cart_hash!==hash){
   const state=await cancelReservation(prior[0].id,input.userId);
   if(state!=="released")throw new Error("Your previous checkout has not been canceled. Please check Orders before trying again.");
  }
  const id=randomUUID(),expiresAt=Math.floor(Date.now()/1000)+35*60;
- const payload=bagCheckoutParams({...input,membershipOffer,cardOffer:cardOffer||undefined,creditCents,prices,selection,reservationId:id,expiresAt});
+ const payload=bagCheckoutParams({...input,membershipOffer,priceChecks:plan.priceChecks,cardOffer:cardOffer||undefined,creditCents,prices,selection,reservationId:id,expiresAt});
  let checkout:InventoryCheckout;
  try{
   const rows=cardOffer?await db`SELECT ssc_begin_card_offer_checkout(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt},${creditCents}) AS checkout`:await db`SELECT ssc_begin_credit_checkout(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt},${creditCents}) AS checkout`;

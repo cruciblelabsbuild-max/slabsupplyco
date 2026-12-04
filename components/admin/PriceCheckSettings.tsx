@@ -1,0 +1,8 @@
+"use client";
+import {useState} from "react";
+export type PriceReview={slug:string;enabled:boolean;discountCents:number;minimumCents:number;revision:number};
+export default function PriceCheckSettings({slug,review}:{slug:string;review?:PriceReview}){
+ const [enabled,setEnabled]=useState(review?.enabled||false),[discount,setDiscount]=useState(String((review?.discountCents||0)/100)),[minimum,setMinimum]=useState(String((review?.minimumCents||0)/100)),[revision,setRevision]=useState(review?.revision||0),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+ async function save(){setBusy(true);try{const r=await fetch('/api/admin/price-checks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug,enabled,discount,minimum,revision})}),data=await r.json() as {revision:number;message?:string};if(!r.ok)throw Error(data.message);setRevision(data.revision);setMessage('Saved');}catch(e){setMessage(e instanceof Error?e.message:'Could not save.');}finally{setBusy(false);}}
+ return <details><summary>Price check</summary><div style={{minWidth:180,display:'grid',gap:8,paddingTop:10}}><label><input type="checkbox" style={{width:16,height:16}} checked={enabled} onChange={e=>setEnabled(e.target.checked)}/> Enabled</label><label>Extra discount ($, max 5%)<input type="number" min="0" step="0.01" value={discount} onChange={e=>setDiscount(e.target.value)}/></label><label>Private minimum price ($)<input type="number" min="0" step="0.01" value={minimum} onChange={e=>setMinimum(e.target.value)}/></label><button type="button" disabled={busy} onClick={()=>void save()}>{busy?'Saving…':'Save price check'}</button><small role="status">{message}</small></div></details>;
+}
