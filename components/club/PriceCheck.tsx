@@ -17,7 +17,7 @@ export default function PriceCheck({slug}:{slug:string}){
  if(!reduce)await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(resolve,850))));
  if(request.signal.aborted)throw Error('aborted');if(!(await bag.refresh())?.[slug])throw Error();if(request.signal.aborted)return;setState('confirmed');
  }catch{if(!request.signal.aborted)setState('error');}finally{holdPriceCheck(slug,false);}}
- if(saved&&state!=='checking'||state==='confirmed')return <p className={styles.result} role="status"><Check size={14}/><span>We found a little more room. Your lower price is good for this visit.</span></p>;
+ if(saved&&state!=='checking')return <p className={styles.result} role="status"><Check size={14}/><span>We found {new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2,maximumFractionDigits:2}).format(saved.discountCents/100)} in extra savings. Your lower price is good for this visit.</span></p>;
  if(!bag.priceCheckEligible.includes(slug)&&state==='idle')return null;
  if(state==='checking')return <div className={styles.panel} role="status" aria-live="polite">{['Pulling up our notes on this card…','Checking for extra savings…','Lower price confirmed'].slice(0,stage===3?3:stage+1).map((line,i)=>{const complete=stage===3||i<stage;return <div key={line} className={`${styles.reviewStep} ${i===2?styles.confirmed:complete?styles.complete:styles.active}`}>{complete?<Check className={styles.stepCheck} size={14}/>:<span className={styles.loader} aria-hidden="true"/>}<span>{line}</span></div>;})}</div>;
  if(state==='none')return <p className={styles.message} role="status">This is our best member price today.</p>;
