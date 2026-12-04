@@ -3,7 +3,7 @@ export type PriceCheckOffer={slug:string;originalCents:number;discountCents:numb
 export type PriceCheckOffers=Record<string,PriceCheckOffer>;
 export function approvedPriceCheck(original:number,approved:number,minimum:number){
  if(![original,approved,minimum].every(Number.isSafeInteger)||original<100||approved<1||minimum<0)return 0;
- return Math.max(0,Math.min(approved,Math.floor(original*5/100),original-Math.max(50,minimum)));
+ return Math.floor(Math.max(0,Math.min(approved,Math.floor(original*5/100),original-Math.max(50,minimum)))/100)*100;
 }
 
 function reduction(original:number,offer?:PriceCheckOffer){

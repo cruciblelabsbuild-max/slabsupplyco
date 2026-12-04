@@ -11,7 +11,24 @@ import {inventorySchema} from '../db/inventory/schema';
 import {creditSchema} from '../db/credit/schema';
 import type Stripe from 'stripe';
 const offer=(slug:string,originalCents=1100,discountCents=50)=>({slug,originalCents,discountCents,finalCents:originalCents-discountCents,retailCents:1200,expiresAt:'2099-01-01T00:00:00Z'});
-test('approved reductions are integer cents, capped at 5%, and stop at the private floor',()=>{assert.equal(approvedPriceCheck(1100,50,1000),50);assert.equal(approvedPriceCheck(1100,100,0),55);assert.equal(approvedPriceCheck(1101,100,0),55);assert.equal(approvedPriceCheck(1100,50,1080),20);assert.equal(approvedPriceCheck(1100,50,1100),0);assert.equal(approvedPriceCheck(1100,1.1,0),0);assert.equal(approvedPriceCheck(100,100,0),5);});
+test('new price checks round extra discounts down to dollars without exceeding approval, percentage cap or private floor',()=>{
+ assert.equal(approvedPriceCheck(14300,715,50),700);
+ assert.equal(approvedPriceCheck(61400,1842,50),1800);
+ assert.equal(approvedPriceCheck(2100,105,50),100);
+ assert.equal(approvedPriceCheck(1100,55,50),0);
+ assert.equal(approvedPriceCheck(14300,715,13950),300);
+ assert.equal(approvedPriceCheck(14300,715,14250),0);
+ assert.equal(approvedPriceCheck(1100,1.1,0),0);
+ assert.equal(approvedPriceCheck(1100,50,1100),0);
+ const cards=memberSelection.slice(0,2),prices=Object.fromEntries(cards.map((c,i)=>[c.productSlug,{retail:i?120:156,member:i?100:143}]));
+ const discount=approvedPriceCheck(14300,715,50),checks={[cards[0].productSlug]:offer(cards[0].productSlug,14300,discount)};
+ const params=bagCheckoutParams({slugs:cards.map(c=>c.slug),prices,priceChecks:checks,membership:false,creditCents:3600,priceId:'price_annual',origin:'https://www.slabsupply.co',userId:'user',customerId:'cus_user',reservationId:randomUUID(),expiresAt:2000000000});
+ assert.equal(params.metadata?.card_cents,'23600');
+ assert.equal(params.metadata?.price_check_discount_cents,'700');
+ assert.equal(params.line_items!.reduce((n,l)=>n+Number(l.price_data?.unit_amount),0),20000);
+ const reduced=priceCheckCards([{slug:cards[0].slug,productSlug:cards[0].productSlug,member:143,retail:156}],checks);
+ assert.equal(reduced[0].member,136);assert.equal(reduced[0].retail-reduced[0].member,20);
+});
 test('mixed bag reductions apply only to approved copies, preserve retail/catalog prices, and never stack with a code',()=>{
  const cards=[{slug:'copy-a',productSlug:'a',member:11,retail:12},{slug:'copy-b',productSlug:'b',member:100,retail:120},{slug:'copy-a2',productSlug:'a',member:11,retail:12}],offers={a:offer('a')};
  const plan=cardDiscountPlan(cards,offers);assert.equal(plan.totalCents,12100);assert.equal(plan.discountCents,100);const discounted=priceCheckCards(cards,plan.priceChecks);assert.deepEqual(discounted.map(c=>c.member),[10.5,100,10.5]);assert.deepEqual(cards.map(c=>c.member),[11,100,11]);assert.deepEqual(discounted.map(c=>c.retail),[12,120,12]);
