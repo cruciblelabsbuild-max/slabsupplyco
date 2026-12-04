@@ -1,3 +1,4 @@
+import {allocateCardOffer,type CardOfferQuote} from "./card-offer-core";
 import {validCheckoutText} from "./checkout-text";
 import {checkoutCancelPath} from "./checkout-presentation";
 import {allocateCredit} from "./store-credit";
@@ -8,18 +9,21 @@ import {membershipOfferMetadata} from "./membership-plan";
 import type Stripe from "stripe";
 import {annualMembership} from "./membership-plan";
 import {bagTotals,checkoutSlugs} from "./bag";
-export type BagCheckoutInput={membershipOffer?:Record<string,string>;creditCents?:number;referralCode?:string;slugs:string[];membership:boolean;priceId:string;origin:string;userId:string;customerId:string;reservationId:string;expiresAt:number;prices?:CardPrices;selection?:readonly InventoryCard[]};
+export type BagCheckoutInput={cardOffer?:CardOfferQuote;membershipOffer?:Record<string,string>;creditCents?:number;referralCode?:string;slugs:string[];membership:boolean;priceId:string;origin:string;userId:string;customerId:string;reservationId:string;expiresAt:number;prices?:CardPrices;selection?:readonly InventoryCard[]};
 export function bagCheckoutParams(input:BagCheckoutInput):Stripe.Checkout.SessionCreateParams{
  const slugs=input.slugs.length?checkoutSlugs(input.slugs,input.selection||memberSelection):[];
  if(!slugs.length&&!input.membership)throw new Error("Your bag is empty.");
  const totals=bagTotals(slugs,input.prices,input.selection||memberSelection);
- const allocations=allocateCredit(totals.cards,input.creditCents||0);
- const metadata:Record<string,string>={credit_cents:String(input.creditCents||0),...(input.referralCode?{referral_code:input.referralCode}:{}),kind:slugs.length?"bag-order-v2":"membership-v2",phase:stripeMode(),clerk_user_id:input.userId,reservation_id:input.reservationId,card_count:String(slugs.length),physical_card_count:String(totals.physicalCount),retail_cents:String(totals.retailCents),card_cents:String(totals.memberCents),...(input.membership?(input.membershipOffer||membershipOfferMetadata()):{membership_cents:"0"}),...(input.membership?{membership:"founding-annual",membership_price:input.priceId}:{})};
+ const discounted=input.cardOffer?allocateCardOffer(totals.cards,input.cardOffer.discountCents):totals.cards;
+ const allocations=allocateCredit(discounted,input.creditCents||0);
+ const cardCents=totals.memberCents-(input.cardOffer?.discountCents||0);
+ if(input.cardOffer&&(input.cardOffer.subtotalCents!==totals.memberCents||input.cardOffer.totalCents!==cardCents))throw Error("Card offer changed. Review your bag.");
+ const metadata:Record<string,string>={credit_cents:String(input.creditCents||0),...(input.referralCode?{referral_code:input.referralCode}:{}),kind:slugs.length?"bag-order-v2":"membership-v2",phase:stripeMode(),clerk_user_id:input.userId,reservation_id:input.reservationId,card_count:String(slugs.length),physical_card_count:String(totals.physicalCount),retail_cents:String(totals.retailCents),card_cents:String(cardCents),...(input.cardOffer?{card_offer_code:input.cardOffer.code,card_offer_revision:String(input.cardOffer.revision),card_original_cents:String(totals.memberCents),card_discount_cents:String(input.cardOffer.discountCents)}:{}),...(input.membership?(input.membershipOffer||membershipOfferMetadata()):{membership_cents:"0"}),...(input.membership?{membership:"founding-annual",membership_price:input.priceId}:{})};
  return validCheckoutText({
   mode:input.membership?"subscription":"payment",customer:input.customerId,client_reference_id:input.userId,
   expires_at:input.expiresAt,
   ...(metadata.membership_offer?{discounts:[{coupon:metadata.membership_offer}]}:{}),
-  line_items:[...(input.membership?[{price:input.priceId,quantity:1}]:[]),...allocations.map(card=>({price_data:{currency:"usd",unit_amount:card.cashCents,product_data:{name:`${card.name} · ${card.grade}`,images:[`${input.origin}${card.image}`],metadata:{credit_cents:String(card.creditCents),card_slug:card.slug,card_grade:card.grade,card_image:card.image,retail_cents:String(Math.round(card.retail*100))}}},quantity:1}))],
+  line_items:[...(input.membership?[{price:input.priceId,quantity:1}]:[]),...allocations.map(card=>({price_data:{currency:"usd",unit_amount:card.cashCents,product_data:{name:`${card.name} · ${card.grade}`,images:[`${input.origin}${card.image}`],metadata:{...("cardDiscountCents" in card?{card_discount_cents:String(card.cardDiscountCents)}:{}),credit_cents:String(card.creditCents),card_slug:card.slug,card_grade:card.grade,card_image:card.image,retail_cents:String(Math.round(card.retail*100))}}},quantity:1}))],
   ...(input.membership?{subscription_data:{metadata:{...(input.referralCode?{referral_code:input.referralCode}:{}),...(input.membershipOffer||{}),initial_membership_cents:String(Number(metadata.membership_cents)-Number(metadata.membership_discount_cents||0)),membership:"founding-annual",phase:stripeMode(),clerk_user_id:input.userId}}}:{payment_intent_data:{setup_future_usage:"off_session",metadata}}),
   metadata,
   success_url:!input.membership&&slugs.length?`${input.origin}/account/orders?session_id={CHECKOUT_SESSION_ID}`:`${input.origin}/membership/welcome?session_id={CHECKOUT_SESSION_ID}`,
@@ -28,7 +32,7 @@ export function bagCheckoutParams(input:BagCheckoutInput):Stripe.Checkout.Sessio
   ...(slugs.length?{shipping_address_collection:{allowed_countries:["US"] as Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry[]}}:{}),
   customer_update:{address:"auto",name:"auto",...(slugs.length?{shipping:"auto" as const}:{})},
   saved_payment_method_options:{payment_method_save:"enabled"},
-  custom_text:{submit:{message:`${input.membershipOffer?`First-year offer: $${(Number(metadata.membership_base_discount_cents||0)/100).toFixed(2)} off. Code ${input.referralCode||"discount"}: an additional $${(Number(metadata.referral_discount_cents||0)/100).toFixed(2)} off membership. `:""}${stripeMode()==='test'?'Test checkout. No real payment or shipment.':''}${input.membership?` ${input.membershipOffer?`$${((Number(metadata.membership_cents)-Number(metadata.membership_discount_cents))/100).toFixed(2)} for the first year, then $149/year. Renews annually until canceled.`:annualMembership.renewalCopy} ${slugs.length?"Cards are one-time purchases.":""}`:""}`}},
+  custom_text:{submit:{message:`${input.cardOffer?`Card offer ${input.cardOffer.code}: $${(input.cardOffer.discountCents/100).toFixed(2)} off cards. Membership fees excluded. `:""}${input.membershipOffer?`First-year offer: $${(Number(metadata.membership_base_discount_cents||0)/100).toFixed(2)} off. Code ${input.referralCode||"discount"}: an additional $${(Number(metadata.referral_discount_cents||0)/100).toFixed(2)} off membership. `:""}${stripeMode()==='test'?'Test checkout. No real payment or shipment.':''}${input.membership?` ${input.membershipOffer?`$${((Number(metadata.membership_cents)-Number(metadata.membership_discount_cents))/100).toFixed(2)} for the first year, then $149/year. Renews annually until canceled.`:annualMembership.renewalCopy} ${slugs.length?"Cards are one-time purchases.":""}`:""}`}},
  });
 }
 export function checkoutUrl(session:Pick<Stripe.Checkout.Session,"url"|"livemode">){

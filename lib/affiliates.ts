@@ -31,6 +31,6 @@ export async function mutateAffiliate(raw:unknown,actor:string){
  if(input.action==='offer')queries.push(db`UPDATE ssc_affiliate_codes SET discount_cents=${input.discountCents},label=${input.label} WHERE code=${input.code} RETURNING code`);
  if(input.action==='toggle')queries.push(db`UPDATE ssc_affiliate_codes SET active=${input.active} WHERE code=${input.code} RETURNING code`);
  queries.push(db`INSERT INTO ssc_affiliate_audit(actor_id,action,detail) VALUES(${actor},${input.action},${JSON.stringify({...input,id})}::jsonb)`);
- try{await db.transaction(queries);}catch(e){if((e as {code?:string}).code==='23505')throw new AffiliateInputError('That code already exists. Choose another.');throw e;}
+ try{await db.transaction(queries);}catch(e){if((e as {code?:string}).code==='23505'||String((e as Error).message).includes('OFFER_CODE_EXISTS'))throw new AffiliateInputError('That code already exists. Choose another.');throw e;}
 }
 export class AffiliateInputError extends Error{}

@@ -149,3 +149,5 @@
 .bag-checkout-summary>.club-text-link{display:block;margin-top:12px;text-align:center}
 .bag-enrollment .referral-entry{margin:0}
 .bag-enrollment .referral-entry summary{padding-block:4px}
+
+.bag-card-offer-entry{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}

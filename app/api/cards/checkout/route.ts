@@ -1,3 +1,5 @@
+import {quoteCardOffer} from "../../../../lib/card-offers";
+import {CardOfferError,cardOfferCodePattern} from "../../../../lib/card-offer-core";
 import {observeCheckout,dispatchConversions} from "../../../../lib/meta/server";
 import {purchaseLimitMessage} from '../../../../lib/purchase-limit-errors';
 import {assertGrailPurchase} from '../../../../lib/grail-purchase';
@@ -29,7 +31,7 @@ export async function POST(request: Request) {
   if (!origin) return NextResponse.json({ message: "Start checkout from Slab Supply Co." }, { status: 403 });
   if (Number(request.headers.get("content-length") || 0) > 2000) return NextResponse.json({ message: "Request too large." }, { status: 413 });
   try {
-    const body = await request.json() as {slug?:unknown;slugs?:unknown;acceptRenewal?:unknown;referralCode?:unknown;useCredit?:unknown;requestId?:unknown}|null;
+    const body = await request.json() as {slug?:unknown;slugs?:unknown;acceptRenewal?:unknown;referralCode?:unknown;useCredit?:unknown;requestId?:unknown;cardOfferCode?:unknown}|null;
     let slugs:string[];
     try{slugs=checkoutSlugs(body?.slugs??(body?.slug?[body.slug]:[]),(await catalogSnapshot()).units);}catch(error){return NextResponse.json({message:error instanceof Error?error.message:"Please check your bag."},{status:400});}
     const member = await getMember();
@@ -41,30 +43,38 @@ export async function POST(request: Request) {
     if (includeMembership && body?.acceptRenewal !== true) return NextResponse.json({ message: "Confirm the annual membership renewal terms." }, { status: 400 });
     await assertGrailPurchase(slugs,(await catalogSnapshot()).units,member.id);
     const referralCode=includeMembership?await validatedReferral(body?.referralCode,member.id):undefined;
+    const cardOfferCode=typeof body?.cardOfferCode==='string'?body.cardOfferCode.trim().toUpperCase():undefined;
+    if(body?.cardOfferCode!==undefined&&(!cardOfferCode||!cardOfferCodePattern.test(cardOfferCode)))throw new CardOfferError('Enter a valid card code.');
+    if(!includeMembership&&body?.useCredit!==false){
+      if(typeof body?.requestId==='string'&&validCreditOrderId('credit_'+body.requestId)){
+        const existing=await inventoryDb()`SELECT o.order_id,c.payload FROM ssc_credit_orders o JOIN ssc_checkouts c ON c.id=o.checkout_id WHERE o.order_id=${'credit_'+body.requestId} AND o.user_id=${member.id}`;
+        if(existing.length){const {order}=await getCreditOrder(existing[0].order_id,member.id);if((existing[0].payload?.metadata?.card_offer_code||undefined)!==cardOfferCode||order.status!=='paid'||order.items?.length!==slugs.length||!order.items.every(item=>slugs.includes(item.slug)))throw Error('This order has already been placed. Check Orders before trying again.');return NextResponse.json({url:`${origin}/account/orders?session_id=${order.id}`},{headers:{'Cache-Control':'no-store'}});}
+      }
+    }
+    const prior=(await inventoryDb()`SELECT id FROM ssc_checkouts WHERE user_id=${member.id} AND status IN ('creating','open') LIMIT 1`)[0]?.id;
+    const gross=bagTotals(slugs,await pricingSnapshot(),(await catalogSnapshot()).units).memberCents;
+    const cardOffer=cardOfferCode?await quoteCardOffer(cardOfferCode,member.id,gross,prior):undefined;
+    if(cardOfferCode&&!cardOffer)throw new CardOfferError('This card code is not available.');
     const useCredit=!includeMembership&&body?.useCredit!==false;
     if(useCredit){
-      if(typeof body?.requestId==='string'&&validCreditOrderId('credit_'+body.requestId)){
-        const existing=await inventoryDb()`SELECT order_id FROM ssc_credit_orders WHERE order_id=${'credit_'+body.requestId} AND user_id=${member.id}`;
-        if(existing.length){const {order}=await getCreditOrder(existing[0].order_id,member.id);if(order.status!=='paid'||order.items?.length!==slugs.length||!order.items.every(item=>slugs.includes(item.slug)))throw Error('This order has already been placed. Check Orders before trying again.');return NextResponse.json({url:`${origin}/account/orders?session_id=${order.id}`},{headers:{'Cache-Control':'no-store'}});}
-      }
-      const total=bagTotals(slugs,await pricingSnapshot(),(await catalogSnapshot()).units).memberCents;
+      const total=gross-(cardOffer?.discountCents||0);
       const payment=creditPayment(total,await storeCreditBalance(member.id));
       if(payment.creditCents===total){
         const pending=await inventoryDb()`SELECT id FROM ssc_checkouts WHERE user_id=${member.id} AND status IN ('creating','open')`;
         for(const row of pending)if(await cancelReservation(row.id,member.id)!=='released')throw Error('Check your previous checkout in Orders before trying again.');
         const user=await (await clerkClient()).users.getUser(member.id);
-        const result=await payCreditOrder({userId:member.id,slugs,requestId:typeof body?.requestId==='string'?body.requestId:randomUUID(),profile:user.privateMetadata.memberProfile,name:member.name,email:member.email});
+        const result=await payCreditOrder({userId:member.id,slugs,cardOfferCode,requestId:typeof body?.requestId==='string'?body.requestId:randomUUID(),profile:user.privateMetadata.memberProfile,name:member.name,email:member.email});
         after(dispatchEmails);return NextResponse.json({url:`${origin}/account/orders?session_id=${result.id}`},{headers:{'Cache-Control':'no-store'}});
       }
     }
     const stripe = getStripe();
     const customerId = await billingCustomer(stripe, { id: member.id, email: member.email },{useProfileAddress:true});
     let checkoutEventId:string|undefined;
-    const url=await managedCheckout({slugs,membership:includeMembership,priceId:config.priceId,origin,userId:member.id,customerId,referralCode,useCredit},async session=>{checkoutEventId=await observeCheckout(request,session);});
+    const url=await managedCheckout({slugs,membership:includeMembership,priceId:config.priceId,origin,userId:member.id,customerId,referralCode,useCredit,cardOfferCode},async session=>{checkoutEventId=await observeCheckout(request,session);});
     after(dispatchConversions);
     return NextResponse.json({ url,checkoutEventId }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Card checkout failed", error instanceof Error ? error.message : "Unknown error");
-    return NextResponse.json({ message: purchaseLimitMessage(error)||(error instanceof Error && /grail|already in checkout|has sold|previous checkout|being prepared|membership needs|referral|shipping address|CREDIT_CHANGED|CARD_UNAVAILABLE|previous checkout/.test(error.message)?error.message:"Checkout could not open. Please try again.") }, { status: 409 });
+    return NextResponse.json({ message: error instanceof CardOfferError?error.message:purchaseLimitMessage(error)||(error instanceof Error && /grail|already in checkout|has sold|previous checkout|being prepared|membership needs|referral|card code|card offer|shipping address|CREDIT_CHANGED|CARD_UNAVAILABLE|previous checkout/.test(error.message)?error.message:"Checkout could not open. Please try again.") }, { status: 409 });
   }
 }

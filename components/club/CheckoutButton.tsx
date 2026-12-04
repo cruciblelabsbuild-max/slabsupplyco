@@ -1,4 +1,5 @@
 "use client";
+import type {CardOfferQuote} from "../../lib/card-offer-core";
 import {trackMeta} from "../../lib/meta/client";
 import {recordUsage} from "../../lib/usage-client";
 import {membershipQuote,type MembershipQuote} from "../../lib/checkout-presentation";
@@ -25,24 +26,26 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
   const restoredReferral=useRef<string|null>(null);
   const [intentRestored,setIntentRestored]=useState(false);
   function removeSavedReferral(){try{saveEnrollmentReferral(sessionStorage,mode,'');}catch{}const url=new URL(window.location.href);url.searchParams.delete('ref');window.history.replaceState(window.history.state,'',url);}
-  const [codePreview,setCodePreview]=useState<(MembershipQuote&{code:string})|null>(null),[codeStatus,setCodeStatus]=useState(''),[codeRetry,retryCode]=useState(0);
-  const codeValue=referral.trim().toUpperCase(),appliedCode=codePreview?.code===codeValue&&!!codeValue?codePreview:null;
+  const [codePreview,setCodePreview]=useState<(MembershipQuote&{code:string;kind?:"cards";discountCents?:number;subtotalCents?:number})|null>(null),[codeStatus,setCodeStatus]=useState(''),[codeRetry,retryCode]=useState(0);
+  const codeValue=referral.trim().toUpperCase(),appliedCode=codePreview?.code===codeValue&&!!codeValue&&(codePreview.kind!=="cards"||codePreview.subtotalCents===(card==="bag"?bagTotals(shoppingBag.slugs,shoppingBag.prices,shoppingBag.selection).memberCents:cardPriceCents))?codePreview:null;
   useEffect(()=>{
     const controller=new AbortController();
-    const timer=setTimeout(()=>{setCodePreview(null);setCodeStatus(codeValue?'Checking code…':'');if(!codeValue)return;void fetch('/api/membership/offer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:codeValue}),signal:controller.signal}).then(async response=>{
-      const result=await response.json() as MembershipQuote&{code:string;message?:string};if(controller.signal.aborted)return;
+    const timer=setTimeout(()=>{setCodePreview(null);setCodeStatus(codeValue?'Checking code…':'');if(!codeValue)return;void fetch('/api/membership/offer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:codeValue,...(card==="bag"?{slugs:shoppingBag.slugs}:card?{slugs:[card]}:{})}),signal:controller.signal}).then(async response=>{
+      const result=await response.json() as MembershipQuote&{code:string;kind?:"cards";discountCents?:number;subtotalCents?:number;message?:string};if(controller.signal.aborted)return;
       if(!response.ok){if(response.status===400&&result.message==='This code is not available.'&&restoredReferral.current===codeValue){restoredReferral.current=null;removeSavedReferral();setReferral('');setCodeStatus('');return;}setCodeStatus(result.message||'This code is not available.');return;}
-      setCodePreview(result);setCodeStatus(result.codeDiscountCents?'Applied to your first-year membership.':'Referral applied. Your membership price is unchanged.');
+      setCodePreview(result);setCodeStatus(result.kind==='cards'?'Applied to cards only. Membership fees are excluded.':result.codeDiscountCents?'Applied to your first-year membership.':'Referral applied. Your membership price is unchanged.');
     }).catch(()=>{if(!controller.signal.aborted)setCodeStatus('We couldn’t check your code. Try again.');});},350);
     return()=>{clearTimeout(timer);controller.abort();};
   // Storage cleanup uses the same billing environment as this enrollment page.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[codeValue,codeRetry,mode]);
+  },[codeValue,codeRetry,mode,card,shoppingBag.slugs.join(","),JSON.stringify(shoppingBag.prices)]);
+  const cardDiscount=appliedCode?.kind==="cards"?appliedCode as unknown as CardOfferQuote:undefined;
+  const membershipCode=appliedCode?.kind!=="cards"?appliedCode?.code:undefined;
   const quote=appliedCode||membershipQuote();
   const firstYear=quote.membershipCents<quote.regularCents;
   const priceMoney=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:cents%100?2:0}).format(cents/100);
   const membershipPrice=<div className="join-membership-price"><div className="price"><strong>{priceMoney(quote.membershipCents)}</strong><span>{firstYear?'first year':'/ year'}</span></div><p className="join-renewal">{firstYear?`Then ${priceMoney(quote.regularCents)}/year. `:''}Renews annually until canceled.</p><p className="join-separate">{card?'Cards are one-time purchases.':'Card purchases are separate.'}</p></div>;
-  const summary=appliedCode||card?<EnrollmentPriceSummary quote={appliedCode||membershipQuote()} code={appliedCode?.code} cardCents={card==='bag'?bagTotals(shoppingBag.slugs,shoppingBag.prices,shoppingBag.selection).memberCents:cardPriceCents||0}/>:null;
+  const summary=appliedCode||card?<EnrollmentPriceSummary quote={appliedCode||membershipQuote()} code={membershipCode} cardDiscount={cardDiscount} cardCents={card==='bag'?bagTotals(shoppingBag.slugs,shoppingBag.prices,shoppingBag.selection).memberCents:cardPriceCents||0}/>:null;
   const [accepted, setAccepted] = useState(false);
   const [pending, setPending] = useState(false);
   const [details, setDetails] = useState(false);
@@ -60,7 +63,7 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
     checkoutRequest.current?.abort();const request=new AbortController();checkoutRequest.current=request;
     setPending(true);setError("");
     try {
-      const response=await fetch(card?"/api/cards/checkout":"/api/checkout",{method:"POST",headers:{"Content-Type":"application/json"},signal:request.signal,body:JSON.stringify({acceptRenewal:true,referralCode:verifiedReferral,...(card==="bag"?{slugs:shoppingBag.slugs}:card?{slug:card}:{})})});
+      const response=await fetch(card?"/api/cards/checkout":"/api/checkout",{method:"POST",headers:{"Content-Type":"application/json"},signal:request.signal,body:JSON.stringify({acceptRenewal:true,...(appliedCode?.kind==="cards"?{cardOfferCode:verifiedReferral}:{referralCode:verifiedReferral}),...(card==="bag"?{slugs:shoppingBag.slugs}:card?{slug:card}:{})})});
       const result=await response.json() as {url?:string;message?:string;checkoutEventId?:string};
       if(request.signal.aborted)return;
       if(!response.ok || !result.url)throw new Error(result.message || "Checkout could not open. Please try again.");
@@ -111,12 +114,12 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
     if(!accepted&&!signIn)return;
     if(accepted){void recordUsage("signup_start",undefined,"membership");void recordUsage("auth_required",undefined,"membership");try{sessionStorage.setItem("ssc_membership_auth_pending","1");}catch{}}
   }
-  const codeEntry=<details className="referral-entry" open={Boolean(codeValue)}><summary><span>Add a code</span><Plus size={14} strokeWidth={1.5} aria-hidden="true"/></summary><label><input aria-label="Code" value={referral} maxLength={32} autoCapitalize="characters" spellCheck={false} onChange={e=>{const code=e.target.value.toUpperCase();restoredReferral.current=null;setReferral(code);try{saveEnrollmentReferral(sessionStorage,mode,code);}catch{}const url=new URL(window.location.href);url.searchParams.delete('ref');window.history.replaceState(window.history.state,'',url);}} placeholder="Enter your code" aria-describedby="enrollment-code-status"/></label><p id="enrollment-code-status" className="enrollment-code-status" role="status">{codeStatus}</p>{codeStatus.includes("Try again")&&<button className="enrollment-code-retry" type="button" onClick={()=>retryCode(n=>n+1)}>Try again</button>}</details>;
+  const codeEntry=<details className="referral-entry" open={Boolean(codeValue)}><summary><span>Add a code</span><Plus size={14} strokeWidth={1.5} aria-hidden="true"/></summary><label><input aria-label="Code" value={referral} maxLength={32} autoCapitalize="characters" spellCheck={false} onChange={e=>{const code=e.target.value.toUpperCase();restoredReferral.current=null;setReferral(code);try{saveEnrollmentReferral(sessionStorage,mode,code);}catch{}const url=new URL(window.location.href);url.searchParams.delete('ref');window.history.replaceState(window.history.state,'',url);}} placeholder="Enter your code" aria-describedby="enrollment-code-status"/></label><p id="enrollment-code-status" className="enrollment-code-status" role="status">{codeStatus}</p>{codeValue&&<button type="button" className="enrollment-code-retry" onClick={()=>{removeSavedReferral();setReferral("");}}>Remove code</button>}{codeStatus.includes("Try again")&&<button className="enrollment-code-retry" type="button" onClick={()=>retryCode(n=>n+1)}>Try again</button>}</details>;
   const consentField=<label className="club-consent"><input type="checkbox" checked={accepted} onChange={e=>changeConsent(e.target.checked)}/><span>I agree to the <Link href="/membership/terms">membership terms</Link>.</span></label>;
   const bagIdentityAppearance={...authAppearance,options:{...authAppearance.options,socialButtonsPlacement:"top" as const},elements:{...authAppearance.elements,footerAction:{display:"none"},...(!accepted&&!signIn?{form:{...authAppearance.elements.form,display:"none"},dividerRow:{display:"none"}}:{})}};
   if(bagCheckout)return <div className="bag-enrollment">
     {!signedIn&&<AuthCompletionBridge destination={returnUrl}/>}
-    {!signedIn&&signIn?<dl className="enrollment-price-summary"><div><dt>Cards</dt><dd>{priceMoney(bagTotals(shoppingBag.slugs,shoppingBag.prices,shoppingBag.selection).memberCents)}</dd></div></dl>:<><EnrollmentPriceSummary compact quote={quote} code={appliedCode?.code} cardCents={bagTotals(shoppingBag.slugs,shoppingBag.prices,shoppingBag.selection).memberCents}/><p className="bag-membership-renewal">{firstYear?`Then ${priceMoney(quote.regularCents)}/year. `:''}Renews annually until canceled.</p></>}
+    {!signedIn&&signIn?<dl className="enrollment-price-summary"><div><dt>Cards</dt><dd>{priceMoney(bagTotals(shoppingBag.slugs,shoppingBag.prices,shoppingBag.selection).memberCents)}</dd></div></dl>:<><EnrollmentPriceSummary compact quote={quote} code={membershipCode} cardDiscount={cardDiscount} cardCents={bagTotals(shoppingBag.slugs,shoppingBag.prices,shoppingBag.selection).memberCents}/><p className="bag-membership-renewal">{firstYear?`Then ${priceMoney(quote.regularCents)}/year. `:''}Renews annually until canceled.</p></>}
     {!ready?<p className="club-form-error">Checkout is unavailable. Please try again.</p>:<div className="checkout-controls">
       {(!signIn||signedIn)&&<>{codeEntry}{consentField}</>}
       {signedIn?<button className="button club-wide" type="button" onClick={proceed} disabled={!accepted||pending||Boolean(codeValue&&!appliedCode)}>{pending?"Opening secure checkout…":"Continue to payment"}<ArrowRight size={16}/></button>:<div className="bag-checkout-auth" onClickCapture={event=>{if((event.target as HTMLElement).closest('button'))beginBagIdentity();}} onSubmitCapture={beginBagIdentity}>
