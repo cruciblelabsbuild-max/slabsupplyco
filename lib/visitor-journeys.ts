@@ -1,7 +1,7 @@
 import {inventoryDb} from './inventory-db';
 import {ensureAnalytics} from './analytics-store';
 import type {AnalyticsRange} from './analytics-core';
-import {emptyJourneyMetrics,paidMetaAttribution,verifiedMetaAds,type JourneySegment} from './analytics-journey-core';
+import {emptyJourneyMetrics,resolveMetaAdId,verifiedMetaAds,type JourneySegment} from './analytics-journey-core';
 export const journeyCohortSql=`WITH activity AS (
  SELECT session_id,min(created_at) AS first_at,max(observed_at) AS last_at,
  bool_or(event='page_view' AND path='/join') AS joined,bool_or(event='signup_start' AND (path='/join' OR intent='membership')) AS clicked,
@@ -29,22 +29,26 @@ export const joinReconciliationSql=`WITH first_tracking AS (SELECT min(created_a
  ) SELECT j.session_id::text,j.first_join::text,j.views,v.created_at::text AS journey_created,(SELECT at::text FROM first_tracking) AS tracking_started,
  CASE WHEN v.id IS NULL AND j.first_join<(SELECT at FROM first_tracking) THEN 'Before journey tracking' WHEN v.id IS NULL THEN 'Missing journey record' WHEN v.created_at<$1::timestamptz OR v.created_at>=$2::timestamptz THEN 'Journey started outside selected dates' ELSE 'Recorded journey' END AS reason
  FROM joins j LEFT JOIN ssc_visit_sessions v ON v.id=j.session_id ORDER BY j.first_join`;
+export function journeyRowsReport(rows:Record<string,unknown>[]){
+ const groups=new Map<string,JourneySegment>();
+ const recent=rows.map(r=>{
+  const actual={source:String(r.source||'direct'),medium:String(r.medium||''),campaign:String(r.campaign||''),ad:String(r.ad||'')},ad=resolveMetaAdId(actual),paidMeta=Boolean(ad);
+  const dims={source:paidMeta?actual.source:'Unattributed',medium:paidMeta?actual.medium:'',campaign:paidMeta?actual.campaign:'',ad,adName:paidMeta?verifiedMetaAds[ad].name:'Unattributed',paidMeta,device:String(r.device||'unknown'),qaRun:r.qa_run_id?String(r.qa_run_id):null};
+  const key=JSON.stringify(dims),g=groups.get(key)||{...dims,...emptyJourneyMetrics()};
+  const m={visits:1,joins:Number(r.joined),clicks:Number(r.clicked),authRequired:Number(r.auth_required),authCompleted:Number(r.auth_completed),checkouts:Number(r.membership_checkout),memberships:Number(r.membership_paid),cardViews:Number(r.cards),bags:Number(r.bags),cardCheckouts:Number(r.card_checkout),cardPurchases:Number(r.card_paid),historical:Number(r.historical)};
+  for(const k of Object.keys(m) as (keyof typeof m)[])g[k]+=m[k];groups.set(key,g);
+  return {...dims,id:String(r.id).slice(0,8),originalSource:actual.source,landing:String(r.landing),lastPath:String(r.last_path)||(r.pages as string[]).at(-1)||'Unknown',lastSeen:r.last_seen?new Date(String(r.last_seen)).toISOString():null,active:!!r.last_seen&&Date.parse(String(r.last_seen))>Date.now()-1800000,purchased:Boolean(r.membership_paid||r.card_paid),pages:r.pages as string[]};
+ }).sort((a,b)=>(b.lastSeen?Date.parse(b.lastSeen):0)-(a.lastSeen?Date.parse(a.lastSeen):0));
+ return {segments:[...groups.values()],recent};
+}
 export async function visitorJourneys(range:AnalyticsRange){
  await ensureAnalytics();const db=inventoryDb(),from=new Date(range.from).toISOString(),to=new Date(range.to).toISOString();
  const [rows,reconciliation]=await Promise.all([
  db.query(journeyCohortSql,[from,to]),
  db.query(joinReconciliationSql,[from,to]),
  ]);
- const groups=new Map<string,JourneySegment>();
- const recent=rows.map(r=>{
-  const actual={source:String(r.source||'direct'),medium:String(r.medium||''),ad:String(r.ad||'')},paidMeta=paidMetaAttribution(actual);
-  const dims={source:paidMeta?actual.source:'Unattributed',medium:paidMeta?actual.medium:'',campaign:paidMeta?String(r.campaign||''):'',ad:paidMeta?actual.ad:'',adName:paidMeta?verifiedMetaAds[actual.ad].name:'Unattributed',paidMeta,device:String(r.device||'unknown'),qaRun:r.qa_run_id?String(r.qa_run_id):null};
-  const key=JSON.stringify(dims),g=groups.get(key)||{...dims,...emptyJourneyMetrics()};
-  const m={visits:1,joins:Number(r.joined),clicks:Number(r.clicked),authRequired:Number(r.auth_required),authCompleted:Number(r.auth_completed),checkouts:Number(r.membership_checkout),memberships:Number(r.membership_paid),cardViews:Number(r.cards),bags:Number(r.bags),cardCheckouts:Number(r.card_checkout),cardPurchases:Number(r.card_paid),historical:Number(r.historical)};
-  for(const k of Object.keys(m) as (keyof typeof m)[])g[k]+=m[k];groups.set(key,g);
-  return {...dims,id:String(r.id).slice(0,8),originalSource:actual.source,landing:String(r.landing),lastPath:String(r.last_path)||(r.pages as string[]).at(-1)||'Unknown',lastSeen:r.last_seen?new Date(r.last_seen).toISOString():null,active:!!r.last_seen&&Date.parse(r.last_seen)>Date.now()-1800000,purchased:Boolean(r.membership_paid||r.card_paid),pages:r.pages as string[]};
- }).sort((a,b)=>(b.lastSeen?Date.parse(b.lastSeen):0)-(a.lastSeen?Date.parse(a.lastSeen):0));
+ const {segments,recent}=journeyRowsReport(rows);
  const tracking=(await db`SELECT min(created_at)::text AS started FROM ssc_visit_sessions WHERE qa_run_id IS NULL`)[0]?.started;
  const joinAudit={pageVisits:reconciliation.length,recordedJourneys:reconciliation.filter(r=>r.journey_created).length,oldReportJourneys:reconciliation.filter(r=>r.reason==='Recorded journey').length,beforeTracking:reconciliation.filter(r=>r.reason==='Before journey tracking').length,missingRecords:reconciliation.filter(r=>r.reason==='Missing journey record').length,outsideStartDate:reconciliation.filter(r=>r.reason==='Journey started outside selected dates').length,visits:reconciliation.map(r=>({id:String(r.session_id).slice(0,8),firstJoin:String(r.first_join),journeyCreated:r.journey_created?String(r.journey_created):null,reason:String(r.reason)}))};
- return {segments:[...groups.values()],recent,trackingStartedAt:tracking?new Date(tracking).toISOString():null,joinAudit,ads:Object.entries(verifiedMetaAds).map(([id,ad])=>({id,name:ad.name}))};
+ return {segments,recent,trackingStartedAt:tracking?new Date(tracking).toISOString():null,joinAudit,ads:Object.entries(verifiedMetaAds).map(([id,ad])=>({id,name:ad.name}))};
 }
