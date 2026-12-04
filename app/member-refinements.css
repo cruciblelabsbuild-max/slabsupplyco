@@ -151,3 +151,7 @@
 .bag-enrollment .referral-entry summary{padding-block:4px}
 
 .bag-card-offer-entry{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+
+.checkout-promotion-label{display:inline-flex;min-width:0;overflow-wrap:anywhere;align-items:baseline;flex-wrap:wrap;gap:4px 9px}
+.checkout-promotion-remove{padding:0;border:0;background:none;color:var(--muted);font:400 10px/1.5 Manrope,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.checkout-promotion-remove:focus-visible{outline:2px solid var(--forest);outline-offset:3px}
