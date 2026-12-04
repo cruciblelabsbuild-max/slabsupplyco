@@ -1,4 +1,3 @@
-import {cardListingTitle} from "../../../../lib/card-listing-title";
 import ProductVisibility from "../../../../components/club/ProductVisibility";
 import {inventorySnapshot} from "../../../../lib/inventory";
 import {productRemovedFromSale} from "../../../../lib/product-visibility";
@@ -16,12 +15,12 @@ import {membershipForUser} from "../../../../lib/member-subscription";
 import GradedCardImage from "../../../../components/club/GradedCardImage";
 import {cardUrl,cardUrlSlug,resolveCardAddress} from "../../../../lib/card-url";
 import {redirect,permanentRedirect,notFound} from "next/navigation";
-import {ArrowLeft,BadgeCheck} from "lucide-react";
+import {ArrowLeft,BadgeCheck,ListOrdered} from "lucide-react";
 export const dynamic="force-dynamic";
 export function generateStaticParams(){return launchCards.map(card=>({slug:cardUrlSlug(card)}));}
 export async function generateMetadata({params}:{params:Promise<{slug:string}>}){
  const {slug}=await params,card=resolveCardAddress((await catalogSnapshot()).units,slug);
- return {title:`${card?cardListingTitle(card):"Card"} · Slab Supply Co.`,...(card?{alternates:{canonical:`https://www.slabsupply.co${cardUrl(card)}`}}:{})};
+ return {title:`${card?.name||"Card"} · Slab Supply Co.`,...(card?{alternates:{canonical:`https://www.slabsupply.co${cardUrl(card)}`}}:{})};
 }
 export default async function CardPage({params,searchParams}:{params:Promise<{slug:string}>;searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const {slug}=await params,prices=await pricingSnapshot().catch(()=>defaultCardPrices()),card=resolveCardAddress(applyCardPrices((await catalogSnapshot()).units,prices),slug);
@@ -45,8 +44,8 @@ export default async function CardPage({params,searchParams}:{params:Promise<{sl
    <div className={styles.art}><CardBagBadge slug={card.productSlug}/><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grader} eager/></div>
    <div className={styles.copy}>
     <p className={styles.meta}>{card.year} · {card.set} · {card.language}</p>
-    <h1 className={styles.title}>{cardListingTitle(card)}</h1>
-    <span className={styles.grade}><BadgeCheck size={15}/> {card.grade}{card.productSlug==="launch-starters"?" · Sequential":""}</span>
+    <h1 className={styles.title}>{card.name}</h1>
+    <div className={styles.labels}><span className={styles.grade}><BadgeCheck size={15} aria-hidden="true"/> {card.grade}</span>{card.productSlug==="launch-starters"&&<span className={styles.grade}><ListOrdered size={15} aria-hidden="true"/> Sequential</span>}</div>
     <section className={styles.note}><h2>Why we chose it</h2><p>{card.description}</p></section>
     <div className={styles.pricing}><LaunchCardPrices slug={card.productSlug} retail={card.retail} member={card.member}/></div>
     <div className={styles.actions}><BuyCardButton slug={card.productSlug} hasAccess={hasAccess}/>{card.saleChannel!=="grail"&&<details className={styles.imageNote}><summary>About our prices</summary><p>We review confirmed sales and current listings to estimate retail prices. Your member price and estimated savings are shown on each listing. Estimates reflect our latest pricing review and may change as the market moves.</p></details>}<details className={styles.imageNote}><summary>About our cards</summary><p>We use representative images to keep individual certification numbers private. Using one image for matching copies also saves us the cost of photographing and listing each slab separately, which helps keep member prices lower. Cards ship in original certified holders and match the listing’s card, edition, grading company, and grade. Small visual details may vary.</p></details></div>
