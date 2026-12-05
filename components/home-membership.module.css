@@ -12,3 +12,6 @@
  .mobileBenefits span:nth-child(even) { border-left:1px solid var(--line); }
  .mobileBenefits span:nth-child(n+3) { border-top:1px solid var(--line); }
 }
+
+.heroLayout.heroLayout.heroLayout { row-gap:20px; }
+.heroCaption.heroCaption { grid-column:1/-1;margin:0; }

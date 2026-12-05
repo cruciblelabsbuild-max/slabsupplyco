@@ -23,8 +23,11 @@ import {useBag} from "../components/club/BagProvider";
 import LaunchShelfCard from "../components/LaunchShelfCard";
 import shelfStyles from "../components/LaunchShelfCard.module.css";
 import HomeTradeSection from "../components/HomeTradeSection";
+import homeTradeStyles from "../components/home-trade-section.module.css";
 import MembershipValueCalculator from "../components/MembershipValueCalculator";
 import { ClubHeader, MobileAccountBar } from "../components/club/ClubShell";
+
+const cardImageCaption = "Cards ship in their original certified holders. We use representative images to keep certification numbers private and listing costs low.";
 
 type SubmitState = "idle" | "submitting" | "success" | "error";
 
@@ -230,7 +233,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
     <main id="top" className="home-page">
       <ClubHeader />
 
-      <section className="hero hero-v2 section-shell">
+      <section className={`hero hero-v2 section-shell ${homeMembershipStyles.heroLayout}`}>
         <div className="hero-copy">
           <p className="eyebrow"><Sparkles size={14} /> The membership for graded Pokémon collectors.</p>
           <h1>Collect more.<br /><em>Spend less.</em></h1>
@@ -239,7 +242,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
         </div>
 
         <HomeHeroCards/>
-
+        <p className={`${homeTradeStyles.exampleNote} ${homeMembershipStyles.heroCaption}`}>{cardImageCaption}</p>
       </section>
 
       <section className={`principle-strip ${homeMembershipStyles.benefitStrip}`} aria-label="Membership benefits">
@@ -258,6 +261,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
           <div className={shelfStyles.carousel} ref={shelfRef} onScroll={syncShelfIndex}>
             {shelfCards.map(card=><LaunchShelfCard key={card.slug} card={card} heading="h3"/>)}
           </div>
+          <p className={homeTradeStyles.exampleNote}>{cardImageCaption}</p>
         </div>
       </section>
 
