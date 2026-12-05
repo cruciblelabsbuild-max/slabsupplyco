@@ -17,3 +17,21 @@ test('visit and ad survive an OAuth tab return; QA is separate and does not enab
  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{doNotTrack:'1',userAgent:'iPhone'}});assert.equal(usageSession(),null);
  }finally{for(const [key,descriptor] of old){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);}}
 });
+
+test('current creative tags, QR campaigns and direct visits keep first-touch attribution after navigation and storage loss',async()=>{
+ const keys=['window','document','navigator','sessionStorage'];const old=keys.map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)] as const);const jar=new Map<string,string>(),storage=new Map<string,string>();
+ try{
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{doNotTrack:'0',userAgent:'iPhone'}});
+ Object.defineProperty(globalThis,'document',{configurable:true,value:{get cookie(){return [...jar].map(([k,v])=>k+'='+v).join('; ');},set cookie(v:string){const [pair]=v.split(';'),at=pair.indexOf('=');jar.set(pair.slice(0,at),pair.slice(at+1));},referrer:'',visibilityState:'visible'}});
+ Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{getItem:(k:string)=>storage.get(k)||null,setItem:(k:string,v:string)=>storage.set(k,v),removeItem:(k:string)=>storage.delete(k)}});
+ const {usageSession}=await import('../lib/usage-client');const {journeySource}=await import('../lib/analytics-journey-core');
+ const cases=[...['vintage-lightning-evergreen-square','collect-more-spend-less-homepage-trio-square','it-had-to-be-a-charizard-evergreen-square'].map(ad=>({source:'meta',medium:'paid_social',campaign:'slab_supply_launch_2026',ad,kind:'meta'})),{source:'card_show',medium:'qr',campaign:'nyc_dec_2026',ad:'pocket_card',kind:'qr'},{source:'',medium:'',campaign:'',ad:'',kind:'direct'}];
+ for(const [i,c] of cases.entries()){
+ jar.clear();storage.clear();jar.set('ssc_measurement_test',`00000000-0000-4000-8000-${String(i+10).padStart(12,'0')}`);
+ const url=new URL('https://www.slabsupply.co/');for(const [key,value] of Object.entries({utm_source:c.source,utm_medium:c.medium,utm_campaign:c.campaign,utm_content:c.ad}))if(value)url.searchParams.set(key,value);
+ Object.defineProperty(globalThis,'window',{configurable:true,value:{location:url}});
+ const first=usageSession();assert.ok(first);assert.equal(journeySource(first.attribution!).sourceKind,c.kind);
+ storage.clear();window.location.href='https://www.slabsupply.co/join';const returned=usageSession();assert.equal(returned?.session,first.session);assert.deepEqual(returned?.attribution,first.attribution);assert.equal(returned?.attribution?.campaign,c.campaign);
+ }
+ }finally{for(const [key,descriptor] of old){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);}}
+});

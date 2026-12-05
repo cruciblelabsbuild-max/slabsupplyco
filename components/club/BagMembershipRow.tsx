@@ -1,9 +1,13 @@
+"use client";
+import {useRef} from "react";
+import {useMembershipExposure} from "../MembershipJourneyTracking";
 import {Check} from "lucide-react";
 import {SlabSupplyMark} from "../../app/Logo";
 
 export default function BagMembershipRow({included}:{included:boolean}) {
+ const ref=useRef<HTMLElement>(null);useMembershipExposure(ref,"membership_summary_view",included);
  if(!included)return null;
- return <article className="bag-item bag-membership-item" aria-label="Slab Supply Membership">
+ return <article ref={ref} className="bag-item bag-membership-item" aria-label="Slab Supply Membership">
   <div className="bag-membership-icon" aria-hidden="true"><SlabSupplyMark/></div>
   <div><h2 className="bag-membership-title">Slab Supply Membership</h2>
    <ul className="bag-membership-benefits">

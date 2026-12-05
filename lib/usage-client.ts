@@ -16,7 +16,7 @@ export function usageSession(){
  document.cookie=`${visitCookie}=${memorySession}; Path=/; Max-Age=1800; SameSite=Lax; Secure`;
  return {session:memorySession,attribution};
 }
-export function recordUsage(event:'page_view'|'bag_add'|'signup_start'|'auth_complete'|'auth_required'|'heartbeat',slug?:string,intent?:'membership'|'cards'|'browse'){
+export function recordUsage(event:'page_view'|'bag_add'|'signup_start'|'auth_complete'|'auth_required'|'heartbeat'|'membership_details_view'|'membership_summary_view'|'membership_cta_click',slug?:string,intent?:'membership'|'cards'|'browse'){
  if(typeof window==='undefined'||document.visibilityState!=='visible'||window.location.pathname.startsWith('/trade-admin'))return;
  try{
   const visit=usageSession();if(!visit)return;

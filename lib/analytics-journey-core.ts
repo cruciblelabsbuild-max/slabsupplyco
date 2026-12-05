@@ -6,8 +6,8 @@ export const verifiedMetaAds:Record<string,{name:string;accountId:string}>={
  '120253412974710758':{name:'Collect More. Spend Less.',accountId:'669782373955494'},
  '120253413093640758':{name:'It Had to Be a Charizard',accountId:'669782373955494'},
 };
-export type JourneyMetrics={visits:number;joins:number;clicks:number;authRequired:number;authCompleted:number;checkouts:number;memberships:number;cardViews:number;bags:number;cardCheckouts:number;cardPurchases:number;historical:number};
-export const emptyJourneyMetrics=():JourneyMetrics=>({visits:0,joins:0,clicks:0,authRequired:0,authCompleted:0,checkouts:0,memberships:0,cardViews:0,bags:0,cardCheckouts:0,cardPurchases:0,historical:0});
+export type JourneyMetrics={visits:number;landings:number;details:number;signupViews:number;entryClicks:number;missingRecords:number;joins:number;clicks:number;authRequired:number;authCompleted:number;checkouts:number;memberships:number;cardViews:number;bags:number;cardCheckouts:number;cardPurchases:number;historical:number};
+export const emptyJourneyMetrics=():JourneyMetrics=>({visits:0,landings:0,details:0,signupViews:0,entryClicks:0,missingRecords:0,joins:0,clicks:0,authRequired:0,authCompleted:0,checkouts:0,memberships:0,cardViews:0,bags:0,cardCheckouts:0,cardPurchases:0,historical:0});
 const launchMetaCreativeAds:Readonly<Record<string,string>>={
  'vintage-lightning-evergreen-square':'120253413067880758',
  'collect-more-spend-less-homepage-trio-square':'120253412974710758',
@@ -20,17 +20,55 @@ export function resolveMetaAdId(row:SavedAdAttribution){
  return /^(meta|fb|ig|facebook|instagram)$/i.test(row.source)&&/^(paid_social|paid-social|paid|cpc|ppc)$/i.test(row.medium)&&Object.hasOwn(verifiedMetaAds,row.ad)?row.ad:'';
 }
 export function paidMetaAttribution(row:SavedAdAttribution){return Boolean(resolveMetaAdId(row));}
-export type JourneySegment=JourneyMetrics&{source:string;medium:string;campaign:string;ad:string;adName:string;paidMeta:boolean;device:string;qaRun:string|null};
+export type JourneySegment=JourneyMetrics&{source:string;sourceKind:JourneySourceKind;sourceLabel:string;medium:string;campaign:string;ad:string;adName:string;paidMeta:boolean;device:string;qaRun:string|null};
 export type JourneyFilter={traffic:'all'|'meta'|'qa';ad:string};
 export function journeyMatches(row:{paidMeta:boolean;ad:string;qaRun:string|null},filter:JourneyFilter){return (filter.traffic==='qa'?!!row.qaRun:!row.qaRun&&(filter.traffic==='all'||row.paidMeta))&&(!filter.ad||row.ad===filter.ad);}
 export function journeySummary(segments:JourneySegment[],filter:JourneyFilter){
  const total=emptyJourneyMetrics(),sources=new Map<string,JourneySegment>();
  for(const row of segments.filter(row=>journeyMatches(row,filter))){
-  const key=JSON.stringify([row.source,row.medium,row.campaign,row.ad,row.device,row.qaRun]);
+  const key=JSON.stringify([row.sourceKind,row.source,row.medium,row.campaign,row.ad,row.device,row.qaRun]);
   const group=sources.get(key)||{...row,...emptyJourneyMetrics()};
   for(const k of Object.keys(total) as (keyof JourneyMetrics)[]){total[k]+=row[k];group[k]+=row[k];}
   sources.set(key,group);
  }
  return {total,sources:[...sources.values()].sort((a,b)=>b.visits-a.visits)};
 }
-export function analyticsPageLabel(path:string){return path==='/checkout'?'Bag page':path;}
+export function analyticsPageLabel(path:string){return ({'/':'Homepage','/membership':'Membership details','/join':'Join','/checkout':'Bag page','/sign-in':'Sign-in','/sign-up':'Create account','/shop':'Member deals','/drops':'Grail drops','/membership/welcome':'Membership confirmation'} as Record<string,string>)[path]||path;}
+export type JourneySourceKind='meta'|'qr'|'known'|'direct'|'historical';
+export function journeySource(actual:SavedAdAttribution,historical=false){
+ const ad=resolveMetaAdId(actual);
+ if(historical)return {sourceKind:'historical' as const,sourceLabel:'Historical — attribution unavailable',ad:'',adName:'',paidMeta:false};
+ if(ad)return {sourceKind:'meta' as const,sourceLabel:'Meta ads',ad,adName:verifiedMetaAds[ad].name,paidMeta:true};
+ if(/^(card_show|card-show|cardshow)$/i.test(actual.source)&&actual.medium==='qr')return {sourceKind:'qr' as const,sourceLabel:'Card-show QR',ad:'',adName:'',paidMeta:false};
+ if(actual.source&&!/^(direct|unknown|unattributed)$/i.test(actual.source))return {sourceKind:'known' as const,sourceLabel:actual.source,ad:'',adName:'',paidMeta:false};
+ return {sourceKind:'direct' as const,sourceLabel:'Direct / unknown',ad:'',adName:'',paidMeta:false};
+}
+export const membershipJourneyStages=[['landings','Landing page'],['details','Membership details viewed'],['signupViews','Signup / membership-in-bag viewed'],['clicks','Signup action clicked'],['authCompleted','Sign-in completed, when required'],['checkouts','Membership Stripe checkout created'],['memberships','First paid membership']] as const;
+export function membershipProgress(rows:readonly {metrics:JourneyMetrics}[]){return membershipJourneyStages.map(([key,label],i)=>{
+ const count=rows.filter(r=>r.metrics[key]>0).length,previousKey=i?membershipJourneyStages[i-1][0]:null;
+ const eligible=key==='authCompleted'?rows.filter(r=>r.metrics.authRequired>0):previousKey?rows.filter(r=>r.metrics[previousKey]>0):rows;
+ const progressed=eligible.filter(r=>r.metrics[key]>0).length;
+ return {key,label,count,visitPercent:rows.length?Math.round(count/rows.length*100):0,progressPercent:eligible.length?Math.round(progressed/eligible.length*100):null,denominator:eligible.length,progressed};
+ });}
+export type JourneyStep={event:string;path:string;at:string;intent?:string};
+export function membershipStepLabel(step:JourneyStep){
+ if(step.event==='page_view')return step.path.startsWith('/shop/')?'Card detail':analyticsPageLabel(step.path);
+ if(step.event==='membership_details_view')return 'Membership details';
+ if(step.event==='membership_summary_view')return step.path==='/checkout'?'Membership in bag':'Join';
+ if(step.event==='membership_cta_click')return 'Join button';
+ if(step.event==='signup_start'&&(step.intent==='membership'||step.path==='/join'))return 'Signup action';
+ if(step.event==='auth_required'&&step.intent==='membership')return 'Sign-in required';
+ if(step.event==='auth_complete'&&step.intent==='membership')return 'Sign-in completed';
+ return ({membership_checkout:'Membership Stripe checkout',membership_paid:'First paid membership',card_checkout:'Card-only checkout',card_paid:'Card purchase',bag_add:'Added to bag'} as Record<string,string>)[step.event]||'';
+}
+export function journeySequence(steps:JourneyStep[],fallback:string[]){const labels=(steps.length?steps.map(membershipStepLabel):fallback.map(analyticsPageLabel)).filter(Boolean);return labels.filter((s,i)=>i===0||s!==labels[i-1]);}
+export function journeyStop(m:JourneyMetrics,active:boolean){
+ if(m.memberships)return 'First paid membership';if(m.cardPurchases)return 'Card purchase completed';if(active)return 'Still active';
+ if(m.checkouts)return 'Stopped before membership payment';
+ if(m.authRequired&&!m.authCompleted)return 'Stopped before sign-in completed';
+ if(m.authCompleted||m.clicks)return 'Stopped before membership checkout';
+ if(m.signupViews)return 'Stopped before signup action';
+ if(m.entryClicks)return 'Signup page not recorded';
+ if(m.details)return 'Stopped before signup';
+ return 'No membership step recorded';
+}

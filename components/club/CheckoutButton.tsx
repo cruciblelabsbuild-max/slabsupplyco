@@ -1,4 +1,5 @@
 "use client";
+import {useMembershipExposure} from "../MembershipJourneyTracking";
 import {priceSessionHeaders} from "../../lib/price-check-session";
 import {cardDiscountPlan} from "../../lib/price-check-core";
 import {PriceCheckExpiry} from "./BagProvider";
@@ -25,6 +26,7 @@ const consentKey = "ssc_membership_consent";
 import { enrollmentTermsVersion, hasRecentEnrollmentConsent } from "../../lib/enrollment-consent";
 export default function CheckoutButton({ ready,mode, signedIn = false, autoContinue = false, identity, next,card,cardPriceCents,bagCheckout=false }: { ready: boolean;mode:'test'|'live'; signedIn?: boolean; autoContinue?: boolean; identity?: "sign-in" | "sign-up"; next?: "trades";card?:string;cardPriceCents?:number;bagCheckout?:boolean }) {
   const shoppingBag=useBag();
+  const membershipSummary=useRef<HTMLDivElement>(null);useMembershipExposure(membershipSummary,'membership_summary_view',!bagCheckout);
   const [referral,setReferral]=useState("");
   const restoredReferral=useRef<string|null>(null);
   const [intentRestored,setIntentRestored]=useState(false);
@@ -53,7 +55,7 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
   const quote=appliedCode||membershipQuote();
   const firstYear=quote.membershipCents<quote.regularCents;
   const priceMoney=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:cents%100?2:0}).format(cents/100);
-  const membershipPrice=<div className="join-membership-price"><div className="price"><strong>{priceMoney(quote.membershipCents)}</strong><span>{firstYear?'first year':'/ year'}</span></div><p className="join-renewal">{firstYear?`Then ${priceMoney(quote.regularCents)}/year. `:''}Renews annually until canceled.</p><p className="join-separate">{card?'Cards are one-time purchases.':'Card purchases are separate.'}</p></div>;
+  const membershipPrice=<div ref={membershipSummary} className="join-membership-price"><div className="price"><strong>{priceMoney(quote.membershipCents)}</strong><span>{firstYear?'first year':'/ year'}</span></div><p className="join-renewal">{firstYear?`Then ${priceMoney(quote.regularCents)}/year. `:''}Renews annually until canceled.</p><p className="join-separate">{card?'Cards are one-time purchases.':'Card purchases are separate.'}</p></div>;
   const summary=appliedCode||card?<EnrollmentPriceSummary quote={appliedCode||membershipQuote()} code={membershipCode} cardDiscount={cardDiscount} onRemovePromotion={removePromotion} cardCents={card?displayCardCents:0}/>:null;
   const [accepted, setAccepted] = useState(false);
   const [pending, setPending] = useState(false);

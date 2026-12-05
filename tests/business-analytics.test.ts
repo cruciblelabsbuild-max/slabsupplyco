@@ -33,3 +33,9 @@ test("sales require the exact inventory-backed units, excluding retired and part
  assert.equal(matchesInventoryOrder(["launch-one","launch-one"],["launch-one","launch-two"]),false);
  assert.equal(matchesInventoryOrder([],[]),false);
 });
+
+test('membership observations accept only their intended public surfaces and membership intent',()=>{
+ const base={session:'c610bf1a-e19c-4a99-ae04-89ce86843501',intent:'membership'};
+ for(const [event,path] of [['membership_details_view','/'],['membership_details_view','/membership'],['membership_summary_view','/join'],['membership_summary_view','/checkout'],['membership_cta_click','/shop']])assert.equal(validUsage({...base,event,path}),true);
+ for(const [event,path,intent] of [['membership_details_view','/shop','membership'],['membership_summary_view','/account','membership'],['membership_summary_view','/checkout','cards'],['membership_cta_click','/join','browse']])assert.equal(validUsage({...base,event,path,intent}),false);
+});
