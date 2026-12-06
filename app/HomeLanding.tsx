@@ -237,7 +237,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
         <div className="hero-copy">
           <p className="eyebrow"><Sparkles size={14} /> The membership for graded Pokémon collectors.</p>
           <h1>Collect more.<br /><em>Spend less.</em></h1>
-          <p className="hero-lede">Buy graded Pokémon cards below market prices. Trade eligible slabs for up to 100% of fair market value in store credit. Unlock exclusive drops and curated member benefits.</p>
+          <p className="hero-lede">Shop handpicked graded Pokémon cards at member prices and get access to monthly grail drops. Trade eligible slabs for up to 100% of fair market value in store credit. Members get one Collect-A-Con ticket each year.</p>
           <div className="hero-actions"><Link className="button" href="/shop">Explore member deals <ArrowRight size={16} /></Link><a className="text-button" href="#membership" onClick={showMembershipDetails}>See membership details <ArrowRight size={15} /></a></div>
         </div>
 
@@ -247,9 +247,9 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
 
       <section className={`principle-strip ${homeMembershipStyles.benefitStrip}`} aria-label="Membership benefits">
         <div className={homeMembershipStyles.desktopBenefits}>
-        <span>BELOW-RETAIL MEMBER PRICING</span><i>✦</i><span>UP TO FULL VALUE IN TRADE CREDIT</span><i>✦</i><span>EXCLUSIVE MONTHLY GRAIL DROPS</span><i>✦</i><span>ANNUAL MEMBER BENEFITS</span>
+        <span>Member prices below retail</span><i>✦</i><span>Monthly grail drops</span><i>✦</i><span>Up to 100% in trade credit</span><i>✦</i><span>One Collect-A-Con ticket a year</span>
         </div>
-        <div className={homeMembershipStyles.mobileBenefits}><span>Below retail member prices</span><span>Up to 100% trade-in credit</span><span>Monthly grail drops</span><span>Annual member benefits</span></div>
+        <div className={homeMembershipStyles.mobileBenefits}><span>Member prices below retail</span><span>Monthly grail drops</span><span>Up to 100% in trade credit</span><span>One Collect-A-Con ticket a year</span></div>
       </section>
 
       <section className="shelf-section" id="sample-shelf">
