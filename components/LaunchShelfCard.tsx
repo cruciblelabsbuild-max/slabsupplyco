@@ -21,7 +21,7 @@ export default function LaunchShelfCard({card,eager=false,heading="h2",priceChec
   const slug=card.productSlug||card.slug,href=cardUrl(card),Heading=heading;
   return <article className={`${styles.card} shelf-card`}>
     <Link className={styles.art} href={href} aria-label={`View ${card.name}, ${card.grade}`}><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grader} eager={eager}/><CardBagBadge slug={slug}/></Link>
-    <p className={styles.meta}>{card.year} · {card.language} · {card.grade}</p>
+    <p className={styles.meta}>{card.year} · {card.language} · {card.grade}{slug==="launch-starters"&&" · Sequential"}</p>
     <Heading className={styles.title}><Link href={href}>{card.name}</Link></Heading>
     <LaunchCardPrices priceCheck={priceCheck} slug={slug} retail={card.retail} member={card.member}/>
     <Link className={styles.story} href={href}>Why we chose it <ArrowRight size={13}/></Link>
