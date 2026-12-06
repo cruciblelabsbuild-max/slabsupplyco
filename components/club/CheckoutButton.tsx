@@ -41,9 +41,11 @@ export default function CheckoutButton({ ready,mode, signedIn = false, autoConti
       setCodePreview(result);setCodeStatus(result.kind==='cards'?'Applied to cards only. Membership fees are excluded.':result.codeDiscountCents?'Applied to your first-year membership.':'Referral applied. Your membership price is unchanged.');
     }).catch(()=>{if(!controller.signal.aborted)setCodeStatus('We couldn’t check your code. Try again.');});},350);
     return()=>{clearTimeout(timer);controller.abort();};
+  // Validate against published prices. Display prices change when this promotion wins
+  // over a price check; using them here repeatedly clears and reapplies the code.
   // Storage cleanup uses the same billing environment as this enrollment page.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[codeValue,codeRetry,mode,card,shoppingBag.slugs.join(","),JSON.stringify(shoppingBag.prices)]);
+  },[codeValue,codeRetry,mode,card,shoppingBag.slugs.join(","),JSON.stringify(shoppingBag.standardPrices),cardPriceCents]);
   function removePromotion(){removeSavedReferral();setReferral("");setCodePreview(null);setCodeStatus("");}
   const promo=appliedCode?.kind==="cards"?appliedCode as unknown as CardOfferQuote:undefined;
   const standard=bagTotals(card==='bag'?shoppingBag.slugs:card?[card]:[],shoppingBag.standardPrices,shoppingBag.selection),plan=cardDiscountPlan(standard.cards,shoppingBag.priceChecks,promo);
