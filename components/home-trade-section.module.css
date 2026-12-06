@@ -3,7 +3,6 @@
 .copy h2 { font:600 clamp(43px,4.8vw,66px)/1.02 "Fraunces",serif;letter-spacing:-.048em; }
 .copy h2 em { font-weight:500; }
 .description { max-width:470px;margin:28px 0 32px;font:400 17px/1.8 Manrope,sans-serif;color:var(--muted); }
-.description strong { color:var(--forest);font-weight:700; }
 .process { margin:16px 0 0;color:var(--muted);font:400 11px/1.7 Manrope,sans-serif; }
 .visual { min-width:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:22px;padding:18px;background:var(--cream);border:1px solid var(--line);border-radius:12px; }
 .grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0; }

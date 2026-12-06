@@ -1639,3 +1639,8 @@ body[data-member="true"]:has(.membership-activation),body[data-member="true"]:ha
 
 /* Keep the founding offer and its term within the existing enrollment card. */
 .club-enrollment-card .club-price { flex-wrap:wrap;row-gap:0; }
+
+/* Shared supporting copy for the four homepage feature sections. */
+.home-page :is(.hero-lede,.promise-lede,.grail-copy>p:not(.eyebrow),.home-trade-description) { font:400 17px/1.8 "Manrope",sans-serif;color:var(--muted); }
+.home-page :is(.promise-lede,.grail-copy>p:not(.eyebrow)) { color:#c9cbe3; }
+@media(max-width:560px) { .home-page :is(.hero-lede,.promise-lede,.grail-copy>p:not(.eyebrow),.home-trade-description) { font-size:15px; } }
