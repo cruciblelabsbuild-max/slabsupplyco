@@ -5,6 +5,7 @@
 .portrait img{position:absolute;width:257.1%;max-width:none;height:auto;top:-15%;pointer-events:none}
 .first img{left:-15.5%}
 .second img{left:-140.6%}
+.kate img{inset:0;width:100%;height:100%;object-fit:cover}
 .copy{display:flex;flex-direction:column;gap:3px;min-width:0}
 .names{font:500 17px/1.25 "Fraunces",Georgia,serif;letter-spacing:-.025em}
 .role{font:500 10px/1.5 "Manrope",sans-serif;color:var(--muted);letter-spacing:0;text-transform:none}
