@@ -3,6 +3,7 @@ import {createContext,useCallback,useContext,useEffect,useRef,useState,type Reac
 import {Sparkle,Sparkles} from 'lucide-react';
 import GrailBall from '../grails/GrailBall';
 import {priceConfirmationFlight} from '../../lib/price-confirmation-flight';
+import {priceConfirmationLayout,priceConfirmationLayoutChanged} from '../../lib/price-confirmation-layout';
 import type {PriceCheckOffer} from '../../lib/price-check-core';
 import styles from './PriceConfirmation.module.css';
 
@@ -25,27 +26,27 @@ export default function PriceConfirmation({slug,className,children}:{slug:string
    pending.current=null; // Consume before starting: hydration and rerenders cannot replay it.
    stop.current(false);
    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){setRevealed(null);return;}
-   const bounds=container.getBoundingClientRect(),relative=(el:Element)=>{const r=el.getBoundingClientRect();return {x:r.left-bounds.left,y:r.top-bounds.top,w:r.width,h:r.height};};
+   const bounds=container.getBoundingClientRect();
    const range=document.createRange();range.selectNodeContents(origin);const line=range.getClientRects()[0];
    if(!line){setRevealed(null);return;}
    const size=window.matchMedia('(max-width:530px)').matches?24:28;
    const start={x:line.left-bounds.left-size/2-2,y:line.top-bounds.top+line.height/2};
-   const targets=[price.member,price.savings],initial=targets.map(relative),originLayout=relative(origin),animations:Animation[]=[];
+   const targets=[price.member,price.savings],measure=()=>priceConfirmationLayout(container.getBoundingClientRect(),origin.getBoundingClientRect(),targets.map(el=>el.getBoundingClientRect())),initial=measure(),animations:Animation[]=[];
    let monitor=0,canceled=false,completed=0;
-   const cancel=(reveal=true)=>{if(canceled)return;canceled=true;if(reveal)setRevealed(null);cancelAnimationFrame(monitor);animations.forEach(a=>a.cancel());window.removeEventListener('resize',onLayoutChange);motion.removeEventListener('change',onLayoutChange);};
-   const onLayoutChange=()=>cancel();
+   const cancel=(reveal=true)=>{if(canceled)return;canceled=true;if(reveal)setRevealed(null);cancelAnimationFrame(monitor);animations.forEach(a=>a.cancel());if(motion.removeEventListener)motion.removeEventListener('change',onMotionChange);else motion.removeListener(onMotionChange);};
+   const onMotionChange=()=>cancel();
    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
    stop.current=cancel;
-   window.addEventListener('resize',onLayoutChange,{once:true});motion.addEventListener('change',onLayoutChange,{once:true});
+   if(motion.addEventListener)motion.addEventListener('change',onMotionChange,{once:true});else motion.addListener(onMotionChange);
    const animate=(el:Element,frames:Keyframe[],options:KeyframeAnimationOptions)=>{const a=el.animate(frames,options);animations.push(a);return a;};
    const flights=Array.from(layer.querySelectorAll<HTMLElement>('[data-flight]'));
    const landings=Array.from(layer.querySelectorAll<HTMLElement>('[data-landing]'));
    // Both animations are created in this same frame and share an explicit timeline start.
    const timeline=document.timeline.currentTime;
    try{targets.forEach((_,i)=>{
-    const r=initial[i],target={x:r.x+r.w/2,y:r.y+r.h/2},flight=flights[i],landing=landings[i];
+    const r=initial.targets[i],target={x:r.left+r.width/2,y:r.top+r.height/2},flight=flights[i],landing=landings[i];
     const path=priceConfirmationFlight({...start,x:start.x+(i===0?-4:4)},target,i===0?24:47);
-    landing.style.left=`${target.x}px`;landing.style.top=`${target.y}px`;landing.style.setProperty('--half-width',`${r.w/2}px`);landing.style.setProperty('--half-height',`${r.h/2}px`);
+    landing.style.left=`${target.x}px`;landing.style.top=`${target.y}px`;landing.style.setProperty('--half-width',`${r.width/2}px`);landing.style.setProperty('--half-height',`${r.height/2}px`);
     flight.dataset.duration=String(path.duration);flight.dataset.started=String(timeline);flight.dataset.arrived='';
     const a=animate(flight,path.keyframes,{duration:path.duration,easing:'linear',fill:'forwards'});a.startTime=timeline;
     void a.finished.then(()=>{
@@ -63,11 +64,11 @@ export default function PriceConfirmation({slug,className,children}:{slug:string
      const last=animations[animations.length-1];void last.finished.then(()=>{if(++completed===2)cancel();}).catch(()=>{});
     }).catch(()=>{});
    });}catch{cancel();return;}
-   const changed=(a:{x:number;y:number;w:number;h:number},b:typeof a)=>Object.keys(a).some(k=>Math.abs(a[k as keyof typeof a]-b[k as keyof typeof b])>.5);
    const watch=()=>{
     if(canceled)return;
-    const nextBounds=container.getBoundingClientRect();
-    if(Math.abs(nextBounds.width-bounds.width)>.5||Math.abs(nextBounds.height-bounds.height)>.5||changed(relative(origin),originLayout)||targets.some((target,i)=>changed(relative(target),initial[i]))){cancel();return;}
+    // Safari's toolbar and ordinary scroll move viewport rectangles without reflow.
+    // Only cancel when the actual geometry inside this product changes.
+    if(priceConfirmationLayoutChanged(initial,measure())){cancel();return;}
     monitor=requestAnimationFrame(watch);
    };monitor=requestAnimationFrame(watch);
   });
