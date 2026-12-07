@@ -237,7 +237,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
         <div className="hero-copy">
           <p className="eyebrow"><Sparkles size={14} /> The membership for graded Pokémon collectors.</p>
           <h1>Collect more.<br /><em>Spend less.</em></h1>
-          <p className="hero-lede">Shop handpicked graded Pokémon cards at member prices. Monthly grail drops priced below retail. Up to 100% of fair market value in store credit on eligible trades. Membership includes one Collect-A-Con ticket a year.</p>
+          <p className="hero-lede">Shop graded Pokémon cards at members only prices. Special access to monthly grail drops well below retail. Up to 100% of fair market value in store credit on eligible trades. Membership includes one Collect-A-Con ticket a year.</p>
           <div className="hero-actions"><Link className="button" href="/shop">Explore member deals <ArrowRight size={16} /></Link><a className="text-button" href="#membership" onClick={showMembershipDetails}>See membership details <ArrowRight size={15} /></a></div>
         </div>
 
