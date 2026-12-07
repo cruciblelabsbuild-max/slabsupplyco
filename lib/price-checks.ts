@@ -4,7 +4,7 @@ import {ensureCardPricing,readPricingRecords} from "./card-pricing-store";
 import {catalogSnapshot} from "./inventory-catalog";
 import {calculateCardPrice} from "./card-pricing";
 import {approvedPriceCheck,type PriceCheckOffers} from "./price-check-core";
-import {priceChecksSchema} from "../db/price-checks/schema";
+import {priceChecksSchema,writePriceCheckOfferSql} from "../db/price-checks/schema";
 let ready:Promise<void>|undefined;
 export function ensurePriceChecks(){return ready||=(async()=>{await ensureCardPricing();const db=inventoryDb();await db.transaction(priceChecksSchema.map(sql=>db.query(sql)));})().catch(e=>{ready=undefined;throw e;});}
 export function priceCheckSession(request:Request){const token=request.headers.get('x-ssc-price-session')||'';return /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(token)?createHash('sha256').update(token).digest('hex'):null;}
@@ -23,7 +23,7 @@ export async function checkPrice(session:string,slug:string,qa=false){
  if(state.offers[slug])return state.offers[slug];if(!state.eligible.includes(slug))return null;
  const record=(await readPricingRecords()).find(r=>r.slug===slug),review=(await priceCheckReviews()).find(r=>r.slug===slug);if(!record||!review)return null;
  const original=Math.round(calculateCardPrice(record.retailCents,record.discountBps).member*100),discount=approvedPriceCheck(original,review.discountCents,review.minimumCents);if(!discount)return null;
- await inventoryDb()`INSERT INTO ssc_price_check_offers(session_hash,product_slug,original_cents,discount_cents,final_cents,retail_cents,review_revision) VALUES(${session},${slug},${original},${discount},${original-discount},${record.retailCents},${review.revision}) ON CONFLICT DO NOTHING`;
+ await inventoryDb().query(writePriceCheckOfferSql,[session,slug,original,discount,original-discount,record.retailCents,review.revision]);
  return (await publicPriceChecks(session)).offers[slug]||null;
 }
 export async function recordPriceReveal(session:string,slug:string,qa=false){await ensurePriceChecks();await inventoryDb()`WITH revealed AS(UPDATE ssc_price_check_offers SET revealed_at=now() WHERE session_hash=${session} AND product_slug=${slug} AND revealed_at IS NULL AND expires_at>now() RETURNING product_slug) INSERT INTO ssc_price_check_events(session_hash,product_slug,event,qa) SELECT ${session},product_slug,'reveal',${qa} FROM revealed`;}

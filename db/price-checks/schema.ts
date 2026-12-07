@@ -5,3 +5,19 @@ export const priceChecksSchema=[
 `CREATE TABLE IF NOT EXISTS ssc_price_check_review_audit(id bigserial PRIMARY KEY,product_slug text NOT NULL,actor_id text NOT NULL,previous_value jsonb,saved_value jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now())`,
 `CREATE INDEX IF NOT EXISTS ssc_price_check_events_time ON ssc_price_check_events(created_at)`
 ];
+
+/** Renew a stale browser quote atomically; a current quote keeps its original promise. */
+export const writePriceCheckOfferSql=`
+INSERT INTO ssc_price_check_offers AS existing
+ (session_hash,product_slug,original_cents,discount_cents,final_cents,retail_cents,review_revision)
+VALUES($1,$2,$3,$4,$5,$6,$7)
+ON CONFLICT(session_hash,product_slug) DO UPDATE SET
+ original_cents=EXCLUDED.original_cents,
+ discount_cents=EXCLUDED.discount_cents,
+ final_cents=EXCLUDED.final_cents,
+ retail_cents=EXCLUDED.retail_cents,
+ review_revision=EXCLUDED.review_revision,
+ created_at=now(),expires_at=now()+interval '24 hours',revealed_at=NULL
+WHERE existing.expires_at<=now()
+ OR existing.original_cents<>EXCLUDED.original_cents
+ OR existing.retail_cents<>EXCLUDED.retail_cents`;

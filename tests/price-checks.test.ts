@@ -6,7 +6,7 @@ import {approvedPriceCheck,cardDiscountPlan,priceCheckCards,reconcileSeenPriceCh
 import {bagCheckoutParams} from '../lib/bag-checkout';
 import {bagOrderFromSession} from '../lib/member-orders';
 import {memberSelection} from '../lib/member-selection';
-import {priceChecksSchema} from '../db/price-checks/schema';
+import {priceChecksSchema,writePriceCheckOfferSql} from '../db/price-checks/schema';
 import {inventorySchema} from '../db/inventory/schema';
 import {creditSchema} from '../db/credit/schema';
 import type Stripe from 'stripe';
@@ -66,5 +66,27 @@ test('fully credit-funded discounted orders spend the recorded net price once an
  const db=new PGlite();try{await db.exec(inventorySchema);await db.exec('CREATE TABLE ssc_trade_credit(user_id text,amount_cents integer,status text,currency text)');await db.exec(creditSchema);await db.exec("INSERT INTO ssc_inventory(slug) VALUES('inventory-check');INSERT INTO ssc_wallet_entries(id,user_id,amount_cents,reason,source_id) VALUES('fund','user',2000,'test','test')");
  const id=randomUUID(),snapshot={items:[{slug:'inventory-check',originalMemberCents:1100,extraDiscountCents:50,cardCents:1050,retailCents:1200}],cardCents:1050,creditUsedCents:1050},payload={metadata:{kind:'credit-order-v1',card_cents:'1050',membership_cents:'0',credit_cents:'1050',price_check_discount_cents:'50'}};
  const pay=()=>db.query('SELECT ssc_pay_credit_order($1,$2,$3,$4,$5,1050,$6) AS result',[id,'user','same',['inventory-check'],JSON.stringify(payload),JSON.stringify(snapshot)]);await pay();await pay();assert.equal((await db.query<{balance:number}>("SELECT ssc_wallet_balance('user') AS balance")).rows[0].balance,950);assert.equal((await db.query("SELECT * FROM ssc_wallet_entries WHERE reason='purchase'")).rows.length,1);assert.equal((await db.query<{status:string}>("SELECT status FROM ssc_inventory WHERE slug='inventory-check'")).rows[0].status,'sold');const stored=(await db.query<{snapshot:typeof snapshot}>('SELECT snapshot FROM ssc_credit_orders')).rows[0].snapshot;assert.deepEqual(stored,snapshot);
+ }finally{await db.close();}
+});
+
+test('an expired or repriced browser quote renews while current repeat requests preserve its promise',async()=>{
+ const db=new PGlite();try{
+  await db.exec(inventorySchema);for(const sql of priceChecksSchema)await db.exec(sql);
+  await db.exec("INSERT INTO ssc_inventory(slug) VALUES('renew-check')");
+  await db.exec("INSERT INTO ssc_price_check_offers(session_hash,product_slug,original_cents,discount_cents,final_cents,retail_cents,review_revision,created_at,expires_at,revealed_at) VALUES('browser','renew-check',10000,300,9700,12000,1,now()-interval '2 days',now()-interval '1 day',now()-interval '2 days')");
+  const read=async()=> (await db.query<any>("SELECT * FROM ssc_price_check_offers WHERE session_hash='browser' AND product_slug='renew-check'")).rows[0];
+  const write=(original=10000,discount=300,retail=12000,revision=2)=>db.query(writePriceCheckOfferSql,['browser','renew-check',original,discount,original-discount,retail,revision]);
+  const old=await read();await Promise.all([write(),write()]);const renewed=await read();
+  assert.equal(renewed.discount_cents,300);assert.equal(renewed.final_cents,9700);assert.equal(renewed.review_revision,2);assert.equal(renewed.revealed_at,null);
+  assert.ok(renewed.created_at>old.created_at);assert.ok(renewed.expires_at>new Date());
+  await db.exec("UPDATE ssc_price_check_offers SET revealed_at=now() WHERE session_hash='browser'");const current=await read();
+  await Promise.all([write(10000,400,12000,3),write(10000,400,12000,3)]);const repeat=await read();
+  assert.deepEqual(repeat,current); // No renewed lifetime, repricing, or duplicate reveal for a valid quote.
+  await write(9000,200,12000,4);const repriced=await read();
+  assert.equal(repriced.original_cents,9000);assert.equal(repriced.final_cents,8800);assert.equal(repriced.review_revision,4);assert.equal(repriced.revealed_at,null);
+  await db.exec("UPDATE ssc_price_check_offers SET revealed_at=now() WHERE session_hash='browser'");
+  await write(9000,200,11000,5);const retailChanged=await read();
+  assert.equal(retailChanged.retail_cents,11000);assert.equal(retailChanged.review_revision,5);assert.equal(retailChanged.revealed_at,null);
+  assert.equal((await db.query('SELECT * FROM ssc_price_check_offers')).rows.length,1);
  }finally{await db.close();}
 });
