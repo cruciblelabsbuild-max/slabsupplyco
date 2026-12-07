@@ -14,7 +14,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { FormEvent, type MouseEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import Logo from "./Logo";
 import Link from "next/link";
 import type {LaunchCard} from "../lib/launch-inventory";
@@ -104,7 +104,6 @@ export default function Home({shelfSelection,homeGrail,valueExamples}:{shelfSele
   const [noteState, setNoteState] = useState<SubmitState>("idle");
   const [noteMessage, setNoteMessage] = useState("");
   const shelfRef = useRef<HTMLDivElement>(null);
-  const membershipCardRef = useRef<HTMLDivElement>(null);
   const membershipJoinRef = useRef<HTMLAnchorElement>(null);
   const [membershipJoinVisible,setMembershipJoinVisible] = useState(false);
   useEffect(()=>{
@@ -205,14 +204,6 @@ export default function Home({shelfSelection,homeGrail,valueExamples}:{shelfSele
     }
   }
 
-  function showMembershipDetails(event: MouseEvent<HTMLAnchorElement>) {
-    // Keep the standard section anchor on desktop; on mobile, land at the price card.
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !window.matchMedia("(max-width:820px)").matches || !membershipCardRef.current) return;
-    event.preventDefault();
-    window.history.pushState(null, "", "#membership");
-    membershipCardRef.current.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion:reduce)").matches?"instant":"smooth"});
-  }
-
   function scrollShelf(direction: -1 | 1) {
     const shelf = shelfRef.current;
     const firstCard = shelf?.querySelector<HTMLElement>(".shelf-card");
@@ -239,7 +230,7 @@ export default function Home({shelfSelection,homeGrail,valueExamples}:{shelfSele
           <p className="eyebrow"><Sparkles size={14} /> The membership for graded Pokémon collectors.</p>
           <h1>Collect more.<br /><em>Spend less.</em></h1>
           <p className="hero-lede">Curated graded Pokémon cards below retail, exclusive monthly grail drops, more rewarding trade-ins, and an annual Collect-A-Con ticket. All with one membership.</p>
-          <div className="hero-actions"><Link className="button" href="/shop">Explore member deals <ArrowRight size={16} /></Link><a className="text-button" href="#membership" onClick={showMembershipDetails}>See membership details <ArrowRight size={15} /></a></div>
+          <div className="hero-actions"><Link className="button" href="/shop">Explore member deals <ArrowRight size={16} /></Link><Link className="text-button" href="/membership">See membership details <ArrowRight size={15} /></Link></div>
         </div>
 
         <HomeHeroCards/>
@@ -305,7 +296,7 @@ export default function Home({shelfSelection,homeGrail,valueExamples}:{shelfSele
             <h2>What you get<br /><em>as a member.</em></h2>
             <p className="section-lede">We built the membership we’d want as collectors, with cards we’d keep, prices we’d be happy to pay, and perks we’d actually use.</p>
           </div>
-          <div className="price-card" ref={membershipCardRef}>
+          <div className="price-card">
             <div className="price-card-top"><span className="status-pill coral">Annual membership</span><div className="membership-emblem" aria-hidden="true"><i /><b>✦</b></div></div>
             <div className={`price ${homeMembershipStyles.ratePrice}`}><strong>{annualMembership.display}</strong><span>{annualMembership.amount<annualMembership.regularAmount?"first year":"/ year"}</span></div>
             <p className={homeMembershipStyles.nextRate}>{annualMembership.amount<annualMembership.regularAmount?`Then ${annualMembership.regularDisplay}/year. `:""}Renews annually until canceled.</p>
