@@ -24,6 +24,7 @@ import LaunchShelfCard from "../components/LaunchShelfCard";
 import shelfStyles from "../components/LaunchShelfCard.module.css";
 import HomeTradeSection from "../components/HomeTradeSection";
 import homeTradeStyles from "../components/home-trade-section.module.css";
+import type {MembershipExamples} from "../components/MembershipBenefitBoxes";
 import MembershipValueCalculator from "../components/MembershipValueCalculator";
 import { ClubHeader, MobileAccountBar } from "../components/club/ClubShell";
 
@@ -96,7 +97,7 @@ function track(event: string, metadata: Record<string, unknown> = {}) {
   }
 }
 
-export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCard[];homeGrail:HomeGrailFeature|null}) {
+export default function Home({shelfSelection,homeGrail,valueExamples}:{shelfSelection:LaunchCard[];homeGrail:HomeGrailFeature|null;valueExamples:MembershipExamples}) {
   const bag=useBag();
   const shelfCards=shelfSelection.filter(card=>inventoryUnitsFor(card.slug,bag.selection).some(unit=>!bag.stock.some(item=>item.slug===unit.slug&&["sold","withdrawn"].includes(item.status))));
   const [noteOpen, setNoteOpen] = useState(false);
@@ -293,7 +294,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
         </div>
       </section>
 
-      <MembershipValueCalculator />
+      <MembershipValueCalculator examples={valueExamples}/>
 
       <HomeTradeSection onRequestQuote={openTrade}/>
 

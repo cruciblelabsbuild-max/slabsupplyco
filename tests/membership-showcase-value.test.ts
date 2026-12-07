@@ -11,3 +11,17 @@ test('prefer in-stock Mewtwo 151, then another Mewtwo, without losing deals or c
  const cards=[{name:'Pikachu'},{name:'Team Rocket’s Mewtwo ex #237'},{name:'Mewtwo ex #151'},{name:'Eevee'}];
  assert.deepEqual(membershipDealOrder(cards).map(c=>c.name),['Mewtwo ex #151','Pikachu','Team Rocket’s Mewtwo ex #237','Eevee']);assert.equal(cards[0].name,'Pikachu');assert.equal(membershipDealOrder(cards.slice(0,2))[0].name,cards[1].name);assert.deepEqual(membershipDealOrder([]),[]);
 });
+
+test('shared benefit estimate adds one eligible trade uplift and sorts by dollar savings',async()=>{
+ const {membershipBenefitValue,sortMemberDealsBySavings}=await import('../lib/membership-showcase-value');
+ const grail={retail:1208,member:996},deal={retail:768,member:614};
+ assert.deepEqual(membershipBenefitValue(grail,deal),{grailSavings:212,dealSavings:154,ticketValue:39,additionalCredit:60,total:465});
+ assert.equal(membershipBenefitValue(grail,deal,0).total,405);
+ assert.equal(membershipBenefitValue(null,null,300).total,99);
+ assert.equal(membershipBenefitValue(null,null,10000).additionalCredit,200);
+ assert.equal(membershipBenefitValue(null,null,NaN).additionalCredit,0);
+ const cards=[{slug:'percent',retail:20,member:10},{slug:'dollars',retail:768,member:614},{slug:'loss',retail:10,member:20}];
+ assert.deepEqual(sortMemberDealsBySavings(cards).map(c=>c.slug),['dollars','percent','loss']);assert.equal(cards[0].slug,'percent');
+ const rounded=membershipBenefitValue({retail:100.49,member:90},{retail:25.49,member:20},305);
+ assert.equal(rounded.total,10+5+61+39);
+});
