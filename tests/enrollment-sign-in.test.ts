@@ -25,3 +25,28 @@ test("Google return restores the first enrollment attempt without accepting expi
  assert.deepEqual(enrollmentAuthResume(undefined,'#membership',null,now),{showIdentity:false,accepted:false});
  assert.equal(enrollmentIdentityUrl('https://www.slabsupply.co/join?card=pikachu#/sso-callback','sign-in'),'/join?card=pikachu&identity=sign-in#/sso-callback');
 });
+
+test('membership authentication skips the arrival-to-join bounce, preserving card resolution and safe intent',async()=>{
+ const {enrollmentAuthDestination}=await import('../lib/enrollment-sign-in');
+ assert.equal(enrollmentAuthDestination(),'/join?checkout=continue');
+ assert.equal(enrollmentAuthDestination('trades'),'/join?checkout=continue&next=trades');
+ assert.equal(enrollmentAuthDestination('https://elsewhere.test'),'/join?checkout=continue');
+ assert.equal(enrollmentAuthDestination(undefined,'bag'),'/member-entry?checkout=continue&bag=1');
+ assert.equal(enrollmentAuthDestination('trades','selection-aerodactyl'),'/member-entry?checkout=continue&next=trades&card=selection-aerodactyl');
+});
+
+test('email-code substeps retain enrollment intent without replaying stale or ordinary sign-ins',async()=>{
+ const {restoredEnrollmentSignIn,enrollmentAuthDestination}=await import('../lib/enrollment-sign-in');
+ const now=Date.now(),saved={enrollment:true,next:'trades',card:undefined,at:now-1000};
+ const restored=restoredEnrollmentSignIn(saved,'/sign-in/factor-one',now);
+ assert.deepEqual(restored,{enrollment:true,next:'trades',card:undefined});
+ assert.equal(enrollmentAuthDestination(restored?.next,restored?.card),'/join?checkout=continue&next=trades');
+ assert.equal(restoredEnrollmentSignIn(saved,'/sign-in',now),null);
+ assert.equal(restoredEnrollmentSignIn({...saved,at:now-30*60000},'/sign-in/factor-one',now),null);
+ assert.equal(restoredEnrollmentSignIn({...saved,at:now+1},'/sign-in/factor-two',now),null);
+ assert.equal(restoredEnrollmentSignIn({...saved,enrollment:false},'/sign-in/factor-one',now),null);
+ assert.equal(restoredEnrollmentSignIn(null,'/sign-in/factor-one',now),null);
+ assert.equal(restoredEnrollmentSignIn({...saved,card:'https://elsewhere.test'},'/sign-in/factor-two',now)?.card,undefined);
+ const bag=restoredEnrollmentSignIn({...saved,card:'bag'},'/sign-in/factor-two',now);
+ assert.equal(enrollmentAuthDestination(bag?.next,bag?.card),'/member-entry?checkout=continue&next=trades&bag=1');
+});
