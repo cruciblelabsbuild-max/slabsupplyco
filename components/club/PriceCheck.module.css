@@ -16,3 +16,5 @@
 @media(prefers-reduced-motion:reduce){.reviewStep,.active>span:last-child,.loader::before,.loader::after,.stepCheck{animation:none}.loader::before{opacity:.35}}
 
 .savingsLine{min-width:0;font-weight:400;color:var(--muted)}
+
+.diagnostic{margin-top:16px;padding:12px;border:1px solid var(--line);font:400 12px/1.7 Manrope,sans-serif;color:var(--forest)}.diagnostic button{min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:inherit;font:600 12px Manrope,sans-serif;cursor:pointer}.diagnostic output{display:block;height:5.1em;overflow:auto;margin-top:8px;overflow-wrap:anywhere}
