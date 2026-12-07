@@ -3,6 +3,7 @@ import {createContext,useCallback,useContext,useEffect,useRef,useState,type Reac
 import {Sparkle,Sparkles} from 'lucide-react';
 import GrailBall from '../grails/GrailBall';
 import {priceConfirmationFlight} from '../../lib/price-confirmation-flight';
+import {PriceConfirmationGate} from '../../lib/price-confirmation-gate';
 import {priceConfirmationLayout,priceConfirmationLayoutChanged} from '../../lib/price-confirmation-layout';
 import type {PriceCheckOffer} from '../../lib/price-check-core';
 import styles from './PriceConfirmation.module.css';
@@ -15,15 +16,21 @@ export const usePriceConfirmation=()=>useContext(Context);
 /** Local to one product: a fresh approval and a committed price render must both arrive. */
 export default function PriceConfirmation({slug,className,children}:{slug:string;className?:string;children:ReactNode}){
  const [revealed,setRevealed]=useState<{member:boolean;savings:boolean}|null>(null),[diagnostic,setDiagnostic]=useState('Waiting for a price check.');
- const root=useRef<HTMLDivElement>(null),overlay=useRef<HTMLDivElement>(null),source=useRef<HTMLSpanElement|null>(null),rendered=useRef<RenderedPrice|null>(null),pending=useRef<PriceCheckOffer|null>(null),frame=useRef(0),stop=useRef<(reveal?:boolean)=>void>(()=>{});
+ const root=useRef<HTMLDivElement>(null),overlay=useRef<HTMLDivElement>(null),source=useRef<HTMLSpanElement|null>(null),rendered=useRef<RenderedPrice|null>(null),gate=useRef(new PriceConfirmationGate(slug)),timeout=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),frame=useRef(0),stop=useRef<(reveal?:boolean)=>void>(()=>{});
  const schedule=useCallback(()=>{
   cancelAnimationFrame(frame.current);
   frame.current=requestAnimationFrame(()=>{
-   const offer=pending.current,price=rendered.current,origin=source.current,container=root.current,layer=overlay.current;
-   if(!price){stop.current();if(pending.current)setDiagnostic('Price render was not ready.');pending.current=null;setRevealed(null);return;}
-   if(!offer)return;
-   if(offer.slug!==slug||!origin||!container||!layer||price.memberCents!==offer.finalCents||price.savingsCents!==offer.retailCents-offer.finalCents){pending.current=null;stop.current();setDiagnostic('Offer and rendered amounts did not match.');setRevealed(null);return;}
-   pending.current=null; // Consume before starting: hydration and rerenders cannot replay it.
+   const price=rendered.current,origin=source.current,container=root.current,layer=overlay.current;
+   // React may commit the refreshed offer, hold release and result text separately.
+   // Missing prerequisites mean wait, not discard the one fresh approval.
+   if(!price){
+    if(gate.current.pending){setDiagnostic('Waiting for the price render.');return;}
+    stop.current();setRevealed(null);return;
+   }
+   if(!origin||!container||!layer)return;
+   const offer=gate.current.consume();
+   if(!offer){if(gate.current.pending)setDiagnostic('Waiting for matching prices and confirmation text.');return;}
+   clearTimeout(timeout.current);timeout.current=undefined;
    stop.current(false);
    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){setDiagnostic('Reduce Motion is enabled on this device.');setRevealed(null);return;}
    const bounds=container.getBoundingClientRect();
@@ -75,9 +82,15 @@ export default function PriceConfirmation({slug,className,children}:{slug:string
    };monitor=requestAnimationFrame(watch);
   });
  },[slug]);
- const approve=useCallback((offer:PriceCheckOffer)=>{pending.current=offer;setDiagnostic('Offer approved; waiting for prices.');setRevealed({member:false,savings:false});schedule();},[schedule]);
- const acknowledge=useCallback((price:RenderedPrice|null)=>{rendered.current=price;schedule();},[schedule]);
- const attachSource=useCallback((node:HTMLSpanElement|null)=>{source.current=node;},[]);
- useEffect(()=>()=>{pending.current=null;cancelAnimationFrame(frame.current);stop.current(false);},[slug]);
+ const approve=useCallback((offer:PriceCheckOffer)=>{
+  gate.current.approve(offer);gate.current.commit(rendered.current);gate.current.origin(Boolean(source.current));clearTimeout(timeout.current);
+  setDiagnostic('Offer approved; waiting for prices.');setRevealed({member:false,savings:false});
+  // Safety fallback only; committed refs, never a timer, trigger the animation.
+  timeout.current=setTimeout(()=>{if(gate.current.pending){gate.current.clear();setRevealed(null);setDiagnostic('Timed out waiting for the product render.');}},10000);
+  schedule();
+ },[schedule]);
+ const acknowledge=useCallback((price:RenderedPrice|null)=>{rendered.current=price;gate.current.commit(price);schedule();},[schedule]);
+ const attachSource=useCallback((node:HTMLSpanElement|null)=>{source.current=node;gate.current.origin(Boolean(node));schedule();},[schedule]);
+ useEffect(()=>()=>{gate.current.clear();clearTimeout(timeout.current);cancelAnimationFrame(frame.current);stop.current(false);},[slug]);
  return <Context.Provider value={{diagnostic,revealed,approve,rendered:acknowledge,source:attachSource}}><div ref={root} className={`${className||''} ${styles.details}`}>{children}<div ref={overlay} className={styles.overlay} aria-hidden="true">{[0,1].map(i=><div key={i}><div data-flight={i} className={styles.flight}><GrailBall classes={styles}/></div><div data-landing={i} className={styles.landing}><i data-halo className={styles.halo}/><Sparkles data-glint className={styles.sparkles} size={17} strokeWidth={1.5}/><Sparkle data-glint className={styles.glintTop} size={8}/><Sparkle data-glint className={styles.glintBottom} size={6}/></div></div>)}</div></div></Context.Provider>;
 }
