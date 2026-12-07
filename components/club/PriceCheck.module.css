@@ -14,3 +14,5 @@
 @keyframes reviewDot{0%,100%{opacity:.65;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
 @keyframes checkArrive{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.reviewStep,.active>span:last-child,.loader::before,.loader::after,.stepCheck{animation:none}.loader::before{opacity:.35}}
+
+.result>div{min-width:0}.result strong{display:block;font-weight:600}.savingsLine{display:block;font-weight:400;color:var(--muted)}

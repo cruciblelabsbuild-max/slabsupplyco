@@ -1,8 +1,9 @@
 "use client";
 import {useEffect,useRef,useState,type ReactNode,type CSSProperties} from 'react';
 import Link from 'next/link';
-import {ArrowRight,ArrowLeft,Sparkles,RotateCcw,Flame,Droplets,Leaf,Zap,Moon,Snowflake,Feather,Mountain,type LucideIcon} from 'lucide-react';
+import {ArrowRight,ArrowLeft,RotateCcw,Flame,Droplets,Leaf,Zap,Moon,Snowflake,Feather,Mountain,type LucideIcon} from 'lucide-react';
 import Logo from '../../app/Logo';
+import GrailBall from './GrailBall';
 import FounderSignoff from '../FounderSignoff';
 import GradedCardImage from '../club/GradedCardImage';
 import {useBag} from '../club/BagProvider';
@@ -59,7 +60,7 @@ export default function GrailDiscovery({drop,now,active,unavailable,intro}:Props
      <button type="button" className={styles.card} onClick={reset} disabled={!revealed} aria-label="Close grail reveal" aria-hidden={!revealed}><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grade.split(' ')[0]} eager/></button>
      {!revealed&&<button ref={revealButton} type="button" className={styles.revealButton} onClick={reveal} disabled={phase==='opening'||phase==='closing'} aria-label={`Discover ${grailMonthLabel(release.month)}’s grail`}>
       <div className={styles.orbit} aria-hidden="true"><i/><i/><i/></div>
-      <div className={styles.ball} aria-hidden="true"><div className={styles.ballTop}/><div className={styles.ballBottom}/><div className={styles.ballBand}/><div className={styles.ballButton}><Sparkles size={25} strokeWidth={1.2}/></div></div>
+      <GrailBall classes={styles}/>
 
      </button>}
     </div>

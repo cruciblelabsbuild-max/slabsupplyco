@@ -1,3 +1,4 @@
+import PriceConfirmation from "../../../../components/club/PriceConfirmation";
 import PriceCheck from "../../../../components/club/PriceCheck";
 import ProductVisibility from "../../../../components/club/ProductVisibility";
 import {inventorySnapshot} from "../../../../lib/inventory";
@@ -43,14 +44,14 @@ export default async function CardPage({params,searchParams}:{params:Promise<{sl
   <Link className="club-back" href={card.saleChannel==='grail'?'/drops':'/shop'}><ArrowLeft size={14}/> Back to {card.saleChannel==='grail'?'grail drops':'member deals'}</Link>
   <div className={styles.detail}>
    <div className={styles.art}><CardBagBadge slug={card.productSlug}/><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grader} eager/></div>
-   <div className={styles.copy}>
+   <PriceConfirmation key={card.productSlug} slug={card.productSlug} className={styles.copy}>
     <p className={styles.meta}>{card.year} · {card.set} · {card.language}</p>
     <h1 className={styles.title}>{card.name}</h1>
     <div className={styles.labels}><span className={styles.grade}><BadgeCheck size={15} aria-hidden="true"/> {card.grade}</span>{card.productSlug==="launch-starters"&&<span className={styles.grade}><ListOrdered size={15} aria-hidden="true"/> Sequential</span>}</div>
     <section className={styles.note}><h2>Why we chose it</h2><p>{card.description}</p></section>
     <div className={styles.pricing}><LaunchCardPrices priceCheck slug={card.productSlug} retail={card.retail} member={card.member}/></div>
     <div className={styles.actions}><BuyCardButton slug={card.productSlug} hasAccess={hasAccess}/>{card.saleChannel!=="grail"&&<PriceCheck slug={card.productSlug}/>}{card.saleChannel!=="grail"&&<details className={styles.imageNote}><summary>About our prices</summary><p>We review confirmed sales and current listings to estimate retail prices. Your member price and estimated savings are shown on each listing. Estimates reflect our latest pricing review and may change as the market moves.</p></details>}<details className={styles.imageNote}><summary>About our cards</summary><p>We use representative images to keep individual certification numbers private. Using one image for matching copies also saves us the cost of photographing and listing each slab separately, which helps keep member prices lower. Cards ship in original certified holders and match the listing’s card, edition, grading company, and grade. Small visual details may vary.</p></details></div>
-   </div>
+   </PriceConfirmation>
   </div>
  </div></ProductVisibility>;
 }
