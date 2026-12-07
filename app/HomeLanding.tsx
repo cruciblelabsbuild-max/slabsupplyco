@@ -329,7 +329,7 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
           <div className="faq-intro">
             <p className="eyebrow">The collector’s guide</p>
             <h2>Know exactly<br /><em>how it works.</em></h2>
-            <p>Membership, pricing, trade-ins, and member benefits—clear from the start.</p>
+            <p>Everything you need to know about Slab Supply from Membership, pricing, trade-ins, and member benefits—clear from the start.</p>
             <div className="faq-controls" aria-label="Browse questions">
               <button type="button" onClick={() => moveFaq(-1)} aria-label="Previous question"><ArrowLeft /></button>
               <button type="button" onClick={() => moveFaq(1)} aria-label="Next question"><ArrowRight /></button>
