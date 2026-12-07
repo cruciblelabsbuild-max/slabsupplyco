@@ -32,3 +32,23 @@ test('conversion payloads have stable deduplication IDs and never include paymen
  assert.equal(JSON.stringify(first).includes(session.id),false);assert.equal(JSON.stringify(first).includes('private@example.com'),false);assert.equal(conversionEvent(session,'user_one',{client_user_agent:'Browser'},now),null);
  assert.equal(matchingContext(new Headers({'cookie':'_fbp=not-valid','user-agent':'Browser'})).fbp,undefined);
 });
+
+test('Meta registration requires the same verified first-membership flag as reporting and retains deduplication',async()=>{
+ const {registrationEvent}=await import('../lib/meta/server');
+ const context={client_user_agent:'QA Browser',fbp:'fb.1.1700000000000.valid'};
+ const first=registrationEvent(session,'user_one',context,true,now);
+ assert.ok(first);assert.equal(first.event_name,'CompleteRegistration');assert.equal(first.event_id,conversionEvent(session,'user_one',context,now)!.event_id+'-membership');
+ assert.equal(registrationEvent(session,'user_one',context,true,now+1000)?.event_id,first.event_id);
+ assert.equal(registrationEvent(session,'user_one',context,false,now),null);
+ assert.equal(registrationEvent({...session,payment_status:'unpaid'},'user_one',context,true,now),null);
+ assert.equal(registrationEvent({...session,livemode:false},'user_one',context,true,now),null);
+ assert.equal(registrationEvent({...session,metadata:{...session.metadata,membership:'',kind:'bag-order-v2'}},'user_one',context,true,now),null);
+ assert.equal(registrationEvent(session,'other',context,true,now),null);
+ assert.equal(registrationEvent(session,'user_one',{client_user_agent:'QA'},true,now),null);
+});
+test('unexpanded Meta IDs retain the exact creative/adset fallback while real IDs take priority',()=>{
+ const base='https://www.slabsupply.co/membership?utm_source=meta&utm_medium=paid_social&utm_campaign=slab_supply_memberships_2026&utm_content=it-had-to-be-a-charizard&utm_term=120253493965240758';
+ assert.equal(landingAttribution(base+'&ad_id={{ad.id}}&adset_id={{adset.id}}','','mobile').ad,'it-had-to-be-a-charizard');
+ assert.equal(landingAttribution(base+'&ad_id={{ad.id}}&adset_id={{adset.id}}','','mobile').adset,'120253493965240758');
+ assert.equal(landingAttribution(base+'&ad_id=120253493965250758','','mobile').ad,'120253493965250758');
+});

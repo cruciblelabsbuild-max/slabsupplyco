@@ -1,7 +1,7 @@
 "use client";
 import {useState} from 'react';
 import type {visitorJourneys} from '../../lib/visitor-journeys';
-import {journeySummary,journeyMatches,membershipProgress,membershipStepLabel,analyticsPageLabel,type JourneyFilter,type JourneySourceKind} from '../../lib/analytics-journey-core';
+import {journeySummary,journeyMatches,membershipProgress,membershipSalesAdId,membershipStepLabel,analyticsPageLabel,type JourneyFilter,type JourneySourceKind} from '../../lib/analytics-journey-core';
 import styles from './AnalyticsDashboard.module.css';
 const sourceKinds:readonly [JourneySourceKind,string][]=[['meta','Meta ads'],['qr','Card-show QR'],['known','Other known sources'],['direct','Direct / unknown'],['historical','Historical — attribution unavailable']];
 const time=(value:string)=>new Date(value).toLocaleString('en-US',{timeZone:'America/New_York'});
@@ -9,7 +9,7 @@ export default function VisitorJourneys({data}:{data:Awaited<ReturnType<typeof v
  const [traffic,setTraffic]=useState<JourneyFilter['traffic']>('all'),[ad,setAd]=useState('');
  if(!data)return <section className={styles.panel}><h2>Sources & visitor journeys</h2><p>Visitor reporting could not load. Refresh to retry.</p></section>;
  const filter={traffic,ad},report=journeySummary(data.segments,filter),f=report.total;
- const selected=data.recent.filter(r=>journeyMatches(r,filter)),stages=membershipProgress(selected),exits=new Map<string,number>();
+ const selected=data.recent.filter(r=>journeyMatches(r,filter)),stages=membershipProgress(selected,ad===membershipSalesAdId),exits=new Map<string,number>();
  for(const row of selected.filter(r=>!r.active&&!r.purchased))exits.set(row.lastPath,(exits.get(row.lastPath)||0)+1);
  const audit=data.joinAudit;
  return <section className={styles.panel}>
@@ -17,7 +17,7 @@ export default function VisitorJourneys({data}:{data:Awaited<ReturnType<typeof v
  <p className={styles.footnote}>Counts are visits, not necessarily unique people. Source attribution does not tell us whether Meta received a Pixel event.</p>
  <dl className={styles.sourceMix}>{sourceKinds.map(([kind,label])=>{const rows=report.sources.filter(r=>r.sourceKind===kind);return <div key={kind}><dt>{label}</dt><dd>{rows.reduce((n,r)=>n+r.visits,0)}</dd></div>;})}</dl>
  <h3>Membership journey</h3><dl className={styles.funnel}>{stages.map((stage,i)=><div key={stage.key}><dt>{stage.label}</dt><dd>{stage.count}</dd><small>{stage.visitPercent}% of selected visits</small>{i>0&&<small title={`${stage.progressed} of ${stage.denominator} visits also reached this step`}>{stage.progressPercent===null?'—':`${stage.progressPercent}%`} {stage.key==='authCompleted'?'of visits needing sign-in':'of preceding-step visits'}</small>}</div>)}</dl>
- <p className={styles.footnote}>{f.entryClicks} visit{f.entryClicks===1?'':'s'} clicked a membership link, including the homepage join button. Signup action counts form continuation or account creation, separately from that navigation click. Optional steps may be skipped.</p>
+ <p className={styles.footnote}>Become a member counts the signup-link click. Signup started counts continuation of the enrollment form. Sign-in is optional for existing sessions. The Membership Sales funnel shows the /membership landing once.</p>
  <div className={styles.tableScroll}><table><thead><tr><th>Source / campaign</th><th>Meta ad</th><th>Device</th><th>Visits</th><th>Landing reached</th><th>Details viewed</th><th>Signup / bag membership viewed</th><th>Membership link clicked</th><th>Signup action</th><th>Sign-in completed</th><th>Membership checkout</th><th>First paid membership</th></tr></thead><tbody>{report.sources.map((row,i)=><tr key={i}><td><strong>{row.sourceLabel}</strong><br/><small>{row.sourceKind==='historical'?'Source was not recorded':row.sourceKind==='direct'?'No reliable source saved':[row.source,row.medium].filter(Boolean).join(' · ')}</small>{row.campaign&&<><br/>{row.campaign}</>}</td><td>{row.adName||'—'}{row.ad&&<><br/><small>{row.ad}</small></>}</td><td>{row.device}</td>{[row.visits,row.landings,row.details,row.signupViews,row.entryClicks,row.clicks,row.authCompleted,row.checkouts,row.memberships].map((n,j)=><td key={j}>{n}</td>)}</tr>)}</tbody><tfoot><tr><th colSpan={3}>Selected visits · same cohort</th>{[f.visits,f.landings,f.details,f.signupViews,f.entryClicks,f.clicks,f.authCompleted,f.checkouts,f.memberships].map((n,i)=><td key={i}>{n}</td>)}</tr></tfoot></table></div>
  {!report.sources.length&&<p className={styles.empty}>No visits match these filters.</p>}
  <div className={styles.journeyColumns}><div><h3>Where visits stopped</h3><p className={styles.footnote}>Last observed pages for visits inactive for 30 minutes, excluding paid visits.</p><dl className={styles.rows}>{[...exits].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([path,count])=><div key={path}><dt>{analyticsPageLabel(path)}</dt><dd>{count}</dd></div>)}</dl></div>

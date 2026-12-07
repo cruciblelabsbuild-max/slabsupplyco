@@ -1,11 +1,13 @@
-export const verifiedMetaAds:Record<string,{name:string;accountId:string}>={
+export const verifiedMetaAds:Record<string,{name:string;accountId:string;adsetId?:string;campaign?:string;creative?:string;landing?:string}>={
  '120253355137500758':{name:'Ongoing website promotion ad',accountId:'669782373955494'},
  '120253355137510758':{name:'Ongoing website promotion ad',accountId:'669782373955494'},
  '120253355137470758':{name:'Ongoing website promotion ad',accountId:'669782373955494'},
  '120253413067880758':{name:'Vintage Lightning',accountId:'669782373955494'},
  '120253412974710758':{name:'Collect More. Spend Less.',accountId:'669782373955494'},
- '120253413093640758':{name:'It Had to Be a Charizard',accountId:'669782373955494'},
+ '120253413093640758':{name:'Charizard · Traffic',accountId:'669782373955494'},
 };
+export const membershipSalesAdId='120253493965250758';
+verifiedMetaAds[membershipSalesAdId]={name:'Charizard · Membership Sales',accountId:'669782373955494',adsetId:'120253493965240758',campaign:'slab_supply_memberships_2026',creative:'it-had-to-be-a-charizard',landing:'/membership'};
 export type JourneyMetrics={visits:number;landings:number;details:number;signupViews:number;entryClicks:number;missingRecords:number;joins:number;clicks:number;authRequired:number;authCompleted:number;checkouts:number;memberships:number;cardViews:number;bags:number;cardCheckouts:number;cardPurchases:number;historical:number};
 export const emptyJourneyMetrics=():JourneyMetrics=>({visits:0,landings:0,details:0,signupViews:0,entryClicks:0,missingRecords:0,joins:0,clicks:0,authRequired:0,authCompleted:0,checkouts:0,memberships:0,cardViews:0,bags:0,cardCheckouts:0,cardPurchases:0,historical:0});
 const launchMetaCreativeAds:Readonly<Record<string,string>>={
@@ -16,8 +18,11 @@ const launchMetaCreativeAds:Readonly<Record<string,string>>={
 type SavedAdAttribution={source:string;medium:string;campaign?:string;ad:string};
 /** Resolve saved creative tags at report time; retain their original visit and payment links. */
 export function resolveMetaAdId(row:SavedAdAttribution){
- if(row.source==='meta'&&row.medium==='paid_social'&&row.campaign==='slab_supply_launch_2026'&&Object.hasOwn(launchMetaCreativeAds,row.ad))return launchMetaCreativeAds[row.ad];
- return /^(meta|fb|ig|facebook|instagram)$/i.test(row.source)&&/^(paid_social|paid-social|paid|cpc|ppc)$/i.test(row.medium)&&Object.hasOwn(verifiedMetaAds,row.ad)?row.ad:'';
+ if(/^(meta|fb|ig|facebook|instagram)$/i.test(row.source)&&/^(paid_social|paid-social|paid|cpc|ppc)$/i.test(row.medium)&&Object.hasOwn(verifiedMetaAds,row.ad))return row.ad;
+ if(row.source!=='meta'||row.medium!=='paid_social')return '';
+ if(row.campaign==='slab_supply_memberships_2026'&&row.ad==='it-had-to-be-a-charizard')return membershipSalesAdId;
+ if(row.campaign==='slab_supply_launch_2026'&&Object.hasOwn(launchMetaCreativeAds,row.ad))return launchMetaCreativeAds[row.ad];
+ return '';
 }
 export function paidMetaAttribution(row:SavedAdAttribution){return Boolean(resolveMetaAdId(row));}
 export type JourneySegment=JourneyMetrics&{source:string;sourceKind:JourneySourceKind;sourceLabel:string;medium:string;campaign:string;ad:string;adName:string;paidMeta:boolean;device:string;qaRun:string|null};
@@ -43,13 +48,18 @@ export function journeySource(actual:SavedAdAttribution,historical=false){
  if(actual.source&&!/^(direct|unknown|unattributed)$/i.test(actual.source))return {sourceKind:'known' as const,sourceLabel:actual.source,ad:'',adName:'',paidMeta:false};
  return {sourceKind:'direct' as const,sourceLabel:'Direct / unknown',ad:'',adName:'',paidMeta:false};
 }
-export const membershipJourneyStages=[['landings','Landing page'],['details','Membership details viewed'],['signupViews','Signup / membership-in-bag viewed'],['clicks','Signup action clicked'],['authCompleted','Sign-in completed, when required'],['checkouts','Membership Stripe checkout created'],['memberships','First paid membership']] as const;
-export function membershipProgress(rows:readonly {metrics:JourneyMetrics}[]){return membershipJourneyStages.map(([key,label],i)=>{
- const count=rows.filter(r=>r.metrics[key]>0).length,previousKey=i?membershipJourneyStages[i-1][0]:null;
- const eligible=key==='authCompleted'?rows.filter(r=>r.metrics.authRequired>0):previousKey?rows.filter(r=>r.metrics[previousKey]>0):rows;
- const progressed=eligible.filter(r=>r.metrics[key]>0).length;
- return {key,label,count,visitPercent:rows.length?Math.round(count/rows.length*100):0,progressPercent:eligible.length?Math.round(progressed/eligible.length*100):null,denominator:eligible.length,progressed};
- });}
+export const membershipJourneyStages=[['landings','Landing page'],['details','Membership details viewed'],['entryClicks','Become a member clicked'],['signupViews','Signup / membership-in-bag viewed'],['clicks','Signup action clicked'],['authCompleted','Sign-in completed, when required'],['checkouts','Membership Stripe checkout created'],['memberships','First paid membership']] as const;
+export const membershipSalesStages=[['landings','Membership landing'],['entryClicks','Become a member clicked'],['clicks','Signup started'],['authCompleted','Sign-in completed, when required'],['checkouts','Membership Stripe checkout'],['memberships','First paid membership']] as const;
+export function membershipProgress(rows:readonly {metrics:JourneyMetrics;landing?:string}[],sales=false){
+ const stages=sales?membershipSalesStages.filter(([key])=>key!=='authCompleted'||rows.some(r=>r.metrics.authRequired>0)):membershipJourneyStages;
+ const reached=(row:typeof rows[number],key:keyof JourneyMetrics)=>row.metrics[key]>0&&(!sales||key!=='landings'||row.landing==='/membership');
+ return stages.map(([key,label],i)=>{
+  const count=rows.filter(r=>reached(r,key)).length,previousKey=i?stages[i-1][0]:null;
+  const eligible=key==='authCompleted'?rows.filter(r=>r.metrics.authRequired>0):previousKey?rows.filter(r=>reached(r,sales&&previousKey==='authCompleted'?'clicks':previousKey)):rows;
+  const progressed=eligible.filter(r=>reached(r,key)).length;
+  return {key,label,count,visitPercent:rows.length?Math.round(count/rows.length*100):0,progressPercent:eligible.length?Math.round(progressed/eligible.length*100):null,denominator:eligible.length,progressed};
+ });
+}
 export type JourneyStep={event:string;path:string;at:string;intent?:string};
 export function membershipStepLabel(step:JourneyStep){
  if(step.event==='page_view')return step.path.startsWith('/shop/')?'Card detail':analyticsPageLabel(step.path);

@@ -40,7 +40,7 @@ test('date-window reconciliation includes earlier journeys and historic page IDs
 const revisedAds=[
  ['vintage-lightning-evergreen-square','120253413067880758','Vintage Lightning'],
  ['collect-more-spend-less-homepage-trio-square','120253412974710758','Collect More. Spend Less.'],
- ['it-had-to-be-a-charizard-evergreen-square','120253413093640758','It Had to Be a Charizard'],
+ ['it-had-to-be-a-charizard-evergreen-square','120253413093640758','Charizard · Traffic'],
 ] as const;
 test('launch creative mappings require the exact source, medium, campaign and tag',()=>{
  for(const [tag,id,name] of revisedAds){

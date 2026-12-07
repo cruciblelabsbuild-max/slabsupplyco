@@ -39,17 +39,24 @@ export function conversionEvent(session:Parameters<typeof purchaseDetails>[0],us
  const details=purchaseDetails(session,userId,now);if(!details||!context.client_user_agent||!context.fbp&&!context.fbc)return null;
  return {event_name:'Purchase',event_id:createHash('sha256').update('ssc-purchase:'+session.id).digest('hex'),event_time:Math.floor(now/1000),action_source:'website',event_source_url:'https://www.slabsupply.co/checkout',user_data:context,custom_data:{value:details.value,currency:details.currency,content_type:details.content_type}};
 }
+export function registrationEvent(session:Parameters<typeof purchaseDetails>[0],userId:string,context:Record<string,unknown>,firstMembership:boolean,now=Date.now()){
+ if(!firstMembership||!purchaseDetails(session,userId,now)?.membership)return null;
+ const event=conversionEvent(session,userId,context,now);
+ return event?{...event,event_name:'CompleteRegistration',event_id:event.event_id+'-membership',custom_data:{status:true}}:null;
+}
+export const firstMembershipUpdateSql=`UPDATE ssc_marketing_checkouts m SET paid_at=coalesce(m.paid_at,now()),first_membership=m.includes_membership AND NOT EXISTS(SELECT 1 FROM ssc_checkouts prior WHERE prior.user_id=m.user_id AND prior.status='paid' AND prior.session_id<>m.session_id AND prior.payload->'metadata'->>'membership'='founding-annual' AND prior.created_at<m.created_at) WHERE m.session_id=$1 RETURNING first_membership`;
 export async function capturePaidCheckout(session:Stripe.Checkout.Session){
  if(!session.livemode||session.payment_status!=='paid'||session.status!=='complete')return;
  await ensureAnalytics();const db=inventoryDb();
  const row=(await db`SELECT m.*,c.status FROM ssc_marketing_checkouts m JOIN ssc_checkouts c ON c.session_id=m.session_id AND c.user_id=m.user_id WHERE m.session_id=${session.id} AND c.status='paid'`)[0];
  if(!row||!purchaseDetails(session,String(row.user_id)))return;
  // Paid visits are retained even if advertising matching is unavailable.
- await db`UPDATE ssc_marketing_checkouts m SET paid_at=coalesce(m.paid_at,now()),first_membership=m.includes_membership AND NOT EXISTS(SELECT 1 FROM ssc_checkouts prior WHERE prior.user_id=m.user_id AND prior.status='paid' AND prior.session_id<>m.session_id AND prior.payload->'metadata'->>'membership'='founding-annual' AND prior.created_at<m.created_at) WHERE m.session_id=${session.id}`;
+ const [paid]=await db.query(firstMembershipUpdateSql,[session.id]);
  if(row.qa_run_id||!row.meta_allowed||!metaEnabled())return;
  const event=conversionEvent(session,String(row.user_id),row.context);if(!event)return;
  await db`INSERT INTO ssc_meta_queue(event_id,event) VALUES(${event.event_id},${JSON.stringify(event)}::jsonb) ON CONFLICT DO NOTHING`;
- if(session.metadata?.membership==='founding-annual'){const registration={...event,event_name:'CompleteRegistration',event_id:event.event_id+'-membership',custom_data:{status:true}};await db`INSERT INTO ssc_meta_queue(event_id,event) VALUES(${registration.event_id},${JSON.stringify(registration)}::jsonb) ON CONFLICT DO NOTHING`;}
+ const registration=registrationEvent(session,String(row.user_id),row.context,paid?.first_membership===true);
+ if(registration)await db`INSERT INTO ssc_meta_queue(event_id,event) VALUES(${registration.event_id},${JSON.stringify(registration)}::jsonb) ON CONFLICT DO NOTHING`;
 }
 export async function dispatchConversions(){
  if(!metaEnabled()||!process.env.META_CONVERSIONS_ACCESS_TOKEN)return {sent:0,configured:false};
