@@ -24,6 +24,6 @@ export default async function TradeInsPage({searchParams}:{searchParams:Promise<
     <div className="club-page-intro trade-page-heading"><p className="eyebrow">The trade-in desk</p><h1>Trade toward<br /><em>what’s next.</em></h1></div>
     <TradeJourney />
     <div className="trade-page-start"><Link className="button" href="/join?next=trades">Start your trade <ArrowRight size={16} /></Link>{<Link className="club-text-link" href="/sign-in?next=trades">Already a member? Sign in</Link>}</div>
-    <div className="trade-page-eligibility"><p>Currently accepting eligible graded Pokémon cards from PSA, CGC, BGS, and select other grading companies.</p><p>Up to 100% of fair market value in store credit on select eligible slabs, subject to review and inspection. Store credit is not cash. Raw cards and altered or tampered slabs are not eligible.</p></div>
+    <div className="trade-page-eligibility"><p>Up to 100% of fair market value in store credit on select eligible slabs, subject to review and inspection. Store credit is not cash. Raw cards and altered or tampered slabs are not eligible.</p></div>
   </section>;
 }
