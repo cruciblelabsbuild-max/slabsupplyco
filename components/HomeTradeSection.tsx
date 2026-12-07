@@ -28,7 +28,6 @@ export default function HomeTradeSection({onRequestQuote}:{onRequestQuote:()=>vo
     <h2>Trade toward<br/><em>your next card.</em></h2>
     <p className={`home-trade-description ${styles.description}`}>Get up to 100% of fair market value in store credit on qualifying graded Pokémon cards. See your offer before you decide whether to ship.</p>
     <button className="button" type="button" onClick={onRequestQuote}>Request a trade quote <ArrowRight size={16}/></button>
-    <p className={styles.process}>Upload photos → Review your offer → Ship if you accept.</p>
    </div>
    <div className={styles.visual}>
     <div className={styles.grid} role="radiogroup" aria-label="Select a trade example" aria-describedby="trade-example-note">

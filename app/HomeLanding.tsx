@@ -293,9 +293,9 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
         </div>
       </section>
 
-      <HomeTradeSection onRequestQuote={openTrade}/>
-
       <MembershipValueCalculator />
+
+      <HomeTradeSection onRequestQuote={openTrade}/>
 
       <section className="membership-section" id="membership">
         <div className="section-shell membership-layout">
