@@ -309,10 +309,10 @@ export default function Home({shelfSelection,homeGrail}:{shelfSelection:LaunchCa
             <div className={`price ${homeMembershipStyles.ratePrice}`}><strong>{annualMembership.display}</strong><span>{annualMembership.amount<annualMembership.regularAmount?"first year":"/ year"}</span></div>
             <p className={homeMembershipStyles.nextRate}>{annualMembership.amount<annualMembership.regularAmount?`Then ${annualMembership.regularDisplay}/year. `:""}Renews annually until canceled.</p>
             <ul>
-              <li><Check /> Below retail prices on eligible graded Pokémon cards</li>
-              <li><Check /> Up to 100% of fair market value in store credit on qualifying trades</li>
-              <li><Check /> Member-only monthly grail drops</li>
-              <li><Check /> One Collect-A-Con general-admission ticket per membership year</li>
+              <li><Check /> Below-retail pricing on curated graded Pokémon cards</li>
+              <li><Check /> Exclusive monthly grail drops at exceptional prices</li>
+              <li><Check /> Up to 100% of fair market value in store credit on eligible trade-ins</li>
+              <li><Check /> One Collect-A-Con general admission ticket included annually</li>
             </ul>
             <div className="membership-promise">
               <span>Our Promise</span>

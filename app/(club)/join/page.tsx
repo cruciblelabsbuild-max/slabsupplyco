@@ -38,10 +38,10 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
     </div>
     </div>
     <ul className={styles.benefits} aria-label="Included with membership">
-      <li><Check size={16}/><span>Below-retail member prices</span></li>
-      <li><Check size={16}/><span>Up to 100% of fair market value in store credit</span></li>
-      <li><Check size={16}/><span>A new grail drop every month.</span></li>
-      <li><Check size={16}/><span>Select member perks, including one Collect-A-Con ticket per membership year</span></li>
+      <li><Check size={16}/><span>Below-retail pricing on curated graded Pokémon cards</span></li>
+      <li><Check size={16}/><span>Exclusive monthly grail drops at exceptional prices</span></li>
+      <li><Check size={16}/><span>Up to 100% of fair market value in store credit on eligible trade-ins</span></li>
+      <li><Check size={16}/><span>One Collect-A-Con general admission ticket included annually</span></li>
     </ul>
   </section>;
 }
