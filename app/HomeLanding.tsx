@@ -230,7 +230,7 @@ export default function Home({shelfSelection,homeGrail,valueExamples}:{shelfSele
           <p className="eyebrow"><Sparkles size={14} /> The membership for graded Pokémon collectors.</p>
           <h1>Collect more.<br /><em>Spend less.</em></h1>
           <p className="hero-lede">Curated graded Pokémon cards below retail, exclusive monthly grail drops, more rewarding trade-ins, and an annual Collect-A-Con ticket. All with one membership.</p>
-          <div className="hero-actions"><Link className="button" href="/shop">Explore member deals <ArrowRight size={16} /></Link><Link className="text-button" href="/membership">See membership details <ArrowRight size={15} /></Link></div>
+          <div className="hero-actions"><Link className="button" href="/shop">Explore member deals <ArrowRight size={16} /></Link><Link className="text-button" href="/membership">Explore the membership <ArrowRight size={15} /></Link></div>
         </div>
 
         <HomeHeroCards/>
