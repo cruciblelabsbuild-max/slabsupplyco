@@ -15,13 +15,16 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./member-refinements.css";
 
+const siteTitle = "Slab Supply Co. | Graded Pokémon Card Membership";
+const siteDescription = "Shop graded Pokémon cards below retail. Get access to monthly grail drops, up to 100% trade-in credit on eligible slabs, and an annual Collect-A-Con ticket.";
+
 export const metadata: Metadata = {
-  title: "Slab Supply Co. — Graded cards, better economics",
-  description: "Early access for an independent graded-card membership built around below-retail member pricing and transparent trade-in credit.",
+  title: siteTitle,
+  description: siteDescription,
   metadataBase: new URL("https://slabsupplyco.vercel.app"),
   openGraph: {
-    title: "Slab Supply Co. — A better way to collect.",
-    description: "Join early access for a new graded-card membership.",
+    title: siteTitle,
+    description: siteDescription,
     type: "website",
   },
   icons: { icon: "/favicon.svg", shortcut: "/favicon.svg" },
