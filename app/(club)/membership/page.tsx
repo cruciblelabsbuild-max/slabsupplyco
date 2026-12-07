@@ -1,9 +1,21 @@
-import { annualMembership } from "../../../lib/membership-plan";
-import MembershipPrice from "../../../components/MembershipPrice";
-import Link from "next/link";
-import { ArrowRight, Gem, Repeat2, Tags, Ticket } from "lucide-react";
-import styles from "./membership.module.css";
-export const metadata = { title: "Membership · Slab Supply Co." };
-export default function MembershipPage() {
-  return <><section className={`club-membership-hero section-shell ${styles.hero}`}><div><p className="eyebrow">The membership for graded Pokémon collectors</p><h1>More collection.<br /><em>Less compromise.</em></h1><p>Membership helps us keep card margins lean, so more of your collecting budget can go toward the cards you love.</p><Link className="button" href="/join">Become a member <ArrowRight size={16} /></Link><Link className="club-text-link" href="/sign-in">Already a member?</Link></div><div className={`club-membership-pass ${styles.pass}`}><span>SLAB SUPPLY CO.</span><Gem size={45} strokeWidth={1} /><h2>Collector<br />membership</h2><div><span className={styles.miniLabel}>ANNUAL MEMBERSHIP</span><div className={styles.passPrice}><strong><MembershipPrice/> <small>{annualMembership.amount<annualMembership.regularAmount?"first year":"/ year"}</small></strong>{annualMembership.amount<annualMembership.regularAmount&&<small className={styles.passRenewal}>Then {annualMembership.regularDisplay}/year</small>}</div></div><b className={styles.miniLabel}>MEMBERS FIRST. ALWAYS.</b></div></section><section className={`club-tinted ${styles.benefitsSection}`}><div className="section-shell"><div className="club-section-heading"><p className="eyebrow">Made for your next find</p><h2>How membership works.</h2></div><div className="club-benefits">{[{ icon: Tags, title: "Member deals", text: "Buy graded cards below fair retail value, all year long. Anyone can see the retail price, member price, and savings before joining." }, { icon: Repeat2, title: "Trade in", text: "Get up to 100% of fair market value in store credit on qualifying trades. See your offer before you ship." }, { icon: Gem, title: "Grail drops", text: "Exclusive monthly releases of coveted cards at exceptional member prices. Drops open on the 15th at noon ET." }, { icon: Ticket, title: "Annual member perks", text: "One Collect-A-Con general-admission ticket per membership year, subject to availability. Request your ticket from your profile." }].map(({ icon: Icon, title, text }) => <article key={title}><Icon size={28} strokeWidth={1.4} /><h3>{title}</h3><p>{text}</p></article>)}</div></div></section></>;
+import MembershipShowcase from '../../../components/MembershipShowcase';
+import {catalogSnapshot} from '../../../lib/inventory-catalog';
+import {inventorySnapshot} from '../../../lib/inventory';
+import {pricingSnapshot} from '../../../lib/card-pricing-store';
+import {applyCardPrices} from '../../../lib/card-pricing';
+import {inventoryUnitsFor} from '../../../lib/member-selection';
+import {discoveryDrop} from '../../../lib/grail-discovery';
+import {nextMonthlyGrailRelease} from '../../../lib/grail-release';
+import {annualMembership,membershipPromotionActive} from '../../../lib/membership-plan';
+export const metadata={title:'Membership · Slab Supply Co.'};
+export default async function MembershipPage(){
+ const [catalog,stock,prices]=await Promise.all([catalogSnapshot(),inventorySnapshot(),pricingSnapshot()]);
+ const products=applyCardPrices(catalog.products,prices),available=(slug:string)=>inventoryUnitsFor(slug,catalog.units).some(unit=>stock.some(s=>s.slug===unit.slug&&s.status==='available'));
+ const deals=products.filter(card=>card.saleChannel!=='grail'&&available(card.slug));
+ const now=new Date(),release=nextMonthlyGrailRelease(now),drop=await discoveryDrop(now).catch(()=>null);
+ const matched=drop?.cards.find(card=>catalog.units.some(unit=>unit.slug===card.slug||unit.productSlug===card.slug));
+ const productSlug=matched?(catalog.units.find(unit=>unit.slug===matched.slug)?.productSlug||matched.slug):null;
+ const featured=products.find(card=>card.slug===productSlug)||products.find(card=>card.saleChannel==='grail'&&available(card.slug));
+ const grail=featured?{card:featured,month:drop?.month||release.month,startsAt:drop?.starts_at||release.startsAt,endsAt:drop?.ends_at||null,previewOnly:!matched||!!drop?.preview_only,stock:matched?.stock||'available'}:null;
+ return <MembershipShowcase deals={deals} grail={grail} initialStock={stock} now={now.toISOString()} rate={annualMembership.amount} regularRate={annualMembership.regularAmount} firstYear={membershipPromotionActive()}/>;
 }
