@@ -7,7 +7,7 @@ export function priceConfirmationFlight(start:FlightPoint,target:FlightPoint,ape
  const apexY=target.y-apexOffset;
  if(start.y<apexY)throw new RangeError('Flight origin must be below the apex');
  const travelX=target.x-start.x,rise=Math.sqrt(start.y-apexY),fall=Math.sqrt(target.y-apexY);
- const duration=Math.round((540+travelX*4.3)*.88);
+ const duration=Math.round((540+travelX*4.3)*.88*.7);
  if(duration<=0)throw new RangeError('Invalid flight duration');
  const keyframes=Array.from({length:51},(_,index)=>{
   const t=index/50,x=start.x+travelX*t,y=apexY+(rise-(rise+fall)*t)**2;

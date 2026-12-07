@@ -27,7 +27,7 @@ test('both throws land exactly at the amount center, with 51 uniformly spaced ba
 test('preview horizontal distances produce the shorter member flight and longer savings flight',()=>{
  const start={x:20,y:300};
  const member=priceConfirmationFlight(start,{x:159,y:100},24),savings=priceConfirmationFlight(start,{x:272,y:100},47);
- assert.equal(member.duration,1001);assert.equal(savings.duration,1429);assert.ok(member.duration<savings.duration);
+ assert.equal(member.duration,701);assert.equal(savings.duration,1000);assert.ok(member.duration<savings.duration);
  assert.equal(member.keyframes[0].opacity,0);near(member.keyframes[1].opacity,1/3);near(member.keyframes[2].opacity,2/3);
  assert.equal(member.keyframes[3].opacity,1);assert.equal(member.keyframes[50].opacity,1);
 });
