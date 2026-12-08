@@ -37,7 +37,7 @@ export default function HomeTradeSection({onRequestQuote}:{onRequestQuote:()=>vo
     </div>
     <div className={styles.pricePanel} aria-live="polite" aria-atomic="true">
      <header><h3>{card.name}</h3><p>{card.set} · {card.grade}</p></header>
-     <dl><div><dt>At 85% credit</dt><dd>{money(card.value*.85)}</dd></div><div><dt className={styles.brandLabel} aria-label="With Slab Supply"><Logo/></dt><dd>{money(card.value)}</dd></div></dl>
+     <dl><div><dt>At 80% credit</dt><dd>{money(card.value*.8)}</dd></div><div><dt className={styles.brandLabel} aria-label="With Slab Supply"><Logo/></dt><dd>{money(card.value)}</dd></div></dl>
      <p className={styles.exampleNote} id="trade-example-note">Illustrative example. Actual offers depend on eligibility and inspection.</p>
     </div>
    </div>
