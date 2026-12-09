@@ -5,6 +5,7 @@ import {auth,clerkClient} from "@clerk/nextjs/server";
 import {publicFormBody,FormRequestError} from "../../../../lib/public-form-request";
 import {validUsage} from "../../../../lib/analytics-core";
 import {ensureAnalytics} from "../../../../lib/analytics-store";
+import {recordSignedInVisit} from "../../../../lib/signed-in-visits";
 import {inventoryDb} from "../../../../lib/inventory-db";
 import {cleanAttribution} from '../../../../lib/attribution';
 import {analyticsExclusionCookie,adsOptOutCookie,cookiePresent,privacyBlocked,excludedProfile} from '../../../../lib/meta/core';
@@ -22,6 +23,7 @@ export async function POST(request:Request){
   await ensureAnalytics();const db=inventoryDb(),session=String(body.session),event=String(body.event),path=String(body.path),slug=event==="bag_add"?String(body.slug):path.startsWith("/shop/")?(resolveCardAddress((await catalogSnapshot()).units,path.slice(6))?.productSlug||""):"";
   const a=cleanAttribution(body.attribution);
   await db`INSERT INTO ssc_visit_sessions(id,source,medium,campaign,ad,adset,landing,device,last_path,qa_run_id) VALUES(${session}::uuid,${a.source},${a.medium},${a.campaign},${a.ad},${a.adset},${a.landing},${a.device},${path},${qa?.id||null}::uuid) ON CONFLICT(id) DO UPDATE SET last_seen=now(),last_path=excluded.last_path`;
+  await recordSignedInVisit(db,session,userId,event);
   if(event==='heartbeat')return new Response(null,{status:204});
   await db`INSERT INTO ssc_usage_events(session_id,event,path,slug,intent) SELECT ${session}::uuid,${event},${path},${slug},${String(body.intent||'')} WHERE (SELECT count(*) FROM ssc_usage_events WHERE session_id=${session}::uuid AND created_at>now()-interval '1 hour')<300 ON CONFLICT(session_id,event,path,slug,bucket) DO UPDATE SET observed_at=now()`;
   return new Response(null,{status:204});

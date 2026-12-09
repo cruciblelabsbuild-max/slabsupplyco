@@ -1,3 +1,4 @@
+import {signedInAccounts} from "./signed-in-accounts";
 import {visitorJourneys} from "./visitor-journeys";
 import {matchesStripeMode} from "./stripe-mode";
 import {ensureCredit} from "./store-credit";
@@ -84,16 +85,16 @@ async function operations(range:AnalyticsRange,orders:Awaited<ReturnType<typeof 
 async function buildAnalytics(range:AnalyticsRange){
  const orderScope=await currentInventoryOrders().then(value=>({value,error:null}),error=>({value:null,error}));
  const scopedOrders=()=>{if(orderScope.error||!orderScope.value)throw orderScope.error||Error("Inventory orders unavailable");return orderScope.value;};
- const sources=await Promise.allSettled([Promise.resolve().then(()=>paymentSales(range,scopedOrders())),memberships(range),Promise.resolve().then(()=>operations(range,scopedOrders())),traffic(range),visitorJourneys(range)]);
+ const sources=await Promise.allSettled([Promise.resolve().then(()=>paymentSales(range,scopedOrders())),memberships(range),Promise.resolve().then(()=>operations(range,scopedOrders())),traffic(range),visitorJourneys(range),signedInAccounts(range)]);
  const sales=sources[0].status==="fulfilled"?sources[0].value:null,members=sources[1].status==="fulfilled"?sources[1].value:null,ops=sources[2].status==="fulfilled"?sources[2].value:null,usage=sources[3].status==="fulfilled"?sources[3].value:null;
- const warnings=sources.flatMap((source,index)=>source.status==="rejected"?[`${["Sales","Memberships","Operations","Website activity","Visitor journeys"][index]} could not load. Refresh to retry.`]:[]);
+ const warnings=sources.flatMap((source,index)=>source.status==="rejected"?[`${["Sales","Memberships","Operations","Website activity","Visitor journeys","Signed-in accounts"][index]} could not load. Refresh to retry.`]:[]);
  const cards=new Map<string,{slug:string;name:string;views:number;adds:number;units:number;revenue:number;available:number;listed:boolean}>();
  for(const product of ops?.products||[])cards.set(product.slug,{slug:product.slug,name:product.name,views:0,adds:0,units:0,revenue:0,listed:true,available:ops!.stock.filter(s=>s.slug===product.slug&&s.status==="available").reduce((n,s)=>n+s.units,0)});
  for(const row of usage?.cards||[]){const card=cards.get(row.slug);if(card){card.views+=row.views;card.adds+=row.adds;}}
  for(const sale of sales?.sales||[]){if(sale.at<range.from||sale.at>=range.to)continue;for(const item of sale.items){const slug=ops?.canonical[item.slug]||item.slug;const card=cards.get(slug);if(card){card.units++;card.revenue+=item.cents;}}}
  const daily=Array.from({length:range.days},(_,i)=>{const at=range.from+i*dayMs,values=summarizeSales(sales?.sales||[],at,at+dayMs);return {day:new Date(at).toISOString().slice(0,10),netCents:values.netCents,cardCents:values.cardCents,membershipCents:values.membershipCents};});
  const inventory=ops?{available:ops.stock.filter(s=>s.status==="available").reduce((n,s)=>n+s.units,0),reserved:ops.stock.filter(s=>s.status==="reserved").reduce((n,s)=>n+s.units,0),sold:ops.stock.filter(s=>s.status==="sold").reduce((n,s)=>n+s.units,0)}:null;
- return {journeys:sources[4].status==="fulfilled"?sources[4].value:null,range,updatedAt:new Date().toISOString(),sales:sales?{current:sales.current,previous:sales.previous,unverified:sales.unverified}:null,members,traffic:usage?{...usage,cards:undefined}:null,trade:ops?.trade||null,shipping:ops?.shipping||null,grails:ops?.grails||[],grailMonth:grailCycle().next,inventory,cards:[...cards.values()],daily,warnings};
+ return {signedInAccounts:sources[5].status==="fulfilled"?sources[5].value:null,journeys:sources[4].status==="fulfilled"?sources[4].value:null,range,updatedAt:new Date().toISOString(),sales:sales?{current:sales.current,previous:sales.previous,unverified:sales.unverified}:null,members,traffic:usage?{...usage,cards:undefined}:null,trade:ops?.trade||null,shipping:ops?.shipping||null,grails:ops?.grails||[],grailMonth:grailCycle().next,inventory,cards:[...cards.values()],daily,warnings};
 }
 export type BusinessAnalytics=Awaited<ReturnType<typeof buildAnalytics>>;
 const cache=new Map<string,{expires:number;data:BusinessAnalytics}>();
