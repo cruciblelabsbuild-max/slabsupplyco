@@ -60,6 +60,10 @@ export function journeySource(actual:SavedAdAttribution,historical=false){
  return {sourceKind:'direct' as const,sourceLabel:'Direct / unknown',ad:'',adName:'',paidMeta:false};
 }
 export const membershipJourneyStages=[['landings','Landing page'],['details','Membership details viewed'],['entryClicks','Become a member clicked'],['signupViews','Signup / membership-in-bag viewed'],['clicks','Signup action clicked'],['authCompleted','Sign-in completed, when required'],['checkouts','Membership Stripe checkout created'],['memberships','First paid membership']] as const;
+export type MembershipJourneyStep=typeof membershipJourneyStages[number][0];
+export type MembershipJourneyStepFilter='all'|MembershipJourneyStep;
+/** Match the recorded action, even when a visit later progressed further. Never infer skipped steps. */
+export function journeyReachedMembershipStep(row:{metrics:JourneyMetrics},step:MembershipJourneyStepFilter){return step==='all'||row.metrics[step]>0;}
 export const membershipSalesStages=[['landings','Membership landing'],['entryClicks','Become a member clicked'],['clicks','Signup started'],['authCompleted','Sign-in completed, when required'],['checkouts','Membership Stripe checkout'],['memberships','First paid membership']] as const;
 export function membershipProgress(rows:readonly {metrics:JourneyMetrics;landing?:string}[],sales=false){
  const stages=sales?membershipSalesStages.filter(([key])=>key!=='authCompleted'||rows.some(r=>r.metrics.authRequired>0)):membershipJourneyStages;
