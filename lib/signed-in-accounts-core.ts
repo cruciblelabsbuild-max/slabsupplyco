@@ -15,7 +15,8 @@ export function signedInAccountRows(profiles:SignedInProfile[],activity:AccountA
  const inRange=(value:unknown)=>{const at=timestamp(value);return at!==null&&at>=range.from&&at<range.to?at:null;};
  const rows:SignedInAccount[]=[];
  for(const profile of profiles){
-  if(excludedProfile(profile))continue;
+  const email=verifiedPrimaryEmail(profile);
+  if(excludedProfile(profile)||email?.endsWith('@slabsupply.co'))continue;
   const all=activity.filter(row=>row.user_id===profile.id),live=all.filter(row=>!row.qa_run_id);
   // A QA-only checkout/sign-in must not re-enter live reporting through Clerk's directory.
   if(all.length&&!live.length)continue;
@@ -30,7 +31,7 @@ export function signedInAccountRows(profiles:SignedInProfile[],activity:AccountA
   const best=ranked[0],linked=best?.linked||false;
   const source=linked?journeySource({source:String(best.row.source||'direct'),medium:String(best.row.medium||''),campaign:String(best.row.campaign||''),ad:String(best.row.ad||'')}):null;
   const stages=['Signed in','Membership details viewed','Become a member clicked','Membership signup viewed','Signup action clicked','Sign-in completed','Membership Stripe checkout created','First paid membership recorded'];
-  rows.push({id:profile.id,name:[profile.firstName,profile.lastName].filter(Boolean).join(' ')||'Collector',email:verifiedPrimaryEmail(profile),lastSignInAt:iso(lastSignIn),lastActiveAt:iso(lastActive),stage:stages[best?.rank||0],membershipCheckout:live.some(row=>!!row.membership_checkout),firstPaidAt:iso(latest(live.map(row=>inRange(row.first_paid_at)))),sourceLabel:source?.adName||source?.sourceLabel||'Journey not linked',sourceDetail:source?[String(best.row.campaign||''),source.ad].filter(Boolean).join(' · '):'',journeyLinked:linked});
+  rows.push({id:profile.id,name:[profile.firstName,profile.lastName].filter(Boolean).join(' ')||'Collector',email,lastSignInAt:iso(lastSignIn),lastActiveAt:iso(lastActive),stage:stages[best?.rank||0],membershipCheckout:live.some(row=>!!row.membership_checkout),firstPaidAt:iso(latest(live.map(row=>inRange(row.first_paid_at)))),sourceLabel:source?.adName||source?.sourceLabel||'Journey not linked',sourceDetail:source?[String(best.row.campaign||''),source.ad].filter(Boolean).join(' · '):'',journeyLinked:linked});
  }
  return rows.sort((a,b)=>(timestamp(b.lastActiveAt)||0)-(timestamp(a.lastActiveAt)||0)||a.id.localeCompare(b.id));
 }

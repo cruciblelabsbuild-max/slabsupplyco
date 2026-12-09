@@ -25,9 +25,9 @@ test('unique accounts combine authenticated visits, keep activity distinct from 
 });
 
 test('internal, admin and QA-only accounts are excluded from the directory and linked results',()=>{
- const internal=profile('internal',{emailAddresses:[{id:'primary',emailAddress:'cruciblelabs.build@gmail.com',verification:{status:'verified'}}]}),admin=profile('admin',{privateMetadata:{tradeAdmin:true}}),excluded=profile('excluded',{privateMetadata:{analyticsExcluded:true}}),qa=profile('qa'),live=profile('live');
+ const internal=profile('internal',{emailAddresses:[{id:'primary',emailAddress:'cruciblelabs.build@gmail.com',verification:{status:'verified'}}]}),company=profile('company',{emailAddresses:[{id:'primary',emailAddress:'trades@slabsupply.co',verification:{status:'verified'}}]}),admin=profile('admin',{privateMetadata:{tradeAdmin:true}}),excluded=profile('excluded',{privateMetadata:{analyticsExcluded:true}}),qa=profile('qa'),live=profile('live');
  const activity=[{user_id:'qa',qa_run_id:visit(9),last_active_at:'2026-12-05'},{user_id:'live',qa_run_id:visit(9),first_paid_at:'2026-12-05'},{user_id:'live',qa_run_id:null,last_active_at:'2026-12-06'}];
- const rows=signedInAccountRows([internal,admin,excluded,qa,live],activity,range);
+ const rows=signedInAccountRows([internal,company,admin,excluded,qa,live],activity,range);
  assert.deepEqual(rows.map(row=>row.id),['live']);assert.equal(rows[0].firstPaidAt,null);
 });
 
