@@ -25,9 +25,16 @@ export function resolveMetaAdId(row:SavedAdAttribution){
  return '';
 }
 export function paidMetaAttribution(row:SavedAdAttribution){return Boolean(resolveMetaAdId(row));}
-export type JourneySegment=JourneyMetrics&{source:string;sourceKind:JourneySourceKind;sourceLabel:string;medium:string;campaign:string;ad:string;adName:string;paidMeta:boolean;device:string;qaRun:string|null};
-export type JourneyFilter={traffic:'all'|'meta'|'qa';ad:string};
-export function journeyMatches(row:{paidMeta:boolean;ad:string;qaRun:string|null},filter:JourneyFilter){return (filter.traffic==='qa'?!!row.qaRun:!row.qaRun&&(filter.traffic==='all'||row.paidMeta))&&(!filter.ad||row.ad===filter.ad);}
+/** A TikTok referrer establishes the platform, not whether the visit was paid. */
+export function tiktokAttribution(row:Pick<SavedAdAttribution,'source'>){return /^(?:tiktok|(?:[a-z0-9-]+\.)*tiktok\.com)$/i.test(row.source.trim());}
+export function paidTikTokAttribution(row:SavedAdAttribution){return tiktokAttribution(row)&&/^(paid_social|paid-social|paid|cpc|ppc|cpm)$/i.test(row.medium);}
+export type JourneySegment=JourneyMetrics&{source:string;sourceKind:JourneySourceKind;sourceLabel:string;medium:string;campaign:string;ad:string;adName:string;paidMeta:boolean;paidTikTok?:boolean;device:string;qaRun:string|null};
+export type JourneyFilter={traffic:'all'|'meta'|'tiktok'|'tiktok-paid'|'qa';ad:string};
+export function journeyMatches(row:{paidMeta:boolean;paidTikTok?:boolean;sourceKind?:JourneySourceKind;ad:string;qaRun:string|null},filter:JourneyFilter){
+ const traffic=filter.traffic==='qa'?!!row.qaRun:!row.qaRun&&(filter.traffic==='all'||filter.traffic==='meta'&&row.paidMeta||filter.traffic==='tiktok'&&row.sourceKind==='tiktok'||filter.traffic==='tiktok-paid'&&row.paidTikTok===true);
+ const ad=!filter.ad||(filter.ad.startsWith('tiktok:')?row.sourceKind==='tiktok'&&row.ad===filter.ad.slice(7):row.paidMeta&&row.ad===filter.ad);
+ return traffic&&ad;
+}
 export function journeySummary(segments:JourneySegment[],filter:JourneyFilter){
  const total=emptyJourneyMetrics(),sources=new Map<string,JourneySegment>();
  for(const row of segments.filter(row=>journeyMatches(row,filter))){
@@ -39,11 +46,15 @@ export function journeySummary(segments:JourneySegment[],filter:JourneyFilter){
  return {total,sources:[...sources.values()].sort((a,b)=>b.visits-a.visits)};
 }
 export function analyticsPageLabel(path:string){return ({'/':'Homepage','/membership':'Membership details','/join':'Join','/checkout':'Bag page','/sign-in':'Sign-in','/sign-up':'Create account','/shop':'Member deals','/drops':'Grail drops','/membership/welcome':'Membership confirmation'} as Record<string,string>)[path]||path;}
-export type JourneySourceKind='meta'|'qr'|'known'|'direct'|'historical';
+export type JourneySourceKind='meta'|'tiktok'|'qr'|'known'|'direct'|'historical';
 export function journeySource(actual:SavedAdAttribution,historical=false){
  const ad=resolveMetaAdId(actual);
  if(historical)return {sourceKind:'historical' as const,sourceLabel:'Historical — attribution unavailable',ad:'',adName:'',paidMeta:false};
  if(ad)return {sourceKind:'meta' as const,sourceLabel:'Meta ads',ad,adName:verifiedMetaAds[ad].name,paidMeta:true};
+ if(tiktokAttribution(actual)){
+  const paid=paidTikTokAttribution(actual),creative=actual.ad&&!/[{}]/.test(actual.ad)&&!/^__[A-Z0-9_]+__$/.test(actual.ad)?actual.ad:'';
+  return {sourceKind:'tiktok' as const,sourceLabel:paid?'TikTok ads':'TikTok · source only',ad:creative,adName:creative?`TikTok · ${creative}`:'',paidMeta:false,paidTikTok:paid};
+ }
  if(/^(card_show|card-show|cardshow)$/i.test(actual.source)&&actual.medium==='qr')return {sourceKind:'qr' as const,sourceLabel:'Card-show QR',ad:'',adName:'',paidMeta:false};
  if(actual.source&&!/^(direct|unknown|unattributed)$/i.test(actual.source))return {sourceKind:'known' as const,sourceLabel:actual.source,ad:'',adName:'',paidMeta:false};
  return {sourceKind:'direct' as const,sourceLabel:'Direct / unknown',ad:'',adName:'',paidMeta:false};
