@@ -7,6 +7,7 @@ import { getMember } from "../lib/member-session";
 import MetaTracking from "../components/MetaTracking";
 import MembershipJourneyTracking from "../components/MembershipJourneyTracking";
 import UsageTracking from "../components/UsageTracking";
+import PocketScanner from "../components/PocketScanner";
 import ArrivalHandoff from "../components/club/ArrivalHandoff";
 import BagProvider from "../components/club/BagProvider";
 import IdentityProvider from "../components/club/IdentityProvider";
@@ -35,5 +36,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const prices=await pricingSnapshot().catch(()=>defaultCardPrices());
   const member = await getMember();
   const activeMembership=!!member&&(await membershipForUser(member.id)).state==="active-test";
-  return <html lang="en" data-scroll-behavior="smooth"><head><link rel="preload" href="/fonts/manrope-400.ttf" as="font" type="font/ttf" crossOrigin="anonymous"/><link rel="preload" href="/fonts/manrope-700.ttf" as="font" type="font/ttf" crossOrigin="anonymous"/><link rel="preload" href="/fonts/fraunces-600.ttf" as="font" type="font/ttf" crossOrigin="anonymous"/></head><body data-member={activeMembership ? "true" : undefined}><IdentityProvider enabled={authConfigured()} initialName={member?.name ?? null} activeMembership={activeMembership}><BagProvider initialUserId={member?.id??null} initialPrices={prices} initialSelection={selection}><UsageTracking/><MembershipJourneyTracking/><MetaTracking/><ArrivalHandoff>{children}</ArrivalHandoff></BagProvider></IdentityProvider></body></html>;
+  return <html lang="en" data-scroll-behavior="smooth"><head><link rel="preload" href="/fonts/manrope-400.ttf" as="font" type="font/ttf" crossOrigin="anonymous"/><link rel="preload" href="/fonts/manrope-700.ttf" as="font" type="font/ttf" crossOrigin="anonymous"/><link rel="preload" href="/fonts/fraunces-600.ttf" as="font" type="font/ttf" crossOrigin="anonymous"/></head><body data-member={activeMembership ? "true" : undefined}><IdentityProvider enabled={authConfigured()} initialName={member?.name ?? null} activeMembership={activeMembership}><BagProvider initialUserId={member?.id??null} initialPrices={prices} initialSelection={selection}><UsageTracking/><MembershipJourneyTracking/><MetaTracking/><ArrivalHandoff>{children}</ArrivalHandoff><PocketScanner/></BagProvider></IdentityProvider></body></html>;
 }

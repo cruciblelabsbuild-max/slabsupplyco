@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS ssc_card_offer_audit(id bigserial PRIMARY KEY,code te
 CREATE OR REPLACE FUNCTION ssc_card_offer_namespace() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  PERFORM pg_advisory_xact_lock(hashtextextended('ssc-offer-code:'||NEW.code,0));
+ IF NEW.code='SLAB10' THEN RAISE EXCEPTION 'OFFER_CODE_EXISTS'; END IF;
  IF TG_TABLE_NAME='ssc_card_offers' AND EXISTS(SELECT 1 FROM ssc_affiliate_codes WHERE code=NEW.code) OR TG_TABLE_NAME='ssc_affiliate_codes' AND EXISTS(SELECT 1 FROM ssc_card_offers WHERE code=NEW.code) THEN RAISE EXCEPTION 'OFFER_CODE_EXISTS'; END IF;
  RETURN NEW;
 END $$;

@@ -1,7 +1,8 @@
-import {annualMembership} from './membership-plan';
-export function membershipQuote(extraDiscountCents=0){
- if(!Number.isSafeInteger(extraDiscountCents)||extraDiscountCents<0||extraDiscountCents>annualMembership.amountCents-50)throw Error('This code is not available.');
- return {regularCents:annualMembership.regularAmountCents,foundingDiscountCents:annualMembership.regularAmountCents-annualMembership.amountCents,codeDiscountCents:extraDiscountCents,membershipCents:annualMembership.amountCents-extraDiscountCents};
+import {annualMembership,membershipPromotion,membershipPromotionActive} from './membership-plan';
+export function membershipQuote(extraDiscountCents=0,now=Date.now()){
+ const amountCents=membershipPromotionActive(now)?membershipPromotion.amount*100:annualMembership.regularAmountCents;
+ if(!Number.isSafeInteger(extraDiscountCents)||extraDiscountCents<0||extraDiscountCents>amountCents-50)throw Error('This code is not available.');
+ return {regularCents:annualMembership.regularAmountCents,foundingDiscountCents:annualMembership.regularAmountCents-amountCents,codeDiscountCents:extraDiscountCents,membershipCents:amountCents-extraDiscountCents};
 }
 export type MembershipQuote=ReturnType<typeof membershipQuote>;
 const money=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:cents%100?2:0}).format(cents/100);

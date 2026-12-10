@@ -22,3 +22,7 @@ export const membershipOfferMetadata = () => ({
   ...(membershipPromotionActive() ? {membership_discount_cents: String(annualMembership.regularAmountCents - membershipPromotion.amount * 100), membership_offer: membershipPromotion.couponId} : {}),
 });
 export const membershipOfferDiscount = () => membershipPromotionActive() ? {discounts: [{coupon: membershipPromotion.couponId}]} : {};
+
+/** First-party scanner offer is intentionally limited to the approved 2026 intro window. */
+export const scannerMembershipOffer={enabled:true,code:'SLAB10',extraDiscountCents:1000,endsAt:membershipPromotion.endsAt,termsVersion:'annual-149-first-year-89-slab10-2026-v1'} as const;
+export const scannerMembershipOfferActive=(now=Date.now())=>scannerMembershipOffer.enabled&&membershipPromotionActive(now)&&now<scannerMembershipOffer.endsAt;

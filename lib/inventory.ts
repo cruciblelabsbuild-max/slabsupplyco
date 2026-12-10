@@ -1,3 +1,6 @@
+import {reusableIncompleteCampaign} from './membership-campaign-reuse';
+import {assertCampaignSelection,MembershipOfferError,currentMembershipTerms} from './membership-campaign-core';
+import {assertFirstPaidMembership,ensureCampaignCoupon,ensureMembershipCampaign,campaignCheckoutFailure} from './membership-campaign';
 import {publicPriceChecks} from "./price-checks";
 import {cardDiscountPlan} from "./price-check-core";
 import {ensureCardOffers,quoteCardOffer,cardOfferFailure} from "./card-offers";
@@ -6,7 +9,7 @@ import {validCheckoutText} from "./checkout-text";
 import {assertGrailPurchase} from './grail-purchase';
 import {affiliateMembershipOffer} from './affiliate-discounts';
 import {ensureCredit,storeCreditBalance,creditPayment} from "./store-credit";
-import {matchesStripeMode} from "./stripe-mode";
+import {matchesStripeMode,stripeMode} from "./stripe-mode";
 import {refundConflictingCards} from "./checkout-conflict";
 import {catalogSnapshot} from "./inventory-catalog";
 import {verifyMembershipOffer,paidMembershipCents} from "./membership-offer";
@@ -36,7 +39,9 @@ export async function reconcileCheckout(session:Stripe.Checkout.Session){
  if(session.status==="complete"&&session.payment_status==="paid"){
   const expected=Number(checkout.payload.metadata?.card_cents)+Number(checkout.payload.metadata?.membership_cents);
   if(session.amount_subtotal!==expected-Number(checkout.payload.metadata?.credit_cents||0)||session.currency!=="usd"||paidMembershipCents(session)!==Number(checkout.payload.metadata?.membership_cents)-Number(checkout.payload.metadata?.membership_discount_cents||0))throw new Error("Checkout amount mismatch.");
-  const settled=await db`SELECT ssc_settle_credit_paid(${id}::uuid,${session.id},true) AS status`;
+  const campaign=checkout.payload.metadata?.membership_campaign_code==='SLAB10';
+  if(campaign)await ensureMembershipCampaign();
+  const settled=campaign?await db`SELECT ssc_settle_membership_campaign_paid(${id}::uuid,${session.id}) AS status`:await db`SELECT ssc_settle_credit_paid(${id}::uuid,${session.id},true) AS status`;
   if(settled[0].status==="conflict"){
    try{
     const prior=await db`SELECT refund_id FROM ssc_checkout_conflicts WHERE checkout_id=${id}::uuid`;
@@ -95,19 +100,25 @@ export async function cancelReservation(id:string,userId:string){
  await reconcileCheckout(session);
  return session.status==="complete"&&session.payment_status==="paid"?"paid":session.status==="expired"?"released":"pending";
 }
-export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"prices"|"creditCents"|"membershipOffer"|"cardOffer"|"priceChecks">&{priceCheckSession?:string|null;expectedCardCents?:number;useCredit?:boolean;cardOfferCode?:string},onCreated?:(session:import("stripe").default.Checkout.Session)=>Promise<void>){
+export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"prices"|"creditCents"|"membershipOffer"|"cardOffer"|"priceChecks">&{priceCheckSession?:string|null;expectedCardCents?:number;useCredit?:boolean;cardOfferCode?:string;offerCode?:string;expectedMembershipCents?:unknown;membershipTermsVersion?:unknown},onCreated?:(session:import("stripe").default.Checkout.Session)=>Promise<void>){
+ const campaign=assertCampaignSelection(input);
+ if(campaign&&!input.membership)throw new MembershipOfferError('SLAB10 applies only to a first paid annual membership. Card prices are unchanged.');
  await ensurePurchaseLimits();
  await assertGrailPurchase(input.slugs,(await catalogSnapshot()).units,input.userId);
- await ensureCredit();await syncPendingInventory();const db=inventoryDb(),stripe=getStripe();let membershipOffer:Record<string,string>|undefined;
+ await ensureCredit();await syncPendingInventory();const db=inventoryDb(),stripe=getStripe();let membershipOffer:Record<string,string>|undefined;let blockingSubscriptions:Stripe.Subscription[]=[];
  if(input.membership){
   const price=await stripe.prices.retrieve(input.priceId);
   if(!matchesStripeMode(price)||!validAnnualPrice(price))throw new Error("Annual membership price is unavailable.");
   await verifyMembershipOffer(stripe,price);
-  membershipOffer=await affiliateMembershipOffer(input.referralCode,price,stripe);
+  if(campaign){await assertFirstPaidMembership(input.userId,stripe,input.customerId);membershipOffer=await ensureCampaignCoupon(stripe,price);}
+  else membershipOffer=await affiliateMembershipOffer(input.referralCode,price,stripe);
+  const quotedCents=membershipOffer?Number(membershipOffer.membership_cents)-Number(membershipOffer.membership_discount_cents):annualMembership.amountCents;
+  if(input.expectedMembershipCents!==undefined&&input.expectedMembershipCents!==quotedCents||input.membershipTermsVersion!==undefined&&input.membershipTermsVersion!==(campaign?.termsVersion||currentMembershipTerms()))throw new MembershipOfferError('Your membership price or terms changed. Review them before continuing.');
   const subscriptions=await stripe.subscriptions.list({customer:input.customerId,status:"all",limit:100});
-  if(subscriptions.data.some(s=>blocksNewMembership(s.status)))throw new Error("Your membership needs attention. Manage billing from your profile.");
+  blockingSubscriptions=subscriptions.data.filter(s=>blocksNewMembership(s.status));
+  if(blockingSubscriptions.length&&(!campaign||blockingSubscriptions.length!==1||blockingSubscriptions[0].status!=="incomplete"))throw new Error("Your membership needs attention. Manage billing from your profile.");
   // Retire legacy checkout links so they cannot create another membership.
-  for await(const session of stripe.checkout.sessions.list({customer:input.customerId,status:"open",limit:100})){
+  if(!blockingSubscriptions.length)for await(const session of stripe.checkout.sessions.list({customer:input.customerId,status:"open",limit:100})){
    if(session.metadata?.membership==="founding-annual"&&!session.metadata.reservation_id)await stripe.checkout.sessions.expire(session.id);
   }
  }
@@ -122,6 +133,12 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
  const creditCents=!input.membership&&input.useCredit?creditPayment(netCardCents,await storeCreditBalance(input.userId,prior[0]?.id)).creditCents:0;
  if(creditCents===netCardCents&&netCardCents>0)throw Error("Use the credit checkout to complete this order.");
  const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin,input.membership?annualMembership.termsVersion:null,totals.memberCents,totals.retailCents,creditCents,input.referralCode||null,membershipOffer||null,cardOffer||null,plan.priceChecks])).digest("hex");
+ if(blockingSubscriptions.length){
+  const existing=prior.find(checkout=>checkout.cart_hash===hash);
+  const session=existing?.session_id?await stripe.checkout.sessions.retrieve(existing.session_id):null;
+  if(!session||!reusableIncompleteCampaign({checkout:existing,session,subscriptions:blockingSubscriptions,userId:input.userId,customerId:input.customerId,hash,priceId:input.priceId,phase:stripeMode()}))throw new Error("Your membership needs attention. Manage billing from your profile.");
+  await reconcileCheckout(session);if(onCreated)await onCreated(session);return checkoutUrl(session);
+ }
  if(prior[0]&&prior[0].cart_hash!==hash){
   const state=await cancelReservation(prior[0].id,input.userId);
   if(state!=="released")throw new Error("Your previous checkout has not been canceled. Please check Orders before trying again.");
@@ -130,11 +147,11 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
  const payload=bagCheckoutParams({...input,membershipOffer,priceChecks:plan.priceChecks,cardOffer:cardOffer||undefined,creditCents,prices,selection,reservationId:id,expiresAt});
  let checkout:InventoryCheckout;
  try{
-  const rows=cardOffer?await db`SELECT ssc_begin_card_offer_checkout(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt},${creditCents}) AS checkout`:await db`SELECT ssc_begin_credit_checkout(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt},${creditCents}) AS checkout`;
+  const rows=campaign?await db`SELECT ssc_begin_membership_campaign_checkout(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt},${creditCents}) AS checkout`:cardOffer?await db`SELECT ssc_begin_card_offer_checkout(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt},${creditCents}) AS checkout`:await db`SELECT ssc_begin_credit_checkout(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt},${creditCents}) AS checkout`;
   checkout=rows[0].checkout as InventoryCheckout;
  }catch(error){
   if(error instanceof Error&&error.message.includes("CARD_UNAVAILABLE"))throw new Error("One of these cards has sold or is unavailable. Please review your bag.");
-  if(error instanceof Error&&error.message.includes("CHECKOUT_ALREADY_OPEN"))throw new Error("Another checkout is being prepared for your account. Please try again shortly.");throw cardOfferFailure(error);
+  if(error instanceof Error&&error.message.includes("CHECKOUT_ALREADY_OPEN"))throw new Error("Another checkout is being prepared for your account. Please try again shortly.");throw campaignCheckoutFailure(cardOfferFailure(error));
  }
  const session=checkout.session_id?await stripe.checkout.sessions.retrieve(checkout.session_id):await stripe.checkout.sessions.create(validCheckoutText(checkout.payload),{idempotencyKey:`bag-${checkout.id}`});
  await reconcileCheckout(session);

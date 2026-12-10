@@ -16,7 +16,7 @@ export function allocateCardOffer<T extends {member:number}>(cards:readonly T[],
 export function cardOfferInput(raw:Record<string,unknown>){
  const code=String(raw.code||'').trim().toUpperCase(),label=String(raw.label||'').trim();
  const percent=String(raw.percent??''),cap=String(raw.cap??'');
- if(!cardOfferCodePattern.test(code)||code.startsWith('SLAB-'))throw new CardOfferError('Use 3–32 letters, numbers or hyphens. SLAB- is reserved for members.');
+ if(!cardOfferCodePattern.test(code)||code.startsWith('SLAB-')||code==='SLAB10')throw new CardOfferError('Use 3–32 letters, numbers or hyphens. SLAB- and SLAB10 are reserved for Slab Supply.');
  if(label.length>100||!/^\d{1,2}(\.\d{1,2})?$/.test(percent)||Number(percent)<=0||Number(percent)>99||!/^\d{1,7}(\.\d{1,2})?$/.test(cap)||Number(cap)<=0||Number(cap)>1000000)throw new CardOfferError('Enter a percentage above 0 and up to 99, and a positive dollar cap up to $1,000,000.');
  const limit=(v:unknown,optional=false)=>{if(optional&&(v===''||v===null||v===undefined))return null;const n=Number(v);if(!Number.isSafeInteger(n)||n<1||n>1000000)throw new CardOfferError('Usage limits must be whole numbers from 1 to 1,000,000.');return n;};
  const expiresAt=raw.expiresAt?String(raw.expiresAt):null;

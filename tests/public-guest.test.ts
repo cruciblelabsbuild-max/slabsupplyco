@@ -20,3 +20,12 @@ test("sessions, OAuth returns and authorization headers cannot take the public g
   assert.equal(isPublicGuestRequest(request(path)),false);
  assert.equal(isPublicGuestRequest(request("/",{authorization:"Bearer example"})),false);
 });
+
+test("anonymous scanner quotes can load without a handshake while authenticated eligibility always retains Clerk",()=>{
+ for(const method of ['GET','POST']){
+  assert.equal(isPublicGuestRequest(request('/api/membership/offer',{},method)),true);
+  for(const cookie of ['__session=example','__client_uat=123','__clerk_db_jwt=example'])assert.equal(isPublicGuestRequest(request('/api/membership/offer',{cookie},method)),false);
+  assert.equal(isPublicGuestRequest(request('/api/membership/offer',{authorization:'Bearer example'},method)),false);
+ }
+ assert.equal(isPublicGuestRequest(request('/api/checkout',{},'POST')),false);
+});

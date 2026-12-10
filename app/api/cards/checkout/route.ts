@@ -1,3 +1,5 @@
+import {publicFormBody,FormRequestError} from '../../../../lib/public-form-request';
+import {MembershipOfferError,membershipOfferErrorBody,normalizeMembershipCampaign} from '../../../../lib/membership-campaign-core';
 import {publicPriceChecks,priceCheckSession} from "../../../../lib/price-checks";
 import {cardDiscountPlan} from "../../../../lib/price-check-core";
 import {quoteCardOffer} from "../../../../lib/card-offers";
@@ -33,7 +35,7 @@ export async function POST(request: Request) {
   if (!origin) return NextResponse.json({ message: "Start checkout from Slab Supply Co." }, { status: 403 });
   if (Number(request.headers.get("content-length") || 0) > 2000) return NextResponse.json({ message: "Request too large." }, { status: 413 });
   try {
-    const body = await request.json() as {slug?:unknown;slugs?:unknown;acceptRenewal?:unknown;referralCode?:unknown;useCredit?:unknown;requestId?:unknown;cardOfferCode?:unknown;expectedCardCents?:unknown}|null;
+    const body = await publicFormBody(request,2000);
     let slugs:string[];
     try{slugs=checkoutSlugs(body?.slugs??(body?.slug?[body.slug]:[]),(await catalogSnapshot()).units);}catch(error){return NextResponse.json({message:error instanceof Error?error.message:"Please check your bag."},{status:400});}
     const member = await getMember();
@@ -44,6 +46,9 @@ export async function POST(request: Request) {
     const includeMembership = membership.state !== "active-test";
     if (includeMembership && body?.acceptRenewal !== true) return NextResponse.json({ message: "Confirm the annual membership renewal terms." }, { status: 400 });
     await assertGrailPurchase(slugs,(await catalogSnapshot()).units,member.id);
+    const offerCode=normalizeMembershipCampaign(body?.offerCode)||undefined;
+    if(body?.offerCode!==undefined&&body?.offerCode!==null&&typeof body.offerCode!=='string')throw new MembershipOfferError('This membership offer is not available.');
+    if(offerCode&&!includeMembership)throw new MembershipOfferError('SLAB10 applies only to a first paid annual membership. Card prices are unchanged.');
     const referralCode=includeMembership?await validatedReferral(body?.referralCode,member.id):undefined;
     const cardOfferCode=typeof body?.cardOfferCode==='string'?body.cardOfferCode.trim().toUpperCase():undefined;
     if(body?.cardOfferCode!==undefined&&(!cardOfferCode||!cardOfferCodePattern.test(cardOfferCode)))throw new CardOfferError('Enter a valid card code.');
@@ -75,10 +80,12 @@ export async function POST(request: Request) {
     const stripe = getStripe();
     const customerId = await billingCustomer(stripe, { id: member.id, email: member.email },{useProfileAddress:true});
     let checkoutEventId:string|undefined;
-    const url=await managedCheckout({slugs,membership:includeMembership,priceId:config.priceId,origin,userId:member.id,customerId,referralCode,useCredit,cardOfferCode,priceCheckSession:session,expectedCardCents},async session=>{checkoutEventId=await observeCheckout(request,session);});
+    const url=await managedCheckout({slugs,membership:includeMembership,priceId:config.priceId,origin,userId:member.id,customerId,referralCode,offerCode,expectedMembershipCents:body?.expectedMembershipCents,membershipTermsVersion:body?.membershipTermsVersion,useCredit,cardOfferCode,priceCheckSession:session,expectedCardCents},async session=>{checkoutEventId=await observeCheckout(request,session);});
     after(dispatchConversions);
     return NextResponse.json({ url,checkoutEventId }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    if(error instanceof FormRequestError)return NextResponse.json({message:"Start checkout from Slab Supply Co. and try again."},{status:error.status,headers:{"Cache-Control":"private, no-store"}});
+    if(error instanceof MembershipOfferError)return NextResponse.json(membershipOfferErrorBody(error),{status:error.status,headers:{"Cache-Control":"private, no-store"}});
     console.error("Card checkout failed", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ message: error instanceof CardOfferError?error.message:purchaseLimitMessage(error)||(error instanceof Error && /Your card price changed|grail|already in checkout|has sold|previous checkout|being prepared|membership needs|referral|card code|card offer|shipping address|CREDIT_CHANGED|CARD_UNAVAILABLE|previous checkout/.test(error.message)?error.message:"Checkout could not open. Please try again.") }, { status: 409 });
   }

@@ -8,12 +8,12 @@ import {memberArrivalDestination} from "../../lib/member-arrival";
 import {pendingActivation} from "../../lib/membership-activation";
 export const dynamic="force-dynamic";
 export const metadata={title:"Welcome back · Slab Supply Co.",robots:{index:false,follow:false}};
-export default async function SignInComplete({searchParams}:{searchParams:Promise<{next?:string;checkout?:string;card?:string;bag?:string;emailTo?:string}>}){
- const member=await requireMember();const {next,checkout,card,bag,emailTo}=await searchParams;
+export default async function SignInComplete({searchParams}:{searchParams:Promise<{next?:string;checkout?:string;card?:string;bag?:string;emailTo?:string;offer?:string}>}){
+ const member=await requireMember();const {next,checkout,card,bag,emailTo,offer}=await searchParams;
  const enrollment=checkout==="continue";
  const membership=await membershipForUser(member.id);
  const activeMembership=membership.state==="active-test";
- const defaultDestination=memberArrivalDestination({enrollment,activeMembership,next,card:bag==="1"?"bag":card});
+ const defaultDestination=memberArrivalDestination({enrollment,activeMembership,next,card:bag==="1"?"bag":card,offerCode:offer});
  const destination=activeMembership?(emailDestination(emailTo)||defaultDestination):defaultDestination;
  if(!activeMembership)redirect(destination);
  const pending=await pendingActivation(member.id);

@@ -1,3 +1,4 @@
+import {validCampaignOfferMetadata} from './membership-campaign-core';
 import {validReferralOffer} from './referral-offer';
 import {stripeMode} from "./stripe-mode";
 import type Stripe from "stripe";
@@ -17,6 +18,7 @@ export function validMembershipCoupon(coupon:Stripe.Coupon|Stripe.DeletedCoupon,
 export function paidMembershipCents(session:Pick<Stripe.Checkout.Session,"metadata"|"total_details">):number|null{
  const m=session.metadata||{},gross=Number(m.membership_cents||0),discount=Number(m.membership_discount_cents||0);
  if(!Number.isSafeInteger(gross)||gross<0||!Number.isSafeInteger(discount)||discount<0||discount>gross)return null;
+ if(discount&&m.membership_campaign_code)return validCampaignOfferMetadata(m)&&session.total_details?.amount_discount===6000?8900:null;
  if(discount&&m.membership_offer?.startsWith('ssc-referral-v1-'))return validReferralOffer(m)&&session.total_details?.amount_discount===discount?gross-discount:null;
  if(discount&&(m.membership_offer!==membershipPromotion.couponId||gross!==14900||discount!==5000||session.total_details?.amount_discount!==discount))return null;
  return gross-discount;
