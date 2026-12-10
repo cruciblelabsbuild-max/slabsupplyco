@@ -3,7 +3,7 @@ export type ScannerSurface=typeof scannerSurfaces[number];
 export function scannerSurface(path:string):ScannerSurface{return path==='/membership'?'membership':path==='/shop'?'shop':path.startsWith('/shop/')?'product':'home';}
 const conversations={
  home:{welcome:'Hi! Welcome to Slab Supply. We’re collectors building a more rewarding way to buy and trade graded Pokémon cards. What would you like to know?',prompts:['What is Slab Supply?','What’s included in membership?'],placeholder:'Ask about Slab Supply…'},
- membership:{welcome:'Wondering how membership would fit the way you collect? Let’s look at the card savings, trade-in credit, and perks you’d actually use.',prompts:['How does the value add up?','What does membership cost?'],placeholder:'Ask about the membership…'},
+ membership:{welcome:'Wondering how membership would fit the way you collect? Let’s look at card savings, monthly grail drops, trade-in credit, and other member perks you’d actually use.',prompts:['How does the value add up?','What does membership cost?'],placeholder:'Ask about the membership…'},
  shop:{welcome:'Looking for your next card? I can help with the listings, member prices, or how membership works.',prompts:['How do member prices work?','Help me explore the cards'],placeholder:'Ask about member deals…'},
  product:{welcome:'Have a question about this card? I can help explain the listing, member pricing, or how membership works.',prompts:['How do member prices work?','Do cards ship in these holders?'],placeholder:'Ask about this card…'},
 } as const;

@@ -188,3 +188,12 @@ test('membership value dialogue advances after a buying, trading, or both answer
   assert.ok(response.reply.startsWith(text(id)),message);assert.equal(response.reply.includes(scannerNextSteps.collecting),false);assert.equal(response.offerRelevant,true);
  }
 });
+
+test('other member perks remain a fourth interest and their own conversation path without an automatic offer',async()=>{
+ assert.match(scannerNextSteps.interest,/card deals, grail drops, trade-ins, or other member perks/);
+ for(const message of ['What other member perks are included?','Other perks','Perks']){
+  const response=await pocketScannerResponse({...question(message),surface:'home'},answers,{});
+  assert.ok(response.reply.startsWith(text('other_perks')),message);assert.match(response.reply,/Collect-A-Con/);assert.match(response.reply,/subject to availability/);assert.equal(response.offerRelevant,false);assert.doesNotMatch(response.reply,/guaranteed|SLAB10/);
+ }
+ assert.match(scannerConversation('membership').welcome,/monthly grail drops.*other member perks/);
+});
