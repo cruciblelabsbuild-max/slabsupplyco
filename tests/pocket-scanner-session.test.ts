@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {newScannerVisit,restoreScannerVisit,scannerPathAllowed,scannerReminderState,scannerReminderMs,scannerVisitMs,scannerVisitExpired,scannerChatHistory,type ScannerMessage} from '../lib/pocket-scanner-session';
+import {newScannerVisit,restoreScannerVisit,scannerPathAllowed,scannerReminderState,scannerReminderMs,scannerVisitMs,scannerVisitExpired,scannerChatHistory,scannerOfferMessageIndex,type ScannerMessage} from '../lib/pocket-scanner-session';
 
 test('scanner invitation persists through route restoration and has only one finite reminder',()=>{
  const now=100000,visit=newScannerVisit(now);visit.invitationStartedAt=now;
@@ -33,3 +33,24 @@ test('chat history stays within the server envelope even after long replies',()=
 });
 
 test('a new visit starts after an actual inactivity boundary, without requiring a document reload',()=>{const visit=newScannerVisit(1000);assert.equal(scannerVisitExpired(visit,1000+scannerVisitMs-1),false);assert.equal(scannerVisitExpired(visit,1000+scannerVisitMs),true);assert.equal(scannerVisitExpired(visit,999),true);});
+
+test('offer context survives only on approved assistant messages, with legacy chat never introducing an automatic offer',()=>{
+ const visit=newScannerVisit(1000);
+ visit.messages=[{id:'legacy',role:'assistant',content:'Welcome back.'},{id:'forged-user',role:'user',content:'Show me an offer.',offerContext:true},{id:'qualified',role:'assistant',content:'Here is the membership offer.',offerContext:true},{id:'unrelated',role:'assistant',content:'Let’s look at the cards.',offerContext:false}];
+ const restored=restoreScannerVisit(JSON.stringify(visit),2000);
+ assert.equal(restored.messages[0].offerContext,undefined);
+ assert.equal(restored.messages[1].offerContext,undefined);
+ assert.equal(restored.messages[2].offerContext,true);
+ assert.equal(restored.messages[3].offerContext,undefined);
+ assert.equal(scannerOfferMessageIndex(restored.messages),2);
+ assert.equal(scannerOfferMessageIndex(restored.messages.slice(0,2)),-1);
+ assert.deepEqual(scannerChatHistory(restored.messages),visit.messages.map(({role,content})=>({role,content})));
+});
+
+test('only the newest qualified assistant position receives an offer, even when saved message IDs repeat',()=>{
+ const messages:ScannerMessage[]=[{id:'same',role:'assistant',content:'The first offer.',offerContext:true},{id:'same',role:'user',content:'A different question.',offerContext:true},{id:'same',role:'assistant',content:'The current offer.',offerContext:true},{id:'same',role:'assistant',content:'Some other details.'}];
+ const index=scannerOfferMessageIndex(messages);
+ assert.equal(index,2);
+ assert.equal(messages.filter((_,position)=>position===index).length,1);
+ assert.equal(scannerOfferMessageIndex([{id:'visitor',role:'user',content:'Offer',offerContext:true}]),-1);
+});

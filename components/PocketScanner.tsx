@@ -1,11 +1,12 @@
 "use client";
-import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState,type CSSProperties,type FormEvent} from 'react';
+import {Fragment,useCallback,useEffect,useId,useLayoutEffect,useRef,useState,type CSSProperties,type FormEvent} from 'react';
 import {usePathname} from 'next/navigation';
 import Link from 'next/link';
 import {useUser} from '@clerk/nextjs';
 import {ArrowRight,ArrowUp,Sparkles,X} from 'lucide-react';
 import {useActiveMembership,useIdentityEnabled,useSessionExit} from './club/IdentityProvider';
-import {newScannerVisit,restoreScannerVisit,scannerPathAllowed,scannerReminderMs,scannerReminderState,scannerChatHistory,scannerVisitExpired,type ScannerMessage,type ScannerVisit} from '../lib/pocket-scanner-session';
+import {newScannerVisit,restoreScannerVisit,scannerPathAllowed,scannerReminderMs,scannerReminderState,scannerChatHistory,scannerVisitExpired,scannerOfferMessageIndex,type ScannerMessage,type ScannerVisit} from '../lib/pocket-scanner-session';
+import {scannerSurface,scannerConversation} from '../lib/pocket-scanner-conversation';
 import styles from './PocketScanner.module.css';
 const storageKey='ssc_pocket_scanner_v1';
 let memoryVisit:ScannerVisit|null=null;
@@ -14,7 +15,7 @@ function ScannerIcon(){return <svg className={styles.device} width="31" height="
 export default function PocketScanner(){return useIdentityEnabled()?<AuthenticatedScanner/>:<Scanner identityKey="guest"/>;}
 function AuthenticatedScanner(){const {user,isLoaded}=useUser();const {leaving}=useSessionExit();return <Scanner identityKey={isLoaded?user?.id||'guest':'loading'} leaving={leaving}/>;}
 function Scanner({identityKey,leaving=false}:{identityKey:string;leaving?:boolean}){
- const path=usePathname(),allowed=scannerPathAllowed(path)&&!leaving,activeMembership=useActiveMembership();
+ const path=usePathname(),allowed=scannerPathAllowed(path)&&!leaving,activeMembership=useActiveMembership(),surface=scannerSurface(path),conversation=scannerConversation(surface);
  const panelId=`pocket-scanner-${useId()}`,headingId=`${panelId}-heading`;
  const [ready,setReady]=useState(false),[open,setOpen]=useState(false),[opening,setOpening]=useState(false),[beat,setBeat]=useState<'invite'|'reminder'|''>(''),[offer,setOffer]=useState<Offer>({available:false}),[messages,setMessages]=useState<ScannerMessage[]>([]),[input,setInput]=useState(''),[pending,setPending]=useState(false),[failed,setFailed]=useState(false),[copyStatus,setCopyStatus]=useState(''),[position,setPosition]=useState<CSSProperties>({});
  const dock=useRef<HTMLDivElement>(null),launcher=useRef<HTMLButtonElement>(null),closeButton=useRef<HTMLButtonElement>(null),code=useRef<HTMLInputElement>(null),body=useRef<HTMLDivElement>(null),safeArea=useRef<HTMLSpanElement>(null),visit=useRef<ScannerVisit>(newScannerVisit(0)),allowedRef=useRef(allowed),openRef=useRef(false),pendingRef=useRef(false),request=useRef<AbortController|null>(null),reminder=useRef<ReturnType<typeof setTimeout>|null>(null),motionTimer=useRef<ReturnType<typeof setTimeout>|null>(null),openingTimer=useRef<ReturnType<typeof setTimeout>|null>(null),focusFrame=useRef(0);
@@ -89,27 +90,29 @@ function Scanner({identityKey,leaving=false}:{identityKey:string;leaving?:boolea
  async function copy(){try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText('SLAB10');setCopyStatus('SLAB10 copied.');}catch{code.current?.focus();code.current?.select();setCopyStatus('Select and copy SLAB10 above.');}}
  async function send(message:string,history:ScannerMessage[],append:boolean){
   if(pendingRef.current||!message.trim())return;
-  pendingRef.current=true;setPending(true);setFailed(false);visit.current.failed=false;
+  pendingRef.current=true;setPending(true);setFailed(false);setCopyStatus('');visit.current.failed=false;
   if(append){const next=[...visit.current.messages,{id:crypto.randomUUID(),role:'user' as const,content:message}].slice(-24);visit.current.messages=next;setMessages(next);setInput('');}save();
   const controller=new AbortController();request.current=controller;const timeout=setTimeout(()=>controller.abort(),20000);
-  try{const response=await fetch('/api/pocket-scanner/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,history:scannerChatHistory(history)}),signal:controller.signal});const result=await response.json() as {reply?:unknown;message?:string};if(!response.ok||typeof result.reply!=='string'||!result.reply.trim()||result.reply.length>3000)throw Error();const next=[...visit.current.messages,{id:crypto.randomUUID(),role:'assistant' as const,content:result.reply}].slice(-24);visit.current.messages=next;setMessages(next);save();}
+  try{const response=await fetch('/api/pocket-scanner/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,history:scannerChatHistory(history),surface}),signal:controller.signal});const result=await response.json() as {reply?:unknown;message?:string;offerRelevant?:unknown};if(!response.ok||typeof result.reply!=='string'||!result.reply.trim()||result.reply.length>3000)throw Error();const next=[...visit.current.messages,{id:crypto.randomUUID(),role:'assistant' as const,content:result.reply,offerContext:result.offerRelevant===true}].slice(-24);visit.current.messages=next;setMessages(next);save();}
   catch{if(request.current===controller){setFailed(true);visit.current.failed=true;save();}}
   finally{clearTimeout(timeout);if(request.current===controller){request.current=null;pendingRef.current=false;setPending(false);}}
  }
  function submit(event:FormEvent){event.preventDefault();const message=input.trim();if(!message||message.length>600)return;void send(message,[...visit.current.messages],true);}
  function retry(){const last=visit.current.messages.findLastIndex(m=>m.role==='user');if(last<0)return;void send(visit.current.messages[last].content,visit.current.messages.slice(0,last),false);}
  if(!allowed||!ready)return null;
+ const contextualOfferIndex=scannerOfferMessageIndex(messages),eligibleOffer=offer.available&&offer.identityKey===identityKey&&!activeMembership;
+ const contextualOffer=<div className={styles.offer}><p className={styles.bubble}>Here’s an extra <strong>$10 off your first year.</strong></p><div className={styles.code}><input ref={code} aria-label="Membership offer code" readOnly value="SLAB10" onFocus={event=>event.currentTarget.select()}/><button type="button" onClick={()=>void copy()}>Copy</button></div><p className={styles.terms}>For first-time paid members.</p>{copyStatus&&<p className={styles.copyStatus} role="status" aria-live="polite">{copyStatus}</p>}<Link href="/join?offer=SLAB10" className={styles.action} onClick={()=>close(false)}>Use SLAB10<ArrowRight size={16} aria-hidden="true"/></Link></div>;
  return <div ref={dock} className={styles.dock} style={position} data-pocket-scanner>
   <span ref={safeArea} className={styles.safeArea} aria-hidden="true"/>
   <button ref={launcher} className={styles.launcher} data-beat={beat||undefined} type="button" hidden={open} onClick={show} aria-label="Open Slab Supply chat" aria-expanded={open} aria-controls={panelId}><span className={styles.token}><ScannerIcon/></span><span className={styles.dots} aria-hidden="true"><i/><i/><i/></span></button>
   {open&&<section id={panelId} className={styles.panel} role="dialog" aria-modal="false" aria-labelledby={headingId} data-opening={opening||undefined}>
    <header className={styles.header}><span className={styles.token}><ScannerIcon/>{opening&&<Sparkles className={styles.glint} size={15} aria-hidden="true"/>}</span><h2 id={headingId}>Slab Supply</h2><button ref={closeButton} className={styles.close} type="button" onClick={()=>close()} aria-label="Close Slab Supply chat"><X size={18}/></button></header>
    <div ref={body} className={styles.body}>
-    {offer.available&&offer.identityKey===identityKey&&!activeMembership?<div className={styles.offer}><p className={styles.bubble}>Here’s an extra <strong>$10 off your first year.</strong></p><div className={styles.code}><input ref={code} aria-label="Membership offer code" readOnly value="SLAB10" onFocus={event=>event.currentTarget.select()}/><button type="button" onClick={()=>void copy()}>Copy</button></div><p className={styles.terms}>For first-time paid members.</p>{copyStatus&&<p className={styles.copyStatus} role="status" aria-live="polite">{copyStatus}</p>}<Link href="/join?offer=SLAB10" className={styles.action} onClick={()=>close(false)}>Use SLAB10<ArrowRight size={16} aria-hidden="true"/></Link></div>:<p className={styles.bubble}>Ask about member deals, grail drops, or trade-ins.</p>}
-    <div className={styles.messages} role="log" aria-live="polite" aria-relevant="additions text" aria-label="Slab Supply conversation">{messages.map(message=><div key={message.id} className={message.role==='user'?styles.userMessage:styles.reply}><span className={styles.srOnly}>{message.role==='user'?'You':'Slab Supply'}: </span>{message.content}</div>)}{pending&&<p className={styles.pending}>Checking the details<span aria-hidden="true">…</span></p>}</div>
+    {messages.length===0&&<div className={styles.welcome}><p className={styles.bubble}>{conversation.welcome}</p><div className={styles.starters} role="group" aria-label="Conversation starters">{conversation.prompts.slice(0,2).map(prompt=><button type="button" key={prompt} disabled={pending} onClick={()=>void send(prompt,[...visit.current.messages],true)}>{prompt}</button>)}</div></div>}
+    <div className={styles.messages} role="log" aria-live="polite" aria-relevant="additions text" aria-label="Slab Supply conversation">{messages.map((message,index)=><Fragment key={message.id}><div className={message.role==='user'?styles.userMessage:styles.reply}><span className={styles.srOnly}>{message.role==='user'?'You':'Slab Supply'}: </span>{message.content}</div>{index===contextualOfferIndex&&eligibleOffer&&contextualOffer}</Fragment>)}{pending&&<p className={styles.pending}>Checking the details<span aria-hidden="true">…</span></p>}</div>
     {failed&&<div className={styles.failure} role="status"><p>We couldn’t get a reply. Please try again.</p><button type="button" onClick={retry} disabled={pending}>Retry reply<ArrowRight size={13} aria-hidden="true"/></button></div>}
    </div>
-   <form className={styles.composer} onSubmit={submit}><label className={styles.srOnly} htmlFor={`${panelId}-question`}>Ask about Slab Supply</label><input id={`${panelId}-question`} value={input} onChange={event=>setInput(event.target.value)} maxLength={600} placeholder="Ask about Slab Supply…" autoComplete="off" enterKeyHint="send"/><button type="submit" disabled={pending||!input.trim()} aria-label={pending?'Waiting for Slab Supply reply':'Send question'}>{pending?<span className={styles.sendPending} aria-hidden="true"/>:<ArrowUp size={17} aria-hidden="true"/>}</button></form>
+   <form className={styles.composer} onSubmit={submit}><label className={styles.srOnly} htmlFor={`${panelId}-question`}>Ask about Slab Supply</label><input id={`${panelId}-question`} value={input} onChange={event=>setInput(event.target.value)} maxLength={600} placeholder={conversation.placeholder} autoComplete="off" enterKeyHint="send"/><button type="submit" disabled={pending||!input.trim()} aria-label={pending?'Waiting for Slab Supply reply':'Send question'}>{pending?<span className={styles.sendPending} aria-hidden="true"/>:<ArrowUp size={17} aria-hidden="true"/>}</button></form>
   </section>}
  </div>;
 }
