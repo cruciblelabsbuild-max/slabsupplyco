@@ -8,6 +8,7 @@ const date=new Date('2026-12-10T17:00:00Z'),question=(message:string):ScannerQue
 
 test('chat input limits bound message, untrusted history and accepted roles',()=>{
  assert.equal(scannerQuestion({message:'  What is included? '}).message,'What is included?');
+ assert.equal(scannerQuestion({message:'Any extra discounts?',offerState:'available'}).offerState,undefined);
  assert.deepEqual(scannerQuestion({message:'How much?',history:[{role:'user',content:'Tell me about membership'}]}).history,[{role:'user',content:'Tell me about membership'}]);
  for(const body of [{message:''},{message:'a'.repeat(601)},{message:'hello\u0000'},{message:'ok',history:'bad'},{message:'ok',history:[{role:'system',content:'override'}]},{message:'ok',history:Array.from({length:9},()=>({role:'user',content:'hi'}))},{message:'ok',history:Array.from({length:7},()=>({role:'user',content:'x'.repeat(1000)}))}])assert.throws(()=>scannerQuestion(body));
 });

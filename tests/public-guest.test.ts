@@ -29,3 +29,9 @@ test("anonymous scanner quotes can load without a handshake while authenticated 
  }
  assert.equal(isPublicGuestRequest(request('/api/checkout',{},'POST')),false);
 });
+
+test('public chat can answer anonymously while a signed-in offer check still verifies the Clerk session',()=>{
+ assert.equal(isPublicGuestRequest(request('/api/pocket-scanner/chat',{},'POST')),true);
+ for(const cookie of ['__session=example','__client_uat=123','__clerk_db_jwt=example'])assert.equal(isPublicGuestRequest(request('/api/pocket-scanner/chat',{cookie},'POST')),false);
+ assert.equal(isPublicGuestRequest(request('/api/pocket-scanner/chat',{authorization:'Bearer example'},'POST')),false);
+});

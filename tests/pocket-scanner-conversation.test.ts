@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {scannerQuestion,scannerPolicyAnswers,scannerCardAnswers,directScannerAnswer,approvedScannerReply,scannerNextSteps,scannerChatFallback,type ScannerQuestion,type ScannerMessage} from '../lib/pocket-scanner-chat-core';
+import {scannerQuestion,scannerPolicyAnswers,scannerCardAnswers,directScannerAnswer,approvedScannerReply,scannerOfferReply,scannerNextSteps,scannerChatFallback,type ScannerQuestion,type ScannerMessage} from '../lib/pocket-scanner-chat-core';
 import {scannerConversation,scannerSurface} from '../lib/pocket-scanner-conversation';
 import {pocketScannerReply,pocketScannerResponse} from '../lib/pocket-scanner-chat';
 
@@ -12,7 +12,8 @@ const catalog=scannerCardAnswers([
  {slug:'mega-audino',name:'Mega Audino ex #235',set:'Destined Rivals',year:'2025',language:'English',grade:'CGC Pristine 10',retail:40,member:36},
 ]);
 const answers=[...policy,...catalog];
-const question=(message:string,history:ScannerMessage[]=[]):ScannerQuestion=>({message,history});
+// These conversation cases run after the server has verified an available offer.
+const question=(message:string,history:ScannerMessage[]=[]):ScannerQuestion=>({message,history,offerState:'available'});
 const text=(id:string)=>policy.find(answer=>answer.id===id)!.text;
 
 test('basic introductions and greetings have useful authored replies without a model dependency',async()=>{
@@ -20,10 +21,10 @@ test('basic introductions and greetings have useful authored replies without a m
  const unavailable:typeof fetch=async()=>{requests++;throw Error('provider unavailable');};
  for(const message of ['What is Slab Supply?','What’s Slab Supply Co.?','Tell me about Slab Supply','Hello, what is Slab Supply?']){
   const reply=await pocketScannerReply(question(message),answers,{OPENAI_API_KEY:'sk-test'},unavailable);
-  assert.ok(reply.startsWith(text('overview')),message);assert.match(reply,/graded Pokémon collectors/);assert.ok(reply.endsWith(scannerNextSteps.interest));assert.notEqual(reply,scannerChatFallback);
+  assert.equal(reply,text('overview'),message);assert.match(reply,/graded Pokémon collectors/);assert.notEqual(reply,scannerChatFallback);
  }
  const greeting=await pocketScannerReply(question('Hi!'),answers,{},unavailable);
- assert.ok(greeting.startsWith(text('greeting')));assert.ok(greeting.endsWith(scannerNextSteps.interest));
+ assert.equal(greeting,text('greeting'));
  const cost=await pocketScannerReply(question('Hi, how much is membership?'),answers,{},unavailable);
  assert.match(cost,/\$99/);assert.match(cost,/\$149\/year/);assert.equal(cost.includes(text('greeting')),false);
  assert.equal(requests,0);
@@ -115,7 +116,7 @@ test('broad catalog browsing can show an eligible current example without substi
 test('public pages choose distinct conversation starters without an upfront offer',()=>{
  const home=scannerConversation(scannerSurface('/')),membership=scannerConversation(scannerSurface('/membership'));
  assert.notEqual(home.welcome,membership.welcome);assert.notDeepEqual(home.prompts,membership.prompts);
- assert.match(home.welcome,/Welcome to Slab Supply/);assert.match(membership.welcome,/value|fit|savings|perks/);
+ assert.match(home.welcome,/welcome to Slab Supply/i);assert.match(membership.welcome,/value|fit|savings|perks/);
  for(const surface of ['home','membership','shop','product'] as const){const configuration=scannerConversation(surface);assert.equal(configuration.prompts.length,2);assert.doesNotMatch(JSON.stringify(configuration),/SLAB10|Use SLAB10|\$10 off/);}
  assert.equal(scannerSurface('/shop'),'shop');assert.equal(scannerSurface('/shop/rockets-zapdos'),'product');
  assert.equal(scannerQuestion({message:'Hi',surface:'membership'}).surface,'membership');assert.throws(()=>scannerQuestion({message:'Hi',surface:'https://untrusted.example'}));
@@ -136,14 +137,14 @@ test('contextual offer reveal follows cost, value, or joining engagement and nev
  assert.equal((await pocketScannerResponse(question('Do you have a coupon?',declined),answers,{})).offerRelevant,true);
 });
 
-test('membership-page benefit conversations focus on collecting value instead of repeating the homepage prompt',async()=>{
+test('routine benefit answers stand alone and value questions ask how the visitor collects',async()=>{
  const home=await pocketScannerResponse({...question('What is included?'),surface:'home'},answers,{});
  const membership=await pocketScannerResponse({...question('What is included?'),surface:'membership'},answers,{});
- assert.ok(home.reply.endsWith(scannerNextSteps.interest));assert.ok(membership.reply.endsWith(scannerNextSteps.collecting));
+ assert.equal(home.reply,text('benefits'));assert.equal(membership.reply,text('benefits'));
  assert.equal(home.offerRelevant,false);assert.equal(membership.offerRelevant,false);
- const greeting=await pocketScannerResponse({...question('Hi!'),surface:'membership'},answers,{});assert.ok(greeting.reply.endsWith(scannerNextSteps.collecting));assert.equal(greeting.offerRelevant,false);
+ const greeting=await pocketScannerResponse({...question('Hi!'),surface:'membership'},answers,{});assert.equal(greeting.reply,text('greeting'));assert.equal(greeting.offerRelevant,false);
  const followup=await pocketScannerResponse({...question('Is it worth it?',[{role:'user',content:'What is included?'},{role:'assistant',content:membership.reply}]),surface:'membership'},answers,{});
- assert.ok(followup.reply.startsWith(text('value')));assert.equal(followup.reply.endsWith(scannerNextSteps.collecting),false);assert.equal(followup.offerRelevant,true);
+ assert.ok(followup.reply.startsWith(text('value')));assert.ok(followup.reply.endsWith(scannerNextSteps.collecting));assert.equal(followup.offerRelevant,true);
 });
 
 test('unrelated questions and injected provider offer flags cannot reveal campaign UI',async()=>{
@@ -190,10 +191,49 @@ test('membership value dialogue advances after a buying, trading, or both answer
 });
 
 test('other member perks remain a fourth interest and their own conversation path without an automatic offer',async()=>{
- assert.match(scannerNextSteps.interest,/card deals, grail drops, trade-ins, or other member perks/);
+ assert.match(scannerNextSteps.interest,/member deals, grail drops, trade-ins, or other member perks/);
  for(const message of ['What other member perks are included?','Other perks','Perks']){
   const response=await pocketScannerResponse({...question(message),surface:'home'},answers,{});
   assert.ok(response.reply.startsWith(text('other_perks')),message);assert.match(response.reply,/Collect-A-Con/);assert.match(response.reply,/subject to availability/);assert.equal(response.offerRelevant,false);assert.doesNotMatch(response.reply,/guaranteed|SLAB10/);
  }
  assert.match(scannerConversation('membership').welcome,/monthly grail drops.*other member perks/);
+});
+
+
+test('discount questions use only the trusted offer state and never repeat procedural scaffolding',async()=>{
+ for(const message of ['Any extra discounts?','Do you have a coupon?','How do I use SLAB10?']){
+  const response=await pocketScannerResponse(question(message),answers,{});
+  assert.equal(response.reply,scannerOfferReply('available'));
+  assert.equal(response.offerRelevant,true);
+  assert.ok(response.reply.split(/\s+/).length<=25);
+  assert.doesNotMatch(response.reply,/join flow|eligibility|chat can|terms|screen|\n\n/i);
+ }
+ for(const offerState of ['unavailable','unknown',undefined] as const){
+  const response=await pocketScannerResponse({...question('Any extra discounts?'),offerState},answers,{});
+  assert.equal(response.reply,scannerOfferReply(offerState));
+  assert.equal(response.offerRelevant,false);
+  assert.doesNotMatch(response.reply,/\$10|code (?:is|below)|SLAB10/);
+  assert.equal((await pocketScannerResponse({...question('What does membership cost?'),offerState},answers,{})).offerRelevant,false);
+ }
+ const q=question('Any extra discounts?');
+ assert.equal(approvedScannerReply(['offers','membership'],answers,{question:q,nextStep:'join'}),scannerOfferReply('available'));
+});
+
+test('ordinary fact answers are concise and do not automatically add funnel questions',()=>{
+ for(const id of ['overview','founders','membership','benefits','grails','other_perks','tickets','images','signup','renewal']){
+  const reply=approvedScannerReply([id],answers,{question:question('Tell me more'),nextStep:'join'});
+  assert.equal(reply,text(id),id);
+  assert.ok(reply.split(/\s+/).length<=55,id);
+  assert.doesNotMatch(reply,/join flow|eligibility checks|chat can explain|offer button|application checks/i,id);
+ }
+ const card=approvedScannerReply(['card_0'],answers,{question:question('Rocket’s Zapdos PSA 9'),nextStep:'compare'});
+ assert.equal(card,catalog[0].text);
+});
+
+
+test('all approved policy answers and page welcomes remain short',()=>{
+ for(const answer of policy)assert.ok(answer.text.split(/\s+/).length<=40,`${answer.id} should stay at or below 40 words`);
+ for(const surface of ['home','membership','shop','product'] as const){
+  assert.ok(scannerConversation(surface).welcome.split(/\s+/).length<=30,surface);
+ }
 });

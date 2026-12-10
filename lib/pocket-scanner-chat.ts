@@ -8,7 +8,7 @@ import {inventoryDb} from './inventory-db';
 import {grailCycle} from './grail-cycle';
 import {nextMonthlyGrailRelease} from './grail-release';
 import {scannerChatSchema} from '../db/scanner/schema';
-import {scannerPolicyAnswers,scannerCardAnswers,directScannerSelection,approvedScannerReply,scannerOfferRelevant,scannerChatFallback,scannerChatInstructions,scannerNextSteps,type ScannerQuestion,type ScannerAnswer} from './pocket-scanner-chat-core';
+import {scannerPolicyAnswers,scannerCardAnswers,directScannerSelection,approvedScannerReply,scannerOfferRelevant,scannerChatFallback,scannerChatInstructions,scannerNextSteps,type ScannerQuestion,type ScannerAnswer,type ScannerOfferState} from './pocket-scanner-chat-core';
 let ratesReady:Promise<void>|undefined;
 export function ensureScannerChatLimits(){return ratesReady||=(async()=>{const db=inventoryDb();await db.transaction([db`SELECT pg_advisory_xact_lock(hashtextextended('ssc-scanner-chat-schema',0))`,...scannerChatSchema.map(sql=>db.query(sql))]);})().catch(error=>{ratesReady=undefined;throw error;});}
 /** The raw address and chat text are never persisted in the limiter. */
@@ -41,9 +41,18 @@ export async function scannerKnowledge(now=new Date()):Promise<ScannerAnswer[]>{
   return answers;
  }catch{return policy;}
 }
-export async function pocketScannerResponse(question:ScannerQuestion,answers:ScannerAnswer[],env:Record<string,string|undefined>=process.env,send:typeof fetch=fetch){
+export async function pocketScannerResponse(question:ScannerQuestion,answers:ScannerAnswer[],env:Record<string,string|undefined>=process.env,send:typeof fetch=fetch,resolveOfferState?:()=>Promise<ScannerOfferState>){
  const fallback={reply:scannerChatFallback,offerRelevant:false};
- const compose=(ids:unknown,nextStep?:unknown)=>{const reply=approvedScannerReply(ids,answers,{question,nextStep});return {reply,offerRelevant:scannerOfferRelevant(ids,reply,question,answers)};};
+ const compose=async(ids:unknown,nextStep?:unknown)=>{
+  let context=question;
+  if(Array.isArray(ids)&&ids.some(id=>['offers','membership','signup'].includes(id)||['value','buying_value','trading_value','mixed_value'].includes(id)&&question.history.some(row=>row.role==='user'))&&!context.offerState){
+   let offerState:ScannerOfferState='unknown';
+   try{if(resolveOfferState)offerState=await resolveOfferState();}catch{/* An unavailable eligibility check never becomes a promised discount. */}
+   context={...question,offerState};
+  }
+  const reply=approvedScannerReply(ids,answers,{question:context,nextStep});
+  return {reply,offerRelevant:scannerOfferRelevant(ids,reply,context,answers)};
+ };
  const direct=directScannerSelection(question,answers);if(direct)return compose(direct);
  const key=env.OPENAI_API_KEY;if(!key?.startsWith('sk-'))return fallback;
  try{
