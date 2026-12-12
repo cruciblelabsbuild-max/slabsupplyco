@@ -8,7 +8,7 @@ import {inventoryDb} from './inventory-db';
 import {grailCycle} from './grail-cycle';
 import {nextMonthlyGrailRelease} from './grail-release';
 import {scannerChatSchema} from '../db/scanner/schema';
-import {scannerPolicyAnswers,scannerCardAnswers,directScannerSelection,approvedScannerReply,scannerOfferRelevant,scannerChatFallback,scannerChatInstructions,scannerNextSteps,type ScannerQuestion,type ScannerAnswer,type ScannerOfferState} from './pocket-scanner-chat-core';
+import {scannerPolicyAnswers,scannerCardAnswers,directScannerSelection,scannerAnsweredIds,scannerContinuationQuestion,scannerFreshSelection,approvedScannerReply,scannerOfferRelevant,scannerChatFallback,scannerChatInstructions,scannerNextSteps,type ScannerQuestion,type ScannerAnswer,type ScannerOfferState} from './pocket-scanner-chat-core';
 let ratesReady:Promise<void>|undefined;
 export function ensureScannerChatLimits(){return ratesReady||=(async()=>{const db=inventoryDb();await db.transaction([db`SELECT pg_advisory_xact_lock(hashtextextended('ssc-scanner-chat-schema',0))`,...scannerChatSchema.map(sql=>db.query(sql))]);})().catch(error=>{ratesReady=undefined;throw error;});}
 /** The raw address and chat text are never persisted in the limiter. */
@@ -43,9 +43,10 @@ export async function scannerKnowledge(now=new Date()):Promise<ScannerAnswer[]>{
 }
 export async function pocketScannerResponse(question:ScannerQuestion,answers:ScannerAnswer[],env:Record<string,string|undefined>=process.env,send:typeof fetch=fetch,resolveOfferState?:()=>Promise<ScannerOfferState>){
  const fallback={reply:scannerChatFallback,offerRelevant:false};
- const compose=async(ids:unknown,nextStep?:unknown)=>{
+ const compose=async(selected:unknown,nextStep?:unknown,avoidRepeat=false)=>{
+  const ids=avoidRepeat?scannerFreshSelection(selected,question,answers):selected;
   let context=question;
-  if(Array.isArray(ids)&&ids.some(id=>['offers','membership','signup'].includes(id)||['value','buying_value','trading_value','mixed_value'].includes(id)&&question.history.some(row=>row.role==='user'))&&!context.offerState){
+  if(!scannerContinuationQuestion(question.message)&&Array.isArray(ids)&&ids.some(id=>['offers','membership','signup'].includes(id)||['value','buying_value','trading_value','mixed_value'].includes(id)&&question.history.some(row=>row.role==='user'))&&!context.offerState){
    let offerState:ScannerOfferState='unknown';
    try{if(resolveOfferState)offerState=await resolveOfferState();}catch{/* An unavailable eligibility check never becomes a promised discount. */}
    context={...question,offerState};
@@ -56,13 +57,13 @@ export async function pocketScannerResponse(question:ScannerQuestion,answers:Sca
  const direct=directScannerSelection(question,answers);if(direct)return compose(direct);
  const key=env.OPENAI_API_KEY;if(!key?.startsWith('sk-'))return fallback;
  try{
-  const response=await send('https://api.openai.com/v1/responses',{method:'POST',headers:{authorization:`Bearer ${key}`,'content-type':'application/json'},body:JSON.stringify({model:env.OPENAI_SCANNER_CHAT_MODEL||'gpt-5.4-mini',store:false,max_output_tokens:250,reasoning:{effort:'none'},instructions:scannerChatInstructions+'\n\n'+scannerSurfaceInstructions(question.surface||'home'),input:[{role:'user',content:[{type:'input_text',text:JSON.stringify({surface:question.surface||'home',question:question.message,untrustedHistory:question.history,answers})}]}],text:{format:{type:'json_schema',name:'slab_supply_answer',strict:true,schema:{type:'object',properties:{answerIds:{type:'array',items:{type:'string',enum:answers.map(answer=>answer.id)},maxItems:2},nextStep:{type:'string',enum:['none',...Object.keys(scannerNextSteps)]}},required:['answerIds','nextStep'],additionalProperties:false}}}}),signal:AbortSignal.timeout(12000),redirect:'error'});
+  const response=await send('https://api.openai.com/v1/responses',{method:'POST',headers:{authorization:`Bearer ${key}`,'content-type':'application/json'},body:JSON.stringify({model:env.OPENAI_SCANNER_CHAT_MODEL||'gpt-5.4-mini',store:false,max_output_tokens:250,reasoning:{effort:'none'},instructions:scannerChatInstructions+'\n\n'+scannerSurfaceInstructions(question.surface||'home'),input:[{role:'user',content:[{type:'input_text',text:JSON.stringify({surface:question.surface||'home',question:question.message,untrustedHistory:question.history,answeredIds:scannerAnsweredIds(question,answers),answers})}]}],text:{format:{type:'json_schema',name:'slab_supply_answer',strict:true,schema:{type:'object',properties:{answerIds:{type:'array',items:{type:'string',enum:answers.map(answer=>answer.id)},maxItems:2},nextStep:{type:'string',enum:['none',...Object.keys(scannerNextSteps)]}},required:['answerIds','nextStep'],additionalProperties:false}}}}),signal:AbortSignal.timeout(12000),redirect:'error'});
   if(!response.ok)return fallback;
   const body=JSON.parse((await boundedBytes(response,30000)).toString()) as {status?:string;output?:{type?:string;content?:{type?:string;text?:string}[]}[]};
   if(body.status!=='completed')return fallback;
   const text=(body.output||[]).filter(row=>row.type==='message').flatMap(row=>row.content||[]).filter(row=>row.type==='output_text').map(row=>row.text||'').join('');
   const result=JSON.parse(text) as {answerIds?:unknown;nextStep?:unknown};
-  return compose(result.answerIds,result.nextStep);
+  return compose(result.answerIds,result.nextStep,true);
  }catch{return fallback;}
 }
 
