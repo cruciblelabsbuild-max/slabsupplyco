@@ -1,3 +1,4 @@
+import {scannerPricingExplanationQuestion} from './pocket-scanner-intents';
 import {scannerSurfaceInstructions} from './pocket-scanner-conversation';
 import {createHmac} from 'node:crypto';
 import {boundedBytes} from './bounded-request';
@@ -46,7 +47,7 @@ export async function pocketScannerResponse(question:ScannerQuestion,answers:Sca
  const compose=async(selected:unknown,nextStep?:unknown,avoidRepeat=false)=>{
   const ids=avoidRepeat?scannerFreshSelection(selected,question,answers):selected;
   let context=question;
-  if(!scannerContinuationQuestion(question.message)&&Array.isArray(ids)&&ids.some(id=>['offers','membership','signup'].includes(id)||['value','buying_value','trading_value','mixed_value'].includes(id)&&question.history.some(row=>row.role==='user'))&&!context.offerState){
+  if(!scannerPricingExplanationQuestion(question.message)&&!scannerContinuationQuestion(question.message)&&Array.isArray(ids)&&ids.some(id=>['offers','membership','signup'].includes(id)||['value','buying_value','trading_value','mixed_value'].includes(id)&&question.history.some(row=>row.role==='user'))&&!context.offerState){
    let offerState:ScannerOfferState='unknown';
    try{if(resolveOfferState)offerState=await resolveOfferState();}catch{/* An unavailable eligibility check never becomes a promised discount. */}
    context={...question,offerState};

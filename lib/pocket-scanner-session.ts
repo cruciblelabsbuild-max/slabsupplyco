@@ -1,3 +1,4 @@
+import {scannerPricingExplanationQuestion} from './pocket-scanner-intents';
 export const scannerVisitMs=30*60*1000;
 export const scannerReminderMs=7400;
 export type ScannerMessage={id:string;role:'user'|'assistant';content:string;offerContext?:boolean};
@@ -30,4 +31,9 @@ export function scannerPathAllowed(path:string){return path==='/'||path==='/memb
 export function scannerChatHistory(messages:ScannerMessage[]){return messages.slice(-8).map(({role,content})=>({role,content:content.slice(0,600)}));}
 
 /** Display one offer beside the newest assistant reply that introduced it, never from a visitor message. */
-export function scannerOfferMessageIndex(messages:ScannerMessage[]){return messages.findLastIndex(message=>message.role==='assistant'&&message.offerContext===true);}
+export function scannerOfferMessageIndex(messages:ScannerMessage[]){return messages.findLastIndex((message,index)=>{
+ if(message.role!=='assistant'||message.offerContext!==true)return false;
+ const precedingQuestion=messages.slice(0,index).findLast(row=>row.role==='user');
+ // Earlier versions could mistake this starter for an annual-fee question. Do not restore that coupon.
+ return !precedingQuestion||!scannerPricingExplanationQuestion(precedingQuestion.content);
+});}
