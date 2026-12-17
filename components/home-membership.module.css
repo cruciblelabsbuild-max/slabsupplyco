@@ -15,3 +15,5 @@
 
 .heroLayout.heroLayout.heroLayout { row-gap:20px; }
 .heroCaption.heroCaption { grid-column:1/-1;margin:0; }
+
+@media(max-width:560px){.ratePrice.ratePrice strong{font-size:clamp(52px,15vw,68px)}.ratePrice.ratePrice span{font-size:12px;transform:translateY(5px)}}

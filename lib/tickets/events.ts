@@ -10,7 +10,7 @@ export function ticketDueOn(now=new Date()){
 export function availableTicketEvents(now=new Date()){const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);return ticketEvents.filter(e=>e.date>=day);}
 export function ticketPeriod(membership:{state:string;periodStart?:number|null;periodEnd?:number|null;subscriptionId?:string},now=Date.now()){
  const {periodStart:start,periodEnd:end,subscriptionId}=membership;
- if(membership.state!=='active-test'||!subscriptionId||!start||!end||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>=end||now<start*1000||now>=end*1000)throw new TicketError('An active annual membership is required to request a ticket.');
+ if(membership.state!=='active-test'||!subscriptionId||!start||!end||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>=end||now<start*1000||now>=end*1000)throw new TicketError('An active membership is required to request a ticket.');
  return {start,end,subscriptionId};
 }
 export const maxTicketBytes=3*1024*1024;

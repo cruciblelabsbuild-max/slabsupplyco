@@ -5,8 +5,8 @@ import {bagCheckoutParams} from '../lib/bag-checkout';
 import {referralOfferMetadata} from '../lib/referral-offer';
 mock.timers.enable({apis:['Date'],now:Date.parse('2026-11-29T12:00:00Z')});
 test('membership checkout separates founding and code savings while preserving the regular rate',()=>{
- assert.deepEqual(membershipQuote(),{regularCents:14900,foundingDiscountCents:5000,codeDiscountCents:0,membershipCents:9900});
- assert.deepEqual(membershipQuote(1000),{regularCents:14900,foundingDiscountCents:5000,codeDiscountCents:1000,membershipCents:8900});
+ assert.equal(membershipQuote().regularCents,14900);assert.equal(membershipQuote().foundingDiscountCents,5000);assert.equal(membershipQuote().membershipCents,9900);assert.equal(membershipQuote().plan,'annual');
+ assert.equal(membershipQuote(1000).codeDiscountCents,1000);assert.equal(membershipQuote(1000).membershipCents,8900);
  assert.equal(membershipQuote(9850).membershipCents,50);
  for(const amount of [-1,0.5,9900,Infinity,NaN])assert.throws(()=>membershipQuote(amount));
  assert.equal(referralCouponLabel(5000,1000),'First-year offer $50 + Code $10');

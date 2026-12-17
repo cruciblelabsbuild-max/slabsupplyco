@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useId,useRef,useState,type CSSProperties,type KeyboardEvent} from 'react';
 import Link from 'next/link';
+import type {MembershipPlan} from '../lib/membership-plan';
 import {ArrowLeft,ArrowRight,Tickets} from 'lucide-react';
 import GradedCardImage from './club/GradedCardImage';
 import {useBag} from './club/BagProvider';
@@ -17,7 +18,7 @@ function CardExample({card,savings}:{card:LaunchCard;savings:number}){
  const [name,...details]=card.name.split(' · ');
  return <div className={styles.example}><div className={styles.art}><div className={styles.slab}><GradedCardImage image={card.image} name={card.name} grade={card.grade} grader={card.grader}/></div></div><div className={styles.cardCopy}><h3>{name}</h3><p>{[...details,card.grade,card.slug==='launch-starters'?'Sequential':null].filter(Boolean).join(' · ')}</p><p className={styles.retail}>Est. retail {price(card.retail)}</p></div><dl className={styles.prices}><div><dt>Member price</dt><dd>{price(card.member)}</dd></div><div><dt>Est. savings</dt><dd>{money(savings)}</dd></div></dl></div>;
 }
-export default function MembershipBenefitBoxes({examples,homepage=false}:{examples:MembershipExamples;homepage?:boolean}){
+export default function MembershipBenefitBoxes({examples,homepage=false,plan='annual'}:{examples:MembershipExamples;homepage?:boolean;plan?:MembershipPlan}){
  const bag=useBag(),[trade,setTrade]=useState(300),[selectedSlug,setSelectedSlug]=useState<string|null>(null),[clock,setClock]=useState(examples.now),carousel=useRef<HTMLDivElement>(null),id=useId();
  useEffect(()=>{const timer=setInterval(()=>setClock(new Date().toISOString()),30000);return()=>clearInterval(timer);},[]);
  const stock=bag.stockReady?bag.stock:examples.initialStock;
@@ -38,7 +39,7 @@ export default function MembershipBenefitBoxes({examples,homepage=false}:{exampl
    <section className={styles.box} aria-label='Up to 100% Trade in Credit'><header><h2>Up to 100% Trade in Credit</h2></header><div className={styles.trade}><div className={styles.range}><div><label htmlFor={id}>Trade value</label><output htmlFor={id}>{money(trade)}</output></div><input id={id} type='range' min='0' max='1000' step='5' value={trade} aria-valuetext={money(trade)} style={{'--range-progress':`${trade/10}%`} as CSSProperties} onChange={event=>setTrade(Number(event.target.value))}/></div><div className={styles.credit}><span>Added store credit</span><strong>+{money(value.additionalCredit)}</strong></div></div><p className={styles.tradeNote}>Based on fair market value of eligible trades.</p></section>
    <section className={styles.box} aria-label='Other Perks'><header><h2>Other Perks</h2></header><div className={styles.perk}><span className={styles.ticket}><Tickets size={20} strokeWidth={1.75} aria-hidden="true"/></span><p>Annual Collect-A-Con ticket</p><strong>{money(value.ticketValue)}</strong></div></section>
   </div>
-  <div className={styles.total}><h2>{homepage?'Estimated annual membership value':'Estimated membership value'}</h2><strong aria-live='polite' aria-atomic='true'>{money(value.total)}</strong>{!homepage&&<Link href='/join' className={styles.secondaryJoin}>Become a member <ArrowRight size={16}/></Link>}</div>
+  <div className={styles.total}><h2>{homepage?'Estimated annual membership value':'Estimated membership value'}</h2><strong aria-live='polite' aria-atomic='true'>{money(value.total)}</strong>{!homepage&&<Link href={`/join?plan=${plan}`} className={styles.secondaryJoin}>Become a member <ArrowRight size={16}/></Link>}</div>
   <p className={styles.disclosure}>Cards are sold separately and ship in their original certified holders. Estimated membership value includes potential card savings, the annual Collect-A-Con ticket, and additional trade-in credit compared with an illustrative 80% trade-in offer. Actual savings and trade-in offers may vary.</p>
  </div>;
 }

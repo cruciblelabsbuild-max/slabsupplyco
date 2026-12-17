@@ -44,7 +44,7 @@ test('membership cost, renewal, and card inclusions stay explicit and use the cu
  assert.match(intro,/\$99/);assert.match(intro,/December 31, 2026/);assert.match(intro,/\$149\/year/);assert.match(intro,/card purchases are separate/i);
  const expired=scannerPolicyAnswers(new Date('2027-01-01T05:00:00Z'));
  const ordinary=directScannerAnswer(question('How much is membership?'),expired)!;
- assert.match(ordinary,/\$149\/year/);assert.doesNotMatch(ordinary,/\$99|\$89|December 31/);
+ assert.match(ordinary,/\$149\.99\/year/);assert.doesNotMatch(ordinary,/\$99|\$89|December 31/);
  assert.ok(directScannerAnswer(question('What happens at renewal?'),policy)!.startsWith(text('renewal')));
  const inclusion=directScannerAnswer(question('Does $99 include the Charizard card?'),answers)!;
  assert.ok(inclusion.startsWith(text('card_inclusion')));assert.match(inclusion,/separate purchases/);assert.match(inclusion,/doesn’t include a card/);

@@ -1,3 +1,4 @@
+import {isMembershipMetadata} from '../../../../lib/membership-plan';
 import {NextResponse} from "next/server";
 import {checkoutOrigin} from "../../../../lib/billing-config";
 import {getMember} from "../../../../lib/member-session";
@@ -10,6 +11,6 @@ export async function POST(request:Request){
   const body=await request.json() as {id?:string};if(!/^[a-f0-9-]{36}$/.test(body.id||""))return NextResponse.json({message:"Checkout not found."},{status:404});
   const status=await cancelReservation(body.id!,member.id);
   const checkout=status==='paid'?await reservationById(body.id!):null;
-  return NextResponse.json({status,...(checkout&&checkout.user_id===member.id?{destination:checkoutPaidPath(checkout.payload.metadata?.membership==='founding-annual',checkout.session_id)}:{})});
+  return NextResponse.json({status,...(checkout&&checkout.user_id===member.id?{destination:checkoutPaidPath(isMembershipMetadata(checkout.payload.metadata as Record<string,string>|undefined),checkout.session_id)}:{})});
  }catch(error){return NextResponse.json({message:error instanceof Error?error.message:"Checkout could not be canceled."},{status:409});}
 }

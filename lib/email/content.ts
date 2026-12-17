@@ -1,3 +1,5 @@
+import {isMembershipMetadata,membershipMetadataPlan} from '../membership-plan';
+import {verifiedMembershipItem} from '../membership-subscription-core';
 import {availableFeaturedDeal} from './marketing';
 import {memberReferral} from '../referrals';
 import {campaignOccurrence} from './cadence';
@@ -119,7 +121,7 @@ export async function buildEmailContent(type:EmailType,userId:string,source:Reco
   const charge=await orderCharge(stripe,session);if(!charge?.paid||(type!=='order_refunded'&&charge.amount_refunded))skip('Order charge not paid or refunded.');
   const inventory=type==='order_refunded'?await deps.db()`SELECT id,status FROM ssc_checkouts WHERE session_id=${session.id} AND user_id=${userId} AND status IN ('paid','conflict','refunded')`:await deps.db()`SELECT c.id FROM ssc_checkouts c WHERE session_id=${session.id} AND user_id=${userId} AND status='paid' AND NOT EXISTS(SELECT 1 FROM unnest(c.slugs) AS required(slug) WHERE NOT EXISTS(SELECT 1 FROM ssc_inventory i WHERE i.slug=required.slug AND i.status='sold' AND i.sold_session=c.session_id))`;
   if(!inventory.length)skip('Paid inventory not committed.');
-  data.reference=order!.id.slice(-12).toUpperCase();data.cards=order!.items.map(c=>({name:c.name,grade:c.grade,image:c.image,paidCents:c.cardCents}));data.totalCents=order!.totalCents;data.membershipCents=order!.membershipCents;
+  data.reference=order!.id.slice(-12).toUpperCase();data.cards=order!.items.map(c=>({name:c.name,grade:c.grade,image:c.image,paidCents:c.cardCents}));data.totalCents=order!.totalCents;data.membershipCents=order!.membershipCents;data.membershipPlan=membershipMetadataPlan(session.metadata)||undefined;
   // The verified payment snapshot preserves the actual credit tender separately from cash.
   data.creditUsedCents=order!.creditUsedCents||0;const s=order!.shipping;data.shipping=s?[s.name,s.address?.line1,s.address?.line2,s.address?.city,s.address?.state,s.address?.postal_code].filter(Boolean).join(', '):undefined;data.ctaUrl=`${origin}/account/orders?session_id=${session.id}`;
   if(type==='order_refunded'){
@@ -158,7 +160,8 @@ export async function buildEmailContent(type:EmailType,userId:string,source:Reco
   }else{subscription=await stripe.subscriptions.retrieve(source.subscriptionId);const invoices=await stripe.invoices.list({subscription:subscription.id,status:'paid',limit:100});if(!invoices.data.some(i=>i.amount_paid>0))skip('No paid membership to cancel.');}
   if(!matchesStripeMode(subscription))skip('Membership mode mismatch.');
   if(type==='membership_ended'&&subscription.status!=='canceled')skip('Membership has not ended.');
-  if(subscription.metadata.clerk_user_id!==userId||subscription.metadata.membership!=='founding-annual')skip('Membership ownership mismatch.');
+  if(subscription.metadata.clerk_user_id!==userId||!isMembershipMetadata(subscription.metadata))skip('Membership ownership mismatch.');
+  const verified=verifiedMembershipItem(subscription);if(!verified)skip('Membership price is not recognized.');data.membershipPlan=verified.plan;data.recurringCents=verified.recurringCents;
   const period=membershipPeriod(subscription);if(type==='membership_cancelled'&&!subscription.cancel_at&&!subscription.cancel_at_period_end&&subscription.status!=='canceled')skip('Cancellation reversed.');
   const end=type==='membership_cancelled'&&subscription.status==='canceled'?subscription.ended_at:period.activeUntil;if(end&&end*1000>Date.now())data.endDate=date(end);if(['membership_confirmed','admin_member_joined','membership_renewed'].includes(type)&&period.activeUntil)data.endDate=date(period.activeUntil);data.ctaUrl=origin+'/account/profile#membership';
   if(type==='membership_confirmed')data.ctaUrl=origin+'/shop';

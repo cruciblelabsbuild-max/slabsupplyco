@@ -1,12 +1,14 @@
-import {stripeMode,stripeSecret,stripePriceId} from "./stripe-mode";
-import { annualMembership } from "./membership-plan";
+import {stripeMode,stripeSecret,stripePlanPriceId,stripePlanProductId} from "./stripe-mode";
+import { annualMembership,membershipPlanQuote,type MembershipPlan } from "./membership-plan";
 export type BillingMode = "test" | "live";
 // Live billing requires separate credentials, database and explicit activation.
-export function billingConfig(env: Record<string, string | undefined> = process.env) {
+export function billingConfig(env: Record<string, string | undefined> = process.env,plan:MembershipPlan='annual') {
   const mode=stripeMode(env);let configured=false;try{stripeSecret(env);configured=true;}catch{}
   const portalUrl=safePortalUrl(mode==='live'?env.STRIPE_LIVE_CUSTOMER_PORTAL_URL:env.STRIPE_CUSTOMER_PORTAL_URL,mode);
-  const ready=configured&&Boolean(stripePriceId(env))&&Boolean(portalUrl||(mode==='live'&&env.STRIPE_LIVE_PORTAL_CONFIGURATION_ID))&&(mode==='test'||Boolean(env.INVENTORY_LIVE_DATABASE_URL&&env.STRIPE_LIVE_WEBHOOK_SECRET&&env.STRIPE_LIVE_ACTIVATION_APPROVED==='true'));
-  return {mode,ready,priceId:stripePriceId(env),portalUrl};
+  const paymentReady=configured&&(mode==='test'||Boolean(env.INVENTORY_LIVE_DATABASE_URL&&env.STRIPE_LIVE_WEBHOOK_SECRET&&env.STRIPE_LIVE_ACTIVATION_APPROVED==='true'));
+  const priceId=stripePlanPriceId(plan,env);
+  const ready=paymentReady&&env.STRIPE_MEMBERSHIP_ENROLLMENT_ENABLED!=='false'&&Boolean(priceId)&&Boolean(portalUrl||(mode==='live'&&env.STRIPE_LIVE_PORTAL_CONFIGURATION_ID));
+  return {mode,ready,paymentReady,priceId,portalUrl,plan};
 }
 export function safePortalUrl(value: string | undefined,mode:BillingMode="test") {
   try {
@@ -28,4 +30,9 @@ export function validAnnualPrice(price: { active: boolean; currency: string; uni
 export function checkoutOrigin(value: string | null, env: Record<string, string | undefined> = process.env) {
   const allowed = new Set([siteOrigin(env), "https://www.slabsupply.co", "https://slabsupply.co", "https://slabsupplyco.vercel.app"]);
   return value && allowed.has(value) ? value : null;
+}
+
+export function validMembershipPrice(price:{id:string;active:boolean;livemode?:boolean;currency:string;unit_amount:number|null;type:string;product:string|{id:string;active?:boolean;deleted?:unknown};recurring:{interval:string;interval_count:number;usage_type?:string}|null},plan:MembershipPlan,env:Record<string,string|undefined>=process.env,now=Date.now()){
+ const quote=membershipPlanQuote(plan,now),product=typeof price.product==='string'?price.product:price.product.id;
+ return price.id===stripePlanPriceId(plan,env,now)&&price.active&&price.livemode===(stripeMode(env)==='live')&&price.currency===quote.currency&&price.unit_amount===quote.recurringCents&&price.type==='recurring'&&price.recurring?.interval===quote.interval&&price.recurring.interval_count===1&&price.recurring.usage_type==='licensed'&&!!stripePlanProductId(plan,env)&&product===stripePlanProductId(plan,env)&&(typeof price.product==='string'||price.product.active!==false&&!price.product.deleted);
 }

@@ -6,7 +6,7 @@ import {membershipCampaignSchema} from '../db/membership-campaign/schema';
 import {membershipForUser} from './member-subscription';
 import {getStripe} from './stripe';
 import {matchesStripeMode,stripeCustomerField,stripeMode} from './stripe-mode';
-import {scannerMembershipOffer,scannerMembershipOfferActive} from './membership-plan';
+import {scannerMembershipOffer,scannerMembershipOfferActive,isMembershipMetadata} from './membership-plan';
 import {paidMembershipCents} from './membership-offer';
 import {campaignOfferMetadata,MembershipOfferError,scannerMembershipQuote,priorPaidMembershipInvoice} from './membership-campaign-core';
 let ready:Promise<void>|undefined;
@@ -19,7 +19,7 @@ export async function assertFirstPaidMembership(userId:string,stripe=getStripe()
  if(membership.state==='active-test')throw new MembershipOfferError('SLAB10 is for first-time paid members. This account already has a membership.');
  if(membership.state==='unavailable')throw Error('Membership offer eligibility could not be verified.');
  await ensureMembershipCampaign();const db=inventoryDb();
- const paid=await db`SELECT 1 WHERE EXISTS(SELECT 1 FROM ssc_membership_campaign_redemptions WHERE user_id=${userId}) OR EXISTS(SELECT 1 FROM ssc_checkouts WHERE user_id=${userId} AND status IN ('paid','refunded','conflict') AND payload->'metadata'->>'membership'='founding-annual' AND (payload->'metadata'->>'membership_cents')::integer>coalesce((payload->'metadata'->>'membership_discount_cents')::integer,0))`;
+ const paid=await db`SELECT 1 WHERE EXISTS(SELECT 1 FROM ssc_membership_campaign_redemptions WHERE user_id=${userId}) OR EXISTS(SELECT 1 FROM ssc_checkouts WHERE user_id=${userId} AND status IN ('paid','refunded','conflict') AND payload->'metadata'->>'membership' IN ('founding-annual','annual','monthly') AND (payload->'metadata'->>'membership_cents')::integer>coalesce((payload->'metadata'->>'membership_discount_cents')::integer,0))`;
  if(paid.length)throw new MembershipOfferError('SLAB10 is for first-time paid members. This account has already paid for a membership.');
  const user=await (await clerkClient()).users.getUser(userId),customers=new Set<string>();
  const saved=user.privateMetadata[stripeCustomerField()];if(typeof saved==='string')customers.add(saved);if(knownCustomerId)customers.add(knownCustomerId);
@@ -31,7 +31,7 @@ export async function assertFirstPaidMembership(userId:string,stripe=getStripe()
   for await(const invoice of stripe.invoices.list({customer:customerId,status:'paid',limit:100})){
    if(priorPaidMembershipInvoice(invoice,userId,stripeMode()==='live'))throw new MembershipOfferError('SLAB10 is for first-time paid members. This account has already paid for a membership.');
   }
-  for await(const session of stripe.checkout.sessions.list({customer:customerId,status:'complete',limit:100}))if(matchesStripeMode(session)&&session.payment_status==='paid'&&session.metadata?.membership==='founding-annual'&&session.metadata.clerk_user_id===userId&&session.client_reference_id===userId&&(paidMembershipCents(session)??0)>0)throw new MembershipOfferError('SLAB10 is for first-time paid members. This account has already paid for a membership.');
+  for await(const session of stripe.checkout.sessions.list({customer:customerId,status:'complete',limit:100}))if(matchesStripeMode(session)&&session.payment_status==='paid'&&session.metadata&&isMembershipMetadata(session.metadata)&&session.metadata.clerk_user_id===userId&&session.client_reference_id===userId&&(paidMembershipCents(session)??0)>0)throw new MembershipOfferError('SLAB10 is for first-time paid members. This account has already paid for a membership.');
  }
 }
 export async function scannerOfferAvailability(member:{id:string}|null){

@@ -44,11 +44,15 @@ export function registrationEvent(session:Parameters<typeof purchaseDetails>[0],
  const event=conversionEvent(session,userId,context,now);
  return event?{...event,event_name:'CompleteRegistration',event_id:event.event_id+'-membership',custom_data:{status:true}}:null;
 }
-export const firstMembershipUpdateSql=`UPDATE ssc_marketing_checkouts m SET paid_at=coalesce(m.paid_at,now()),first_membership=m.includes_membership AND NOT EXISTS(SELECT 1 FROM ssc_checkouts prior WHERE prior.user_id=m.user_id AND prior.status='paid' AND prior.session_id<>m.session_id AND prior.payload->'metadata'->>'membership'='founding-annual' AND prior.created_at<m.created_at) WHERE m.session_id=$1 RETURNING first_membership`;
+// A card stock conflict/refund can leave its separately billed membership paid.
+// This one persisted check feeds both the admin funnel and CompleteRegistration.
+const positiveMembershipSql=(alias:string)=>`${alias}.payload->'metadata'->>'membership' IN ('founding-annual','annual','monthly') AND CASE WHEN ${alias}.payload->'metadata'->>'membership_cents' ~ '^[0-9]{1,9}$' AND coalesce(${alias}.payload->'metadata'->>'membership_discount_cents','0') ~ '^[0-9]{1,9}$' THEN (${alias}.payload->'metadata'->>'membership_cents')::integer>coalesce((${alias}.payload->'metadata'->>'membership_discount_cents')::integer,0) ELSE false END`;
+export const firstMembershipUpdateSql=`UPDATE ssc_marketing_checkouts m SET paid_at=coalesce(m.paid_at,now()),first_membership=m.includes_membership AND EXISTS(SELECT 1 FROM ssc_checkouts current WHERE current.user_id=m.user_id AND current.session_id=m.session_id AND current.status IN ('paid','refunded','conflict') AND ${positiveMembershipSql('current')}) AND NOT EXISTS(SELECT 1 FROM ssc_checkouts prior WHERE prior.user_id=m.user_id AND prior.status IN ('paid','refunded','conflict') AND prior.session_id<>m.session_id AND ${positiveMembershipSql('prior')} AND prior.created_at<m.created_at) WHERE m.session_id=$1 RETURNING first_membership`;
+export const paidCheckoutCaptureSql=`SELECT m.*,c.status FROM ssc_marketing_checkouts m JOIN ssc_checkouts c ON c.session_id=m.session_id AND c.user_id=m.user_id WHERE m.session_id=$1 AND (c.status='paid' OR (c.status IN ('refunded','conflict') AND m.includes_membership AND ${positiveMembershipSql('c')}))`;
 export async function capturePaidCheckout(session:Stripe.Checkout.Session){
  if(!session.livemode||session.payment_status!=='paid'||session.status!=='complete')return;
  await ensureAnalytics();const db=inventoryDb();
- const row=(await db`SELECT m.*,c.status FROM ssc_marketing_checkouts m JOIN ssc_checkouts c ON c.session_id=m.session_id AND c.user_id=m.user_id WHERE m.session_id=${session.id} AND c.status='paid'`)[0];
+ const row=(await db.query(paidCheckoutCaptureSql,[session.id]))[0];
  if(!row||!purchaseDetails(session,String(row.user_id)))return;
  // Paid visits are retained even if advertising matching is unavailable.
  const [paid]=await db.query(firstMembershipUpdateSql,[session.id]);
@@ -78,7 +82,7 @@ export async function dispatchConversions(){
 export async function recoverConversions(){
  await ensureAnalytics();const db=inventoryDb();
  // Recover payments even when a webhook delivery or the customer's return was interrupted.
- const rows=await db`SELECT m.session_id FROM ssc_marketing_checkouts m JOIN ssc_checkouts c ON c.session_id=m.session_id AND c.user_id=m.user_id WHERE c.status='paid' AND m.paid_at IS NULL AND m.created_at>now()-interval '1 day' LIMIT 30`;
+ const rows=await db.query(`SELECT m.session_id FROM ssc_marketing_checkouts m JOIN ssc_checkouts c ON c.session_id=m.session_id AND c.user_id=m.user_id WHERE (c.status='paid' OR (c.status IN ('refunded','conflict') AND m.includes_membership AND ${positiveMembershipSql('c')})) AND m.paid_at IS NULL AND m.created_at>now()-interval '1 day' LIMIT 30`);
  for(const row of rows)await capturePaidCheckout(await getStripe().checkout.sessions.retrieve(String(row.session_id)));
  return dispatchConversions();
 }

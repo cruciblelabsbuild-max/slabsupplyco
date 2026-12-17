@@ -1,5 +1,6 @@
+import {reusableIncompleteMembership,retireUnpaidMembershipSubscription} from './membership-checkout-reuse';
 import {reusableIncompleteCampaign} from './membership-campaign-reuse';
-import {assertCampaignSelection,MembershipOfferError,currentMembershipTerms} from './membership-campaign-core';
+import {assertCampaignSelection,MembershipOfferError} from './membership-campaign-core';
 import {assertFirstPaidMembership,ensureCampaignCoupon,ensureMembershipCampaign,campaignCheckoutFailure} from './membership-campaign';
 import {publicPriceChecks} from "./price-checks";
 import {cardDiscountPlan} from "./price-check-core";
@@ -13,7 +14,7 @@ import {matchesStripeMode,stripeMode} from "./stripe-mode";
 import {refundConflictingCards} from "./checkout-conflict";
 import {catalogSnapshot} from "./inventory-catalog";
 import {verifyMembershipOffer,paidMembershipCents} from "./membership-offer";
-import {annualMembership} from "./membership-plan";
+import {annualMembership,membershipPlanQuote,parseMembershipPlan,isMembershipMetadata} from "./membership-plan";
 import {randomUUID,createHash} from "node:crypto";
 import type Stripe from "stripe";
 import {inventoryDb,type InventoryCheckout} from "./inventory-db";
@@ -21,7 +22,7 @@ import {getStripe} from "./stripe";
 import {pricingSnapshot} from "./card-pricing-store";
 import {bagTotals} from "./bag";
 import {bagCheckoutParams,checkoutUrl,type BagCheckoutInput} from "./bag-checkout";
-import {validAnnualPrice} from "./billing-config";
+import {validMembershipPrice} from "./billing-config";
 import {blocksNewMembership} from "./member-billing";
 export type StockStatus="available"|"reserved"|"sold"|"withdrawn";
 export type StockRecord={slug:string;status:StockStatus;inAnotherBag:boolean};
@@ -100,26 +101,31 @@ export async function cancelReservation(id:string,userId:string){
  await reconcileCheckout(session);
  return session.status==="complete"&&session.payment_status==="paid"?"paid":session.status==="expired"?"released":"pending";
 }
-export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"prices"|"creditCents"|"membershipOffer"|"cardOffer"|"priceChecks">&{priceCheckSession?:string|null;expectedCardCents?:number;useCredit?:boolean;cardOfferCode?:string;offerCode?:string;expectedMembershipCents?:unknown;membershipTermsVersion?:unknown},onCreated?:(session:import("stripe").default.Checkout.Session)=>Promise<void>){
- const campaign=assertCampaignSelection(input);
+export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId"|"expiresAt"|"quoteAt"|"prices"|"creditCents"|"membershipOffer"|"cardOffer"|"priceChecks">&{priceCheckSession?:string|null;expectedCardCents?:number;useCredit?:boolean;cardOfferCode?:string;offerCode?:string;expectedMembershipCents?:unknown;membershipTermsVersion?:unknown},onCreated?:(session:import("stripe").default.Checkout.Session)=>Promise<void>){
+ const quoteAt=Date.now(),selectedPlan=input.membership?parseMembershipPlan(input.plan):null,quote=membershipPlanQuote(selectedPlan||'annual',quoteAt);
+ if(input.membership&&!selectedPlan)throw new MembershipOfferError('Choose Annual or Monthly membership before continuing.');
+ if(input.membership&&process.env.STRIPE_MEMBERSHIP_ENROLLMENT_ENABLED==='false')throw Error('Membership checkout is unavailable. Please try again.');
+ if(input.membership&&(!Number.isSafeInteger(input.expectedMembershipCents)||typeof input.membershipTermsVersion!=='string'))throw new MembershipOfferError('Review the selected membership price and renewal terms before continuing.',quoteAt,selectedPlan!);
+ if(selectedPlan==='monthly'&&(input.offerCode||input.referralCode))throw new MembershipOfferError('This code applies to Annual membership.',quoteAt,selectedPlan);
+ const campaign=assertCampaignSelection(input,quoteAt);
  if(campaign&&!input.membership)throw new MembershipOfferError('SLAB10 applies only to a first paid annual membership. Card prices are unchanged.');
  await ensurePurchaseLimits();
  await assertGrailPurchase(input.slugs,(await catalogSnapshot()).units,input.userId);
  await ensureCredit();await syncPendingInventory();const db=inventoryDb(),stripe=getStripe();let membershipOffer:Record<string,string>|undefined;let blockingSubscriptions:Stripe.Subscription[]=[];
  if(input.membership){
-  const price=await stripe.prices.retrieve(input.priceId);
-  if(!matchesStripeMode(price)||!validAnnualPrice(price))throw new Error("Annual membership price is unavailable.");
-  await verifyMembershipOffer(stripe,price);
+  const price=await stripe.prices.retrieve(input.priceId,{expand:["product"]});
+  if(!validMembershipPrice(price,selectedPlan!,process.env,quoteAt))throw new Error("Membership price is unavailable.");
+  await verifyMembershipOffer(stripe,price,selectedPlan!);
   if(campaign){await assertFirstPaidMembership(input.userId,stripe,input.customerId);membershipOffer=await ensureCampaignCoupon(stripe,price);}
-  else membershipOffer=await affiliateMembershipOffer(input.referralCode,price,stripe);
-  const quotedCents=membershipOffer?Number(membershipOffer.membership_cents)-Number(membershipOffer.membership_discount_cents):annualMembership.amountCents;
-  if(input.expectedMembershipCents!==undefined&&input.expectedMembershipCents!==quotedCents||input.membershipTermsVersion!==undefined&&input.membershipTermsVersion!==(campaign?.termsVersion||currentMembershipTerms()))throw new MembershipOfferError('Your membership price or terms changed. Review them before continuing.');
+  else if(selectedPlan==='annual')membershipOffer=await affiliateMembershipOffer(input.referralCode,price,stripe);
+  const quotedCents=membershipOffer?Number(membershipOffer.membership_cents)-Number(membershipOffer.membership_discount_cents):quote.membershipCents;
+  if(input.expectedMembershipCents!==quotedCents||input.membershipTermsVersion!==(campaign?.termsVersion||quote.termsVersion))throw new MembershipOfferError('Your membership price or terms changed. Review them before continuing.',quoteAt,selectedPlan!);
   const subscriptions=await stripe.subscriptions.list({customer:input.customerId,status:"all",limit:100});
   blockingSubscriptions=subscriptions.data.filter(s=>blocksNewMembership(s.status));
-  if(blockingSubscriptions.length&&(!campaign||blockingSubscriptions.length!==1||blockingSubscriptions[0].status!=="incomplete"))throw new Error("Your membership needs attention. Manage billing from your profile.");
+  if(blockingSubscriptions.some(subscription=>subscription.status!=="incomplete"))throw new Error("Your membership needs attention. Manage billing from your profile.");
   // Retire legacy checkout links so they cannot create another membership.
   if(!blockingSubscriptions.length)for await(const session of stripe.checkout.sessions.list({customer:input.customerId,status:"open",limit:100})){
-   if(session.metadata?.membership==="founding-annual"&&!session.metadata.reservation_id)await stripe.checkout.sessions.expire(session.id);
+   if(matchesStripeMode(session)&&session.metadata?.clerk_user_id===input.userId&&isMembershipMetadata(session.metadata)&&!session.metadata.reservation_id)await stripe.checkout.sessions.expire(session.id);
   }
  }
  const prices=await pricingSnapshot();
@@ -132,19 +138,39 @@ export async function managedCheckout(input:Omit<BagCheckoutInput,"reservationId
  if(input.expectedCardCents!==undefined&&input.expectedCardCents!==netCardCents)throw Error("Your card price changed. Review your bag before payment.");
  const creditCents=!input.membership&&input.useCredit?creditPayment(netCardCents,await storeCreditBalance(input.userId,prior[0]?.id)).creditCents:0;
  if(creditCents===netCardCents&&netCardCents>0)throw Error("Use the credit checkout to complete this order.");
- const hash=createHash("sha256").update(JSON.stringify([input.slugs.slice().sort(),input.membership,input.priceId,input.origin,input.membership?annualMembership.termsVersion:null,totals.memberCents,totals.retailCents,creditCents,input.referralCode||null,membershipOffer||null,cardOffer||null,plan.priceChecks])).digest("hex");
- if(blockingSubscriptions.length){
-  const existing=prior.find(checkout=>checkout.cart_hash===hash);
-  const session=existing?.session_id?await stripe.checkout.sessions.retrieve(existing.session_id):null;
-  if(!session||!reusableIncompleteCampaign({checkout:existing,session,subscriptions:blockingSubscriptions,userId:input.userId,customerId:input.customerId,hash,priceId:input.priceId,phase:stripeMode()}))throw new Error("Your membership needs attention. Manage billing from your profile.");
-  await reconcileCheckout(session);if(onCreated)await onCreated(session);return checkoutUrl(session);
- }
- if(prior[0]&&prior[0].cart_hash!==hash){
-  const state=await cancelReservation(prior[0].id,input.userId);
+ const cartParts=[input.slugs.slice().sort(),input.membership,input.priceId,input.origin,input.membership?[selectedPlan,quote.recurringCents,campaign?.termsVersion||quote.termsVersion,input.expectedMembershipCents]:null,totals.memberCents,totals.retailCents,creditCents,input.referralCode||null,membershipOffer||null,cardOffer||null,plan.priceChecks];
+ const hash=createHash("sha256").update(JSON.stringify(cartParts)).digest("hex");
+ // Older accepted Annual sessions remain reusable only with their exact original quote.
+ const legacyParts=[...cartParts];legacyParts[4]=input.membership?annualMembership.termsVersion:null;
+ const legacyHash=selectedPlan==='annual'&&quote.recurringCents===14900?createHash("sha256").update(JSON.stringify(legacyParts)).digest("hex"):null;
+ let retiredPrevious=false;
+ const retirePrevious=async(checkout:InventoryCheckout)=>{
+  const state=await cancelReservation(checkout.id,input.userId);
   if(state!=="released")throw new Error("Your previous checkout has not been canceled. Please check Orders before trying again.");
+  if(input.membership){
+   const oldSession=await findSession(stripe,checkout);
+   const subscriptions=await stripe.subscriptions.list({customer:input.customerId,status:'all',limit:100});
+   for(const subscription of subscriptions.data.filter(sub=>blocksNewMembership(sub.status))){
+    if(!oldSession||subscription.status!=='incomplete')throw Error('Your membership needs attention. Manage billing from your profile.');
+    await retireUnpaidMembershipSubscription(stripe,{checkout,session:oldSession,subscription,userId:input.userId,customerId:input.customerId,phase:stripeMode()});
+   }
+  }
+  retiredPrevious=true;
+ };
+ if(blockingSubscriptions.length){
+  const existing=prior.find(checkout=>checkout.cart_hash===hash||legacyHash&&checkout.cart_hash===legacyHash);
+  const session=existing?.session_id?await stripe.checkout.sessions.retrieve(existing.session_id):null;
+  if(existing&&session&&(reusableIncompleteMembership({checkout:existing,session,subscriptions:blockingSubscriptions,userId:input.userId,customerId:input.customerId,hash:existing.cart_hash,priceId:input.priceId,phase:stripeMode(),plan:selectedPlan!,recurringCents:quote.recurringCents,termsVersion:campaign?.termsVersion||quote.termsVersion})||campaign&&reusableIncompleteCampaign({checkout:existing,session,subscriptions:blockingSubscriptions,userId:input.userId,customerId:input.customerId,hash:existing.cart_hash,priceId:input.priceId,phase:stripeMode()}))){
+   await reconcileCheckout(session);if(onCreated)await onCreated(session);return checkoutUrl(session);
+  }
+  if(!prior[0]||prior[0].cart_hash===hash)throw new Error("Your membership needs attention. Manage billing from your profile.");
+  await retirePrevious(prior[0]);
+  const subscriptions=await stripe.subscriptions.list({customer:input.customerId,status:'all',limit:100});
+  if(subscriptions.data.some(subscription=>blocksNewMembership(subscription.status)))throw Error('Your previous membership checkout is still being reconciled. Try again shortly.');
  }
+ if(!retiredPrevious&&prior[0]&&prior[0].cart_hash!==hash)await retirePrevious(prior[0]);
  const id=randomUUID(),expiresAt=Math.floor(Date.now()/1000)+35*60;
- const payload=bagCheckoutParams({...input,membershipOffer,priceChecks:plan.priceChecks,cardOffer:cardOffer||undefined,creditCents,prices,selection,reservationId:id,expiresAt});
+ const payload=bagCheckoutParams({...input,quoteAt,membershipOffer,priceChecks:plan.priceChecks,cardOffer:cardOffer||undefined,creditCents,prices,selection,reservationId:id,expiresAt});
  let checkout:InventoryCheckout;
  try{
   const rows=campaign?await db`SELECT ssc_begin_membership_campaign_checkout(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt},${creditCents}) AS checkout`:cardOffer?await db`SELECT ssc_begin_card_offer_checkout(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt},${creditCents}) AS checkout`:await db`SELECT ssc_begin_credit_checkout(${id}::uuid,${input.userId},${hash},${input.slugs.slice().sort()}::text[],${JSON.stringify(payload)}::jsonb,${expiresAt},${creditCents}) AS checkout`;

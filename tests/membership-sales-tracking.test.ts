@@ -33,7 +33,12 @@ test('QA destination is explicitly allowlisted and preserves ad tags and macro f
 });
 test('persisted first-payment flag excludes repeat paid memberships and card-only purchases',async()=>{
  const db=new PGlite();try{await db.exec(`CREATE TABLE ssc_checkouts(session_id text,user_id text,status text,payload jsonb,created_at timestamptz);CREATE TABLE ssc_marketing_checkouts(session_id text,user_id text,includes_membership boolean,first_membership boolean DEFAULT false,paid_at timestamptz,created_at timestamptz);`);
- await db.exec(`INSERT INTO ssc_marketing_checkouts VALUES('first','new',true,false,NULL,'2026-12-07'),('repeat','returning',true,false,NULL,'2026-12-07'),('cards','new',false,false,NULL,'2026-12-07');INSERT INTO ssc_checkouts VALUES('prior','returning','paid','{"metadata":{"membership":"founding-annual"}}','2026-12-01');`);
+ await db.exec(`INSERT INTO ssc_marketing_checkouts VALUES('first','new',true,false,NULL,'2026-12-07'),('repeat','returning',true,false,NULL,'2026-12-07'),('cards','new',false,false,NULL,'2026-12-07');
+ INSERT INTO ssc_checkouts VALUES
+ ('prior','returning','paid','{"metadata":{"membership":"founding-annual","membership_cents":"14900","membership_discount_cents":"5000"}}','2026-12-01'),
+ ('first','new','paid','{"metadata":{"membership":"annual","membership_plan":"annual","membership_cents":"14900","membership_discount_cents":"5000"}}','2026-12-07'),
+ ('repeat','returning','paid','{"metadata":{"membership":"monthly","membership_plan":"monthly","membership_cents":"1999","membership_discount_cents":"400"}}','2026-12-07'),
+ ('cards','new','paid','{"metadata":{"kind":"bag-order-v2","membership_cents":"0","card_cents":"4000"}}','2026-12-07');`);
  assert.equal((await db.query<{first_membership:boolean}>(firstMembershipUpdateSql,['first'])).rows[0].first_membership,true);
  assert.equal((await db.query<{first_membership:boolean}>(firstMembershipUpdateSql,['repeat'])).rows[0].first_membership,false);
  assert.equal((await db.query<{first_membership:boolean}>(firstMembershipUpdateSql,['cards'])).rows[0].first_membership,false);

@@ -1,3 +1,4 @@
+import {verifiedMembershipItem} from './membership-subscription-core';
 import {validStripeSessionId} from "./stripe-mode";
 import type Stripe from 'stripe';
 import {clerkClient} from '@clerk/nextjs/server';
@@ -7,7 +8,7 @@ import {getStripe} from './stripe';
 import {checkoutStatus} from './checkout-status';
 let ready:Promise<void>|undefined;
 export function ensureActivation(){return ready||=(async()=>{const db=inventoryDb();await db.transaction([db`SELECT pg_advisory_xact_lock(hashtextextended('ssc-activation-schema',0))`,db`CREATE TABLE IF NOT EXISTS ssc_membership_activation_config(id boolean PRIMARY KEY DEFAULT true,started_at timestamptz NOT NULL DEFAULT now())`,db`INSERT INTO ssc_membership_activation_config(id) VALUES(true) ON CONFLICT DO NOTHING`,db`CREATE TABLE IF NOT EXISTS ssc_membership_activation(subscription_id text PRIMARY KEY,user_id text NOT NULL,session_id text NOT NULL UNIQUE,confirmed_at timestamptz NOT NULL DEFAULT now(),entered_at timestamptz)`,db`ALTER TABLE ssc_membership_activation ADD COLUMN IF NOT EXISTS member_name text`,db`ALTER TABLE ssc_membership_activation ADD COLUMN IF NOT EXISTS name_synced_at timestamptz`,db`CREATE TABLE IF NOT EXISTS ssc_member_onboarding(user_id text PRIMARY KEY,dismissed_at timestamptz NOT NULL DEFAULT now())`]);})().catch(e=>{ready=undefined;throw e;});}
-export function verifiedActivation(session:Stripe.Checkout.Session,userId:string){const sub=session.subscription;return session.client_reference_id===userId&&session.metadata?.clerk_user_id===userId&&!!sub&&typeof sub==='object'&&sub.metadata.clerk_user_id===userId&&sub.metadata.membership==='founding-annual'&&checkoutStatus(session).paid;}
+export function verifiedActivation(session:Stripe.Checkout.Session,userId:string){const sub=session.subscription;return session.client_reference_id===userId&&session.metadata?.clerk_user_id===userId&&!!sub&&typeof sub==='object'&&sub.metadata.clerk_user_id===userId&&!!verifiedMembershipItem(sub)&&checkoutStatus(session).paid;}
 export async function registerActivation(session:Stripe.Checkout.Session,userId:string){
  if(!verifiedActivation(session,userId))return null;
  await ensureActivation();

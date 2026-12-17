@@ -32,11 +32,13 @@ test('a discounted membership plus multiple cards keeps inventory, card prices a
  assert.equal(paidMembershipCents({metadata:membershipOfferMetadata(),total_details:{amount_discount:5000} as Stripe.Checkout.Session.TotalDetails}),9900);
 });
 
-test('after the offer ends, new checkouts charge the regular annual rate and do not apply the coupon',()=>{
+test('after the offer ends, new checkouts use the new annual price while legacy renewals retain14900',()=>{
  mock.timers.setTime(membershipPromotion.endsAt);
  try {
-  assert.equal(annualMembership.amountCents,14900);
+  assert.equal(annualMembership.amountCents,14999);
+  assert.equal(annualMembership.regularAmountCents,14900);
+  assert.equal(annualMembership.renewalCopy,"$149.99/year. Renews annually until canceled.");
   const params=bagCheckoutParams({slugs:[],membership:true,priceId:'price_annual',origin:'https://www.slabsupply.co',userId:'user_one',customerId:'cus_one',reservationId:'fixture',expiresAt:1900000000});
-  assert.equal(params.discounts,undefined);assert.equal(params.metadata?.membership_discount_cents,undefined);assert.equal(params.subscription_data?.metadata?.initial_membership_cents,'14900');
+  assert.equal(params.discounts,undefined);assert.equal(params.metadata?.membership_discount_cents,undefined);assert.equal(params.subscription_data?.metadata?.initial_membership_cents,'14999');
  } finally {mock.timers.setTime(Date.parse('2026-11-27T12:00:00Z'));}
 });

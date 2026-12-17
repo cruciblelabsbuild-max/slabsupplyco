@@ -1,3 +1,4 @@
+import {membershipPromotionActive,type MembershipPlan} from './membership-plan';
 /** One explicit environment boundary for billing, identity and persisted business data. */
 export type StripeMode='test'|'live';
 export function stripeMode(env:Record<string,string|undefined>=process.env):StripeMode{
@@ -14,3 +15,10 @@ export function stripeSecret(env:Record<string,string|undefined>=process.env){
 export const stripePriceId=(env:Record<string,string|undefined>=process.env)=>stripeMode(env)==='live'?env.STRIPE_LIVE_ANNUAL_PRICE_ID||'':env.STRIPE_ANNUAL_PRICE_ID||'';
 export const stripeWebhookSecret=(env:Record<string,string|undefined>=process.env)=>stripeMode(env)==='live'?env.STRIPE_LIVE_WEBHOOK_SECRET:env.STRIPE_WEBHOOK_SECRET;
 export const validStripeSessionId=(id:unknown):id is string=>typeof id==='string'&&(stripeMode()==='live'?/^cs_live_[A-Za-z0-9_]{10,240}$/:/^cs_test_[A-Za-z0-9_]{10,240}$/).test(id);
+
+/** Never replace the legacy annual Price ID: it remains valid for existing subscriptions. */
+export function stripePlanPriceId(plan:MembershipPlan,env:Record<string,string|undefined>=process.env,now=Date.now()){
+ const prefix=stripeMode(env)==='live'?'STRIPE_LIVE_':'STRIPE_';
+ return env[prefix+(plan==='monthly'?'MONTHLY_PRICE_ID':membershipPromotionActive(now)?'ANNUAL_PRICE_ID':'STANDARD_ANNUAL_PRICE_ID')]||'';
+}
+export function stripePlanProductId(plan:MembershipPlan,env:Record<string,string|undefined>=process.env){return env[(stripeMode(env)==='live'?'STRIPE_LIVE_':'STRIPE_')+(plan==='monthly'?'MONTHLY_PRODUCT_ID':'ANNUAL_PRODUCT_ID')]||'';}

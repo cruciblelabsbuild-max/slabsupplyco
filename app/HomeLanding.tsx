@@ -2,9 +2,9 @@
 import homeMembershipStyles from "../components/home-membership.module.css";
 import HomeHeroCards from "../components/HomeHeroCards";
 import HomeGrailPreview,{type HomeGrailFeature} from "../components/grails/HomeGrailPreview";
-import MembershipPrice from "../components/MembershipPrice";
 import {listingImageryFaq} from "../lib/listing-faq";
-import { annualMembership } from "../lib/membership-plan";
+import { annualMembership,membershipPlanQuote,type MembershipPlan } from "../lib/membership-plan";
+import BillingPlanSelector from "../components/BillingPlanSelector";
 
 
 import {
@@ -99,6 +99,9 @@ function track(event: string, metadata: Record<string, unknown> = {}) {
 
 export default function Home({shelfSelection,homeGrail,valueExamples}:{shelfSelection:LaunchCard[];homeGrail:HomeGrailFeature|null;valueExamples:MembershipExamples}) {
   const bag=useBag();
+  const [membershipPlan,setMembershipPlan]=useState<MembershipPlan>('annual');
+  const membershipRate=membershipPlanQuote(membershipPlan),membershipInterval=membershipPlan==='monthly'?'month':'year',membershipIntro=membershipRate.membershipCents<membershipRate.regularCents;
+  const membershipMoney=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:cents%100?2:0}).format(cents/100);
   const shelfCards=shelfSelection.filter(card=>inventoryUnitsFor(card.slug,bag.selection).some(unit=>!bag.stock.some(item=>item.slug===unit.slug&&["sold","withdrawn"].includes(item.status))));
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteState, setNoteState] = useState<SubmitState>("idle");
@@ -297,9 +300,9 @@ export default function Home({shelfSelection,homeGrail,valueExamples}:{shelfSele
             <p className="section-lede">We built the membership we’d want as collectors, with cards we’d keep, prices we’d be happy to pay, and perks we’d actually use.</p>
           </div>
           <div className="price-card">
-            <div className="price-card-top"><span className="status-pill coral">Annual membership</span><div className="membership-emblem" aria-hidden="true"><i /><b>✦</b></div></div>
-            <div className={`price ${homeMembershipStyles.ratePrice}`}><strong>{annualMembership.display}</strong><span>{annualMembership.amount<annualMembership.regularAmount?"first year":"/ year"}</span></div>
-            <p className={homeMembershipStyles.nextRate}>{annualMembership.amount<annualMembership.regularAmount?`Then ${annualMembership.regularDisplay}/year. `:""}Renews annually until canceled.</p>
+            <div className="price-card-top"><BillingPlanSelector value={membershipPlan} onChange={setMembershipPlan}/><div className="membership-emblem" aria-hidden="true"><i /><b>✦</b></div></div>
+            <div aria-live="polite" aria-atomic="true"><div className={`price ${homeMembershipStyles.ratePrice}`}><strong>{membershipMoney(membershipRate.membershipCents)}</strong><span>{membershipIntro?`first ${membershipInterval}`:`/ ${membershipInterval}`}</span></div>
+            <p className={homeMembershipStyles.nextRate}>{membershipIntro?`Then ${membershipMoney(membershipRate.regularCents)}/${membershipInterval}. `:""}Renews {membershipPlan==='monthly'?'monthly':'annually'} until canceled.</p></div>
             <ul>
               <li><Check /> Below-retail pricing on curated graded Pokémon cards</li>
               <li><Check /> Exclusive monthly grail drops at exceptional prices</li>
@@ -308,9 +311,9 @@ export default function Home({shelfSelection,homeGrail,valueExamples}:{shelfSele
             </ul>
             <div className="membership-promise">
               <span>Our Promise</span>
-              <p>Your annual membership supports leaner card margins, transparent pricing, and more value returned to collectors.</p>
+              <p>Your membership supports leaner card margins, transparent pricing, and more value returned to collectors.</p>
             </div>
-            <a className="button submit-button" href="/join" ref={membershipJoinRef}>Become a member <ArrowRight size={17} /></a>
+            <a className="button submit-button" href={`/join?plan=${membershipPlan}`} ref={membershipJoinRef}>Become a member <ArrowRight size={17} /></a>
             <p className="fine-print membership-renewal">Card purchases and applicable taxes are separate.</p>
           </div>
         </div>

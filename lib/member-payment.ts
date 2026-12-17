@@ -5,11 +5,11 @@ export async function billingPortalConfiguration(stripe:Stripe){
  if(stripeMode()==='live'){
   if(!id)throw new Error("Payment settings are unavailable.");
   const config=await stripe.billingPortal.configurations.retrieve(id);
-  if(!config.active||!matchesStripeMode(config)||!config.features.payment_method_update.enabled||!config.features.subscription_cancel.enabled||config.features.subscription_cancel.mode!=='at_period_end')throw new Error("Payment settings are unavailable.");
+  if(!config.active||!matchesStripeMode(config)||!config.features.payment_method_update.enabled||!config.features.subscription_cancel.enabled||config.features.subscription_cancel.mode!=='at_period_end'||config.features.subscription_update.enabled)throw new Error("Payment settings are unavailable.");
   return config;
  }
  const configurations=await stripe.billingPortal.configurations.list({active:true,limit:100});
- const config=configurations.data.find(c=>matchesStripeMode(c)&&c.metadata?.site==="slabsupplyco"&&c.features.payment_method_update.enabled);
+ const config=configurations.data.find(c=>matchesStripeMode(c)&&c.metadata?.site==="slabsupplyco"&&c.features.payment_method_update.enabled&&c.features.subscription_cancel.enabled&&c.features.subscription_cancel.mode==='at_period_end'&&!c.features.subscription_update.enabled);
  if(!config)throw new Error("Payment settings are unavailable.");
  return config;
 }

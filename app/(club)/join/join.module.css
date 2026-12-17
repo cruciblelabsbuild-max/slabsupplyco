@@ -22,3 +22,5 @@
 @media(max-width:820px){.enrollment.enrollment{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "rate" "benefits";grid-template-rows:auto;gap:25px}.rateWrap{margin-top:0;max-width:440px;width:100%;justify-self:start}.rings{inset:-20px -16px}.benefits{max-width:560px}}
 @media(max-width:560px){.card.card{padding:24px}.card :global(.join-membership-price .price strong){font-size:64px}.benefits li{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.rings{animation:none}}
+
+@media(max-width:360px){.card :global(.join-membership-price .price){gap:10px}.card :global(.join-membership-price .price strong){font-size:52px}.card :global(.join-membership-price .price>span){font-size:11px}}

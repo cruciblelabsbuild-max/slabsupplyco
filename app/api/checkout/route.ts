@@ -1,3 +1,4 @@
+import {parseMembershipPlan} from '../../../lib/membership-plan';
 import {publicFormBody,FormRequestError} from '../../../lib/public-form-request';
 import {MembershipOfferError,membershipOfferErrorBody,normalizeMembershipCampaign} from '../../../lib/membership-campaign-core';
 import {after} from 'next/server';
@@ -12,15 +13,20 @@ import {managedCheckout} from "../../../lib/inventory";
 import { getStripe } from "../../../lib/stripe";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
-  const config = billingConfig();
-  if (!config.ready) return NextResponse.json({ message: "Membership checkout is unavailable. Please try again." }, { status: 503 });
+  const baseConfig = billingConfig();
+  if (!baseConfig.paymentReady) return NextResponse.json({ message: "Membership checkout is unavailable. Please try again." }, { status: 503 });
   try {
     const origin = checkoutOrigin(request.headers.get("origin"));
     // Prevent another website from creating checkout sessions on a visitor's behalf.
     if (!origin) return NextResponse.json({ message: "Please start checkout from Slab Supply Co." }, { status: 403 });
     if (Number(request.headers.get("content-length") || 0) > 2000) return NextResponse.json({ message: "Request too large." }, { status: 413 });
     const body = await publicFormBody(request,2000);
-    if (body?.acceptRenewal !== true) return NextResponse.json({ message: "Please confirm the annual renewal terms." }, { status: 400 });
+    const plan=parseMembershipPlan(body?.plan);
+    if(!plan)return NextResponse.json({message:'Choose Annual or Monthly membership before continuing.'},{status:400});
+    if(body?.acceptRenewal!==true)return NextResponse.json({message:'Please confirm the membership renewal terms.'},{status:400});
+    if(!Number.isSafeInteger(body.expectedMembershipCents)||typeof body.membershipTermsVersion!=='string')return NextResponse.json({message:'Review the selected membership price and renewal terms before continuing.'},{status:400});
+    const config=billingConfig(process.env,plan);
+    if(!config.ready)return NextResponse.json({message:'Membership checkout is unavailable. Please try again.'},{status:503});
     const member = await getMember();
     if (!member) return NextResponse.json({ message: "Sign in before starting checkout." }, { status: 401 });
     if (!member.email) return NextResponse.json({ message: "Verify your account email before starting checkout." }, { status: 403 });
@@ -33,7 +39,7 @@ export async function POST(request: Request) {
     const stripe = getStripe();
     const customerId = await billingCustomer(stripe, { id: member.id, email: member.email });
     let checkoutEventId:string|undefined;
-    const url=await managedCheckout({slugs:[],membership:true,priceId:config.priceId,origin,userId:member.id,customerId,referralCode,offerCode,expectedMembershipCents:body?.expectedMembershipCents,membershipTermsVersion:body?.membershipTermsVersion},async session=>{checkoutEventId=await observeCheckout(request,session);});
+    const url=await managedCheckout({slugs:[],membership:true,plan,priceId:config.priceId,origin,userId:member.id,customerId,referralCode,offerCode,expectedMembershipCents:body?.expectedMembershipCents,membershipTermsVersion:body?.membershipTermsVersion},async session=>{checkoutEventId=await observeCheckout(request,session);});
     after(dispatchConversions);
     return NextResponse.json({ url,checkoutEventId }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {membershipPlanQuote,membershipOfferMetadata,membershipPromotion,parseMembershipPlan} from '../lib/membership-plan';
+import {membershipQuote} from '../lib/checkout-presentation';
+import {enrollmentConsent,enrollmentConsentMatchesQuote,hasRecentEnrollmentConsent} from '../lib/enrollment-consent';
+import {enrollmentSignInUrl,enrollmentAuthDestination,enrollmentIdentityUrl,restoredEnrollmentSignIn} from '../lib/enrollment-sign-in';
+import {memberArrivalDestination} from '../lib/member-arrival';
+const now=Date.parse('2026-12-17T18:00:00Z');
+test('both signup rates change at the exact New York offer boundary while old annual configuration stays distinct',()=>{
+ const annual=membershipPlanQuote('annual',now),monthly=membershipPlanQuote('monthly',now);
+ assert.equal(annual.membershipCents,9900);assert.equal(annual.recurringCents,14900);assert.equal(annual.interval,'year');
+ assert.equal(monthly.membershipCents,1599);assert.equal(monthly.recurringCents,1999);assert.equal(monthly.interval,'month');
+ assert.equal(membershipPlanQuote('annual',membershipPromotion.endsAt).membershipCents,14999);
+ assert.equal(membershipPlanQuote('monthly',membershipPromotion.endsAt).membershipCents,1999);
+ assert.equal(membershipPlanQuote('monthly',membershipPromotion.endsAt-1).membershipCents,1599);
+ assert.equal(membershipOfferMetadata('monthly',now).membership_discount_cents,'400');
+ assert.equal(membershipOfferMetadata('monthly',now).membership_offer,'ssc-monthly-first-month-2026-4');
+ assert.equal(membershipQuote(0,now,'monthly').membershipCents,1599);
+ assert.throws(()=>membershipQuote(1000,now,'monthly'),/Annual/);
+ for(const value of [undefined,'Monthly','month','https://evil.example',{},''])assert.equal(parseMembershipPlan(value),null);
+});
+test('consent binds cadence, current recurring charge, first charge and the terms version across auth and expiry',()=>{
+ const consent=enrollmentConsent(undefined,now,1599,'monthly');
+ assert.equal(hasRecentEnrollmentConsent(consent,now+1000,'monthly'),true);
+ assert.equal(enrollmentConsentMatchesQuote(consent,undefined,now+1000,1599,'monthly'),true);
+ assert.equal(enrollmentConsentMatchesQuote(consent,undefined,now+1000,9900,'annual'),false);
+ for(const changed of [{...consent,interval:'year'},{...consent,currency:'eur'},{...consent,recurringCents:14900},{...consent,plan:'invalid'},{...consent,version:'old'}])assert.equal(hasRecentEnrollmentConsent(changed,now+1000),false);
+ const nearBoundary=enrollmentConsent(undefined,membershipPromotion.endsAt-1000,1599,'monthly');
+ assert.equal(hasRecentEnrollmentConsent(nearBoundary,membershipPromotion.endsAt,'monthly'),false);
+ assert.equal(hasRecentEnrollmentConsent(consent,now+1800000,'monthly'),false);
+ assert.equal(enrollmentConsentMatchesQuote(consent,undefined,now+1000,1999,'monthly'),false);
+});
+test('validated monthly intent survives sign-in, verification, account transfer and bag arrival',()=>{
+ assert.equal(enrollmentSignInUrl(undefined,undefined,undefined,'monthly'),'/sign-in?checkout=continue&plan=monthly');
+ assert.equal(enrollmentAuthDestination('trades','bag',undefined,'monthly'),'/member-entry?checkout=continue&next=trades&bag=1&plan=monthly');
+ assert.equal(enrollmentIdentityUrl('https://www.slabsupply.co/join?plan=monthly&offer=SLAB10','sign-in'),'/join?plan=monthly&offer=SLAB10&identity=sign-in');
+ const saved=restoredEnrollmentSignIn({enrollment:true,at:now,plan:'monthly',card:'bag'},'/sign-in/factor-one',now+1000);
+ assert.equal(saved?.plan,'monthly');
+ assert.equal(memberArrivalDestination({enrollment:true,activeMembership:false,plan:'monthly',card:'bag'}),'/checkout?bag=1&continue=1&plan=monthly');
+ assert.equal(restoredEnrollmentSignIn({enrollment:true,at:now,plan:'evil'},'/sign-in/factor-one',now+1000)?.plan,undefined);
+});

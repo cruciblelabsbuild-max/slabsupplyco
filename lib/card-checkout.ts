@@ -20,7 +20,7 @@ export async function createCardCheckout(stripe: Stripe, input: { slug: string; 
     await verifyMembershipOffer(stripe,price);
   }
   const priceKey=`${Math.round(card.retail*100)}-${Math.round(card.member*100)}`;
-  const metadata = { kind: "card-order-v1", phase: stripeMode(), clerk_user_id: input.userId, card_slug: card.slug, card_name: card.name, card_grade: card.grade, card_image: card.image, retail_cents: String(Math.round(card.retail * 100)), card_cents: String(Math.round(card.member * 100)), ...(input.membership ? membershipOfferMetadata() : {membership_cents:"0"}), ...(input.membership ? { membership: "founding-annual", membership_price: input.priceId } : {}) };
+  const metadata:Record<string,string> = { kind: "card-order-v1", phase: stripeMode(), clerk_user_id: input.userId, card_slug: card.slug, card_name: card.name, card_grade: card.grade, card_image: card.image, retail_cents: String(Math.round(card.retail * 100)), card_cents: String(Math.round(card.member * 100)), ...(input.membership ? membershipOfferMetadata() : {membership_cents:"0"}), ...(input.membership ? { membership: "founding-annual", membership_price: input.priceId } : {}) };
   const session = await stripe.checkout.sessions.create(validCheckoutText({
     mode: input.membership ? "subscription" : "payment",
     customer: input.customerId,

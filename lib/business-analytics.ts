@@ -1,3 +1,5 @@
+import {isMembershipMetadata} from './membership-plan';
+import {verifiedMembershipItem} from './membership-subscription-core';
 import {signedInAccounts} from "./signed-in-accounts";
 import {visitorJourneys} from "./visitor-journeys";
 import {matchesStripeMode} from "./stripe-mode";
@@ -31,7 +33,7 @@ async function paymentSales(range:AnalyticsRange,orders:Awaited<ReturnType<typeo
   const m=session.metadata,userId=m?.clerk_user_id;
   if(!matchesStripeMode(session)||!userId||session.payment_status!=="paid"||session.currency!=="usd"||session.client_reference_id!==userId)return;
   const isCard=["bag-order-v2","card-order-v1"].includes(m.kind||"");
-  if(!isCard&&m.membership!=="founding-annual")return;
+  if(!isCard&&!isMembershipMetadata(m))return;
   const inventoryOrder=isCard?orders.find(row=>row.session_id===session.id&&row.user_id===userId&&String(row.id)===m.reservation_id):null;
   if(isCard&&!inventoryOrder)return;
   const order=isCard?(m.kind==="bag-order-v2"?bagOrderFromSession(session,(await stripe.checkout.sessions.listLineItems(session.id,{limit:100,expand:["data.price.product"]})).data,userId):cardOrderFromSession(session,userId)):null;
@@ -44,7 +46,7 @@ async function paymentSales(range:AnalyticsRange,orders:Awaited<ReturnType<typeo
  }));
  for await(const invoice of stripe.invoices.list({status:"paid",created:{lt:range.to/1000},limit:100})){
   const m=invoice.parent?.subscription_details?.metadata,at=(invoice.status_transitions.paid_at||invoice.created)*1000;
-  if(invoice.currency!=="usd"||invoice.billing_reason!=="subscription_cycle"||m?.membership!=="founding-annual"||!m.clerk_user_id||at<range.previousFrom||at>=range.to)continue;
+  if(invoice.currency!=="usd"||invoice.billing_reason!=="subscription_cycle"||!isMembershipMetadata(m)||!m?.clerk_user_id||at<range.previousFrom||at>=range.to)continue;
   const charge=await orderCharge(stripe,{invoice:invoice.id,payment_intent:null});if(!charge){unverified++;continue;}if(seen.has(charge.id))continue;seen.add(charge.id);
   sales.push({id:`renewal:${invoice.id}`,at,userId:m.clerk_user_id,cardCents:0,membershipCents:invoice.amount_paid,refundCents:charge.amount_refunded,items:[]});
  }
@@ -55,7 +57,7 @@ async function paymentSales(range:AnalyticsRange,orders:Awaited<ReturnType<typeo
 async function memberships(range:AnalyticsRange){
  const active=new Set<string>(),ending=new Set<string>(),ended=new Set<string>();
  for await(const sub of getStripe().subscriptions.list({status:"all",limit:100})){
-  const id=sub.metadata.clerk_user_id;if(!matchesStripeMode(sub)||sub.metadata.membership!=="founding-annual"||!id)continue;
+  const id=sub.metadata.clerk_user_id;if(!matchesStripeMode(sub)||!verifiedMembershipItem(sub)||!id)continue;
   if(sub.status==="active"){active.add(id);if(sub.cancel_at_period_end)ending.add(id);}
   if(sub.ended_at&&sub.ended_at*1000>=range.from&&sub.ended_at*1000<range.to)ended.add(id);
  }

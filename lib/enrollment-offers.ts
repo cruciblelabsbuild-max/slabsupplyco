@@ -1,3 +1,4 @@
+import {parseMembershipPlan,type MembershipPlan} from './membership-plan';
 import {membershipQuote,type MembershipQuote} from './checkout-presentation';
 import type {CardOfferQuote} from './card-offer-core';
 import {restoreEnrollmentCampaign,saveEnrollmentCampaign,scannerOfferCode} from './enrollment-campaign';
@@ -31,8 +32,8 @@ export function restoreEnrollmentOffers(storage:EnrollmentOfferStorage,mode:Offe
 }
 
 export type EnrollmentOffersState={restored:boolean;input:string;status:string;blocked:boolean;membership:CodeQuote|null;cardOffer:CardOfferQuote|null;fallbackQuote:MembershipQuote|null;hasMembershipIntent:boolean;hasCardIntent:boolean;contextKey:string};
-export type EnrollmentOffersContext={signedIn:boolean;slugs:string[];subtotalCents:number};
-export const enrollmentOffersContextKey=(context:EnrollmentOffersContext)=>JSON.stringify([context.signedIn,context.slugs,context.subtotalCents]);
+export type EnrollmentOffersContext={signedIn:boolean;slugs:string[];subtotalCents:number;plan?:MembershipPlan};
+export const enrollmentOffersContextKey=(context:EnrollmentOffersContext)=>JSON.stringify([context.signedIn,context.slugs,context.subtotalCents,context.plan||'annual']);
 type QuoteResult=CodeQuote|CardOfferQuote;
 type Slot<T>={intent:string;value:T|null;state:'empty'|'checking'|'valid'|'failed'|'rejected';error:string};
 const emptySlot=<T>():Slot<T>=>({intent:'',value:null,state:'empty',error:''});
@@ -52,18 +53,21 @@ function parseCodeQuote(value:unknown,code:string,context:EnrollmentOffersContex
   return {...q,code} as CardOfferQuote;
  }
  if(!validEnrollmentMembershipQuote(q))throw Error('We couldn’t verify this membership offer. Try again.');
+ const selectedPlan=context.plan||'annual',quotedPlan=q.plan===undefined?'annual':parseMembershipPlan(q.plan);
+ if(selectedPlan==='monthly')throw Error('This code applies to Annual membership.');
+ if(!quotedPlan||quotedPlan!==selectedPlan)throw Error('Your membership plan changed. Retry the code.');
  if(q.kind!==undefined&&q.kind!=='membership-campaign')throw Error('This code is not available.');
  if(q.kind==='membership-campaign'){
   if(code!=='SLAB10'||q.offerCode!=='SLAB10'||typeof q.termsVersion!=='string'||!q.termsVersion||q.termsVersion.length>200||!Number.isFinite(q.expiresAt)||Number(q.expiresAt)<=now)throw Error('This membership offer has expired. Remove it to continue on the current terms.');
   if(context.signedIn&&q.requiresSignIn===true)throw Error('Your sign-in is still being verified. Retry the membership code.');
  }
- return {...q,code} as CodeQuote;
+ return {...membershipQuote(0,now,selectedPlan),...q,plan:selectedPlan,code} as CodeQuote;
 }
 const sameQuote=(a:QuoteResult|null,b:QuoteResult)=>{
  if(!a)return true;
  if(a.kind==='cards'&&b.kind==='cards')return a.code===b.code&&a.discountCents===b.discountCents&&a.subtotalCents===b.subtotalCents&&a.totalCents===b.totalCents&&a.revision===b.revision&&a.capCents===b.capCents&&a.percentBps===b.percentBps&&a.firstOrderOnly===b.firstOrderOnly;
  if(a.kind==='cards'||b.kind==='cards')return false;
- return a.code===b.code&&quoteKeys.every(key=>a[key]===b[key])&&a.termsVersion===b.termsVersion&&a.expiresAt===b.expiresAt&&a.offerCode===b.offerCode;
+ return a.code===b.code&&a.plan===b.plan&&a.interval===b.interval&&a.currency===b.currency&&a.recurringCents===b.recurringCents&&quoteKeys.every(key=>a[key]===b[key])&&a.termsVersion===b.termsVersion&&a.expiresAt===b.expiresAt&&a.offerCode===b.offerCode;
 };
 export type EnrollmentOfferReply={ok:boolean;body:unknown};
 type ControllerOptions={mode:OfferMode;request:(code:string,context:EnrollmentOffersContext,signal:AbortSignal)=>Promise<EnrollmentOfferReply>;onInvalidate:()=>void;now?:()=>number;debounceMs?:number;syncUrl?:(membershipCode:string)=>void};
@@ -82,7 +86,7 @@ export class EnrollmentOffersController{
  private hasCards(){return this.context.slugs.length>0&&this.context.subtotalCents>0;}
  private emit(){
   const activeSlots=this.hasCards()?[this.membershipSlot,this.cardSlot]:[this.membershipSlot];
-  const member=this.membershipSlot.value&&!(this.context.signedIn&&this.membershipSlot.value.requiresSignIn)?this.membershipSlot.value:null;
+  const member=this.membershipSlot.value&&this.membershipSlot.value.plan===(this.context.plan||'annual')&&!(this.context.signedIn&&this.membershipSlot.value.requiresSignIn)?this.membershipSlot.value:null;
   const card=this.hasCards()&&this.cardSlot.value?.subtotalCents===this.context.subtotalCents?this.cardSlot.value:null;
   const checking=this.candidatePending.size>0||activeSlots.some(slot=>slot.state==='checking');
   const errors=this.membershipSlot.error||(this.hasCards()?this.cardSlot.error:'');
@@ -107,7 +111,9 @@ export class EnrollmentOffersController{
   this.revalidate();
  }
  setContext(context:EnrollmentOffersContext){
-  const changed=this.context.signedIn!==context.signedIn||this.context.subtotalCents!==context.subtotalCents||JSON.stringify(this.context.slugs)!==JSON.stringify(context.slugs);
+  const planChanged=(this.context.plan||'annual')!==(context.plan||'annual');
+  const changed=planChanged||this.context.signedIn!==context.signedIn||this.context.subtotalCents!==context.subtotalCents||JSON.stringify(this.context.slugs)!==JSON.stringify(context.slugs);
+  if(planChanged){this.fallbackQuote=null;this.note='';if(this.membershipSlot.intent)this.membershipSlot={...this.membershipSlot,value:null,state:'checking',error:''};this.options.onInvalidate();}
   this.context={...context,slugs:[...context.slugs]};if(this.started&&changed&&!this.disposed)this.revalidate();
  }
  private revalidate(){
@@ -172,6 +178,6 @@ export class EnrollmentOffersController{
  removeMembership=()=>{const code=this.membershipSlot.intent;this.membershipChoice++;this.cancel('membership');if(this.expiryTimer)clearTimeout(this.expiryTimer);this.expiryTimer=null;this.membershipSlot=emptySlot();this.invalidCampaignIntent=false;this.conflict='';if(normalized(this.input)===code){this.cancel('entry');this.input='';this.inputError='';}this.note='Membership code removed. Review the current price before continuing.';this.persistMembership();this.syncUrl();this.options.onInvalidate();this.emit();};
  removeCard=()=>{const code=this.cardSlot.intent;this.cardChoice++;this.cancel('card');this.cardSlot=emptySlot();if(normalized(this.input)===code){this.cancel('entry');this.input='';this.inputError='';}this.note='Card promotion removed.';this.persistCard();this.syncUrl();this.options.onInvalidate();this.emit();};
  rejectMembership=(message:string,quote?:MembershipQuote)=>{this.cancel('membership');if(this.expiryTimer)clearTimeout(this.expiryTimer);this.expiryTimer=null;this.membershipSlot.value=null;this.membershipSlot.state=this.membershipSlot.intent?'rejected':'empty';this.membershipSlot.error=this.membershipSlot.intent?message:'';this.note=message;this.fallbackQuote=validEnrollmentMembershipQuote(quote)?quote:null;this.options.onInvalidate();this.emit();};
- private scheduleExpiry(){if(this.expiryTimer)clearTimeout(this.expiryTimer);const expiry=this.membershipSlot.value?.expiresAt;if(!expiry)return;const check=()=>{if(this.now()>=expiry){this.rejectMembership('This membership offer has expired. Remove it to continue on the current terms.',membershipQuote(0,this.now()));return;}this.expiryTimer=setTimeout(check,Math.min(2147483647,expiry-this.now()));};check();}
+ private scheduleExpiry(){if(this.expiryTimer)clearTimeout(this.expiryTimer);const expiry=this.membershipSlot.value?.expiresAt;if(!expiry)return;const check=()=>{if(this.now()>=expiry){this.rejectMembership('This membership offer has expired. Remove it to continue on the current terms.',membershipQuote(0,this.now(),this.context.plan||'annual'));return;}this.expiryTimer=setTimeout(check,Math.min(2147483647,expiry-this.now()));};check();}
  dispose(){this.disposed=true;this.generation++;this.cancelRequests();if(this.expiryTimer)clearTimeout(this.expiryTimer);this.expiryTimer=null;}
 }

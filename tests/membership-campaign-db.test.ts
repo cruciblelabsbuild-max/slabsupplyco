@@ -36,6 +36,8 @@ test('a prior regular paid membership blocks SLAB10 and malformed/stacked/expire
   const paid={metadata:{membership:'founding-annual',membership_cents:'14900'}};
   await db.query(`INSERT INTO ssc_checkouts(id,user_id,cart_hash,slugs,payload,status,session_id,expires_at) VALUES($1,'returning','old',ARRAY[]::text[],$2,'paid','cs_prior',2000000000)`,[id(8),JSON.stringify(paid)]);
   await assert.rejects(()=>begin(db,9,'returning'),/MEMBERSHIP_CAMPAIGN_INELIGIBLE/);
+  await db.query(`INSERT INTO ssc_checkouts(id,user_id,cart_hash,slugs,payload,status,session_id,expires_at) VALUES($1,'monthly-returning','old-monthly',ARRAY[]::text[],$2,'paid','cs_prior_monthly',2000000000)`,[id(18),JSON.stringify({metadata:{membership:'monthly',membership_plan:'monthly',membership_cents:'1999',membership_discount_cents:'400'}})]);
+  await assert.rejects(()=>begin(db,19,'monthly-returning'),/MEMBERSHIP_CAMPAIGN_INELIGIBLE/);
   for(const patch of [{referral_code:'AFFILIATE'},{membership_discount_cents:'5000'},{membership_campaign_code:'OTHER'},{membership_cents:'10000'},{membership_campaign_expires_at:'1900000000000'}])await assert.rejects(()=>begin(db,10,'new','new',{metadata:{...payload.metadata,...patch}}),/MEMBERSHIP_CAMPAIGN_/);
  }finally{await db.close();}
  const expired=await fixture('2027-01-01T05:00:00Z');try{await assert.rejects(()=>begin(expired,11),/MEMBERSHIP_CAMPAIGN_EXPIRED/);assert.equal((await expired.query('SELECT * FROM ssc_checkouts')).rows.length,0);}finally{await expired.close();}

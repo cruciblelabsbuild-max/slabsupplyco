@@ -1,3 +1,4 @@
+import {isMembershipMetadata} from '../membership-plan';
 import {collectMemberMarketing} from './marketing';
 import {ensureCredit} from "../store-credit";
 import {matchesStripeMode,matchesStripePhase} from "../stripe-mode";
@@ -18,19 +19,19 @@ export function stripeEmailEvent(event:Stripe.Event):{id:string;type:EmailType;u
  if(event.type==='invoice.paid'){
   const invoice=object as Stripe.Invoice,sub=invoice.parent?.subscription_details;
   const userId=sub?.metadata?.clerk_user_id;
-  if(invoice.status==='paid'&&invoice.amount_paid>0&&invoice.billing_reason==='subscription_create'&&sub?.subscription&&userId&&sub.metadata?.membership==='founding-annual')return {id:`membership:${typeof sub.subscription==='string'?sub.subscription:sub.subscription.id}`,type:'membership_confirmed',userId,source:{invoiceId:invoice.id}};
+  if(invoice.status==='paid'&&invoice.amount_paid>0&&invoice.billing_reason==='subscription_create'&&sub?.subscription&&userId&&isMembershipMetadata(sub.metadata))return {id:`membership:${typeof sub.subscription==='string'?sub.subscription:sub.subscription.id}`,type:'membership_confirmed',userId,source:{invoiceId:invoice.id}};
  }
  if(event.type==='invoice.paid'||event.type==='invoice.payment_failed'){
   const invoice=object as Stripe.Invoice,sub=invoice.parent?.subscription_details,userId=sub?.metadata?.clerk_user_id;
-  if(userId&&sub?.subscription&&sub.metadata?.membership==='founding-annual'){
+  if(userId&&sub?.subscription&&isMembershipMetadata(sub.metadata)){
    if(event.type==='invoice.paid'&&invoice.status==='paid'&&invoice.amount_paid>0&&invoice.billing_reason==='subscription_cycle')return {id:`renewal:${invoice.id}`,type:'membership_renewed',userId,source:{invoiceId:invoice.id}};
    if(event.type==='invoice.payment_failed'&&invoice.status==='open'&&invoice.amount_remaining>0)return {id:`payment-failed:${invoice.id}`,type:'membership_payment_failed',userId,source:{invoiceId:invoice.id}};
   }
  }
  if(event.type==='customer.subscription.updated'||event.type==='customer.subscription.deleted'){
   const sub=object as Stripe.Subscription,userId=sub.metadata.clerk_user_id;
-  if(userId&&sub.metadata.membership==='founding-annual'&&sub.status==='canceled')return {id:`membership-ended:${sub.id}`,type:'membership_ended',userId,source:{subscriptionId:sub.id}};
-  if(userId&&sub.metadata.membership==='founding-annual'&&(sub.cancel_at_period_end||sub.cancel_at||sub.status==='canceled'))return {id:`cancellation:${sub.id}:${sub.canceled_at||sub.cancel_at||0}`,type:'membership_cancelled',userId,source:{subscriptionId:sub.id}};
+  if(userId&&isMembershipMetadata(sub.metadata)&&sub.status==='canceled')return {id:`membership-ended:${sub.id}`,type:'membership_ended',userId,source:{subscriptionId:sub.id}};
+  if(userId&&isMembershipMetadata(sub.metadata)&&(sub.cancel_at_period_end||sub.cancel_at||sub.status==='canceled'))return {id:`cancellation:${sub.id}:${sub.canceled_at||sub.cancel_at||0}`,type:'membership_cancelled',userId,source:{subscriptionId:sub.id}};
  }
  return null;
 }

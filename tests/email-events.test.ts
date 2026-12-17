@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {buildEmailContent,emailContentDependencies as defaults} from '../lib/email/content';
 import {emailTypes,type EmailType} from '../lib/email/templates';
 import type {Trade} from '../lib/trades/model';
+process.env.STRIPE_ANNUAL_PRICE_ID='price_email_member';process.env.STRIPE_ANNUAL_PRODUCT_ID='prod_email_member';
 process.env.SHIPPO_TEST_WORKFLOWS_ENABLED='true';process.env.SHIPPO_MODE='test';
-const now=Date.now(),sub={id:'sub_one',status:'active',metadata:{clerk_user_id:'user_one',membership:'founding-annual'},cancel_at_period_end:true,cancel_at:null,canceled_at:100,items:{data:[{current_period_end:Math.floor(now/1000)+864000,price:{recurring:{interval:'year'}}}]}},invoice={status:'paid',amount_paid:14900,billing_reason:'subscription_create',parent:{subscription_details:{subscription:'sub_one'}}};
+const now=Date.now(),sub={id:'sub_one',livemode:false,status:'active',metadata:{clerk_user_id:'user_one',membership:'founding-annual'},cancel_at_period_end:true,cancel_at:null,canceled_at:100,items:{data:[{quantity:1,current_period_start:Math.floor(now/1000)-86400,current_period_end:Math.floor(now/1000)+864000,price:{id:'price_email_member',livemode:false,currency:'usd',unit_amount:14900,type:'recurring',product:'prod_email_member',recurring:{interval:'year',interval_count:1,usage_type:'licensed'}}}]}},invoice={status:'paid',amount_paid:14900,billing_reason:'subscription_create',parent:{subscription_details:{subscription:'sub_one'}}};
 function fixtures(type?:EmailType){
  let creditPosted=true,shippingReady=true,paid=true,active=true,optedIn=true,stock='available',preview=false;
  const trade={id:'11111111-1111-4111-a111-111111111111',userId:'user_one',reference:'TRADE-ONE',state:'offer_ready',currentOfferId:'offer_one',acceptedOfferId:'offer_one',creditTransactionId:'credit_one',offers:[{id:'offer_one',creditCents:18500}],labels:[{id:'label_one',provider:'shippo',mode:'test',direction:'inbound',fileId:'file_one',carrier:'UPS',tracking:'fixture'}]} as unknown as Trade;

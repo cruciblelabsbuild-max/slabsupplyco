@@ -9,7 +9,7 @@ mock.timers.enable({apis:['Date'],now:Date.parse('2026-11-27T12:00:00Z')});
 
 const testConfig = { STRIPE_SECRET_KEY: "sk_test_example", STRIPE_ANNUAL_PRICE_ID: "price_example", STRIPE_CUSTOMER_PORTAL_URL: "https://billing.stripe.com/p/login/test_example" };
 const annualPrice = { active: true, currency: "usd", product:"prod_annual",unit_amount: 14900, type: "recurring", recurring: { interval: "year", interval_count: 1, usage_type: "licensed" } };
-const completeSession = { mode: "subscription", metadata: { membership: "founding-annual", phase: "test" }, livemode: false, status: "complete", payment_status: "paid", subscription: { status: "active" } };
+const completeSession = { mode: "subscription", metadata: { membership: "founding-annual", phase: "test" }, livemode: false, status: "complete", payment_status: "paid", subscription: { status: "active",livemode:false,metadata:{membership:"founding-annual",phase:"test"},items:{data:[{quantity:1,current_period_start:1795737600,current_period_end:1827273600,price:{...annualPrice,id:"price_confirmed_annual",livemode:false}}]} } };
 
 test("checkout stays closed until the test checkout and portal are configured", () => {
   assert.equal(billingConfig({}).ready, false);
@@ -36,6 +36,8 @@ test("return URLs never use an untrusted request host or non-HTTPS external orig
   for (const url of ["http://example.com", "https://example.com/path", "https://example.com?key=abc", "https://user:pass@example.com"]) assert.throws(() => siteOrigin({ APP_URL: url }));
 });
 test("a confirmation requires our completed, paid, active test subscription", () => {
+  const savedPrice=process.env.STRIPE_ANNUAL_PRICE_ID;process.env.STRIPE_ANNUAL_PRICE_ID="price_confirmed_annual";
+  try{
   assert.equal(checkoutStatus(completeSession).paid, true);
   for (const session of [
     { ...completeSession, livemode: true },
@@ -49,6 +51,7 @@ test("a confirmation requires our completed, paid, active test subscription", ()
   ]) assert.equal(checkoutStatus(session).paid, false);
   assert.equal(checkoutStatus({ ...completeSession, payment_status: "unpaid" }).pending, true);
   assert.equal(checkoutStatus({ ...completeSession, subscription: { status: "canceled" } }).pending, false);
+  }finally{if(savedPrice===undefined)delete process.env.STRIPE_ANNUAL_PRICE_ID;else process.env.STRIPE_ANNUAL_PRICE_ID=savedPrice;}
 });
 test("checkout endpoint fails closed, rejects cross-site requests and requires renewal consent", async () => {
   const saved = { ...process.env };
@@ -61,9 +64,11 @@ test("checkout endpoint fails closed, rejects cross-site requests and requires r
     Object.assign(process.env, testConfig, { APP_URL: "https://slabsupplyco.vercel.app" });
     response = await POST(new Request("https://slabsupplyco.vercel.app/api/checkout", { method: "POST", headers: { origin: "https://other.test" } }));
     assert.equal(response.status, 403);
-    response = await POST(new Request("https://slabsupplyco.vercel.app/api/checkout", { method: "POST", headers: { origin: "https://slabsupplyco.vercel.app", "content-type": "application/json" }, body: JSON.stringify({ acceptRenewal: false }) }));
+    response = await POST(new Request("https://slabsupplyco.vercel.app/api/checkout", { method: "POST", headers: { origin: "https://slabsupplyco.vercel.app", "content-type": "application/json" }, body: JSON.stringify({ plan:"annual",acceptRenewal: false }) }));
     assert.equal(response.status, 400);
     response = await POST(new Request("https://slabsupplyco.vercel.app/api/checkout", { method: "POST", headers: { origin: "https://slabsupplyco.vercel.app", "content-type": "application/json" }, body: JSON.stringify({ acceptRenewal: true }) }));
+    assert.equal(response.status, 400, "a new checkout must include a reviewed plan and quote");
+    response = await POST(new Request("https://slabsupplyco.vercel.app/api/checkout", { method: "POST", headers: { origin: "https://slabsupplyco.vercel.app", "content-type": "application/json" }, body: JSON.stringify({ plan:"annual",acceptRenewal: true,expectedMembershipCents:9900,membershipTermsVersion:"annual-149-first-year-99-2026-v1" }) }));
     assert.equal(response.status, 401);
   } finally {
     for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];

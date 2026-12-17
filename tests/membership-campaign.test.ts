@@ -17,7 +17,7 @@ test('SLAB10 quotes the approved first year, preserves renewal, requires exact c
  const quote=scannerMembershipQuote(during);assert.equal(quote.membershipCents,8900);assert.equal(quote.regularCents,14900);assert.equal(quote.codeDiscountCents,1000);assert.equal(quote.foundingDiscountCents,5000);assert.equal(quote.expiresAt,Date.parse('2027-01-01T05:00:00Z'));
  assert.equal(assertCampaignSelection({offerCode:' slab10 ',expectedMembershipCents:8900,membershipTermsVersion:quote.termsVersion},during)?.code,'SLAB10');
  for(const patch of [{expectedMembershipCents:9900},{expectedMembershipCents:undefined},{membershipTermsVersion:'annual-149-first-year-99-2026-v1'},{referralCode:'AFFILIATE'},{offerCode:'OTHER'},{offerCode:123}])assert.throws(()=>assertCampaignSelection({offerCode:'SLAB10',expectedMembershipCents:8900,membershipTermsVersion:quote.termsVersion,...patch},during),MembershipOfferError);
- assert.throws(()=>scannerMembershipQuote(scannerMembershipOffer.endsAt),error=>error instanceof MembershipOfferError&&error.quote.membershipCents===14900&&error.termsVersion==='annual-149-v1');
+ assert.throws(()=>scannerMembershipQuote(scannerMembershipOffer.endsAt),error=>error instanceof MembershipOfferError&&error.quote.membershipCents===14999&&error.termsVersion==='annual-14999-v1');
  assert.equal(scannerMembershipQuote(scannerMembershipOffer.endsAt-1).membershipCents,8900);
  assert.equal(assertCampaignSelection({},during),null);
 });

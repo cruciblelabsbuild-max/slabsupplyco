@@ -1,3 +1,4 @@
+import {isMembershipMetadata,membershipMetadataPlan} from './membership-plan';
 import {validReferralOffer} from './referral-offer';
 import {ensureAffiliates} from './affiliates';
 import {isAffiliateCode} from './affiliate-input';
@@ -26,14 +27,15 @@ export async function awardReferral(invoiceId:string,stripe=getStripe(),persist=
  const invoice=await stripe.invoices.retrieve(invoiceId),detail=invoice.parent?.subscription_details;
  if(!matchesStripeMode(invoice)||invoice.status!=='paid'||invoice.amount_paid<1||invoice.billing_reason!=='subscription_create'||!detail?.subscription)return;
  const sub=await stripe.subscriptions.retrieve(typeof detail.subscription==='string'?detail.subscription:detail.subscription.id),meta=sub.metadata;
- if(!matchesStripeMode(sub)||!matchesStripePhase(meta.phase)||sub.status!=='active'||meta.membership!=='founding-annual'||!meta.clerk_user_id||(!/^SLAB-[A-F0-9]{12}$/.test(meta.referral_code||'')&&!isAffiliateCode(meta.referral_code||'')))return;
- const annual=sub.items.data.find(item=>item.price.id===stripePriceId()&&item.price.recurring?.interval==='year'&&item.price.unit_amount===14900);if(!annual)return;
+ if(!matchesStripeMode(sub)||!matchesStripePhase(meta.phase)||sub.status!=='active'||membershipMetadataPlan(meta)!=='annual'||!meta.clerk_user_id||(!/^SLAB-[A-F0-9]{12}$/.test(meta.referral_code||'')&&!isAffiliateCode(meta.referral_code||'')))return;
+ const configuredPrices=[stripePriceId(),process.env[(process.env.STRIPE_MODE==='live'?'STRIPE_LIVE_':'STRIPE_')+'STANDARD_ANNUAL_PRICE_ID']];
+ const annual=sub.items.data.find(item=>configuredPrices.includes(item.price.id)&&item.price.recurring?.interval==='year'&&[14900,14999].includes(item.price.unit_amount||0));if(!annual)return;
  const customerId=typeof invoice.customer==='string'?invoice.customer:invoice.customer?.id;if(!customerId||customerId!==(typeof sub.customer==='string'?sub.customer:sub.customer.id))return;const customer=await stripe.customers.retrieve(customerId);if(customer.deleted||!matchesStripeMode(customer)||customer.metadata.clerk_user_id!==meta.clerk_user_id)return;
  const membershipCents=Number(meta.initial_membership_cents);
- const expectedMembership=meta.referral_discount_cents?(isAffiliateCode(meta.referral_code)&&validReferralOffer(meta)?14900-Number(meta.membership_discount_cents):null):[9900,14900].includes(membershipCents)?membershipCents:null;
+ const expectedMembership=meta.referral_discount_cents?(isAffiliateCode(meta.referral_code)&&validReferralOffer(meta)?Number(meta.membership_cents)-Number(meta.membership_discount_cents):null):[9900,14900,14999].includes(membershipCents)?membershipCents:null;
  if(!Number.isSafeInteger(membershipCents)||membershipCents!==expectedMembership||invoice.amount_paid<membershipCents||invoice.currency!=='usd')return;
  // An earlier paid membership is never a new referral, even after cancellation.
- for await(const prior of stripe.invoices.list({customer:typeof invoice.customer==='string'?invoice.customer:invoice.customer!.id,status:'paid',limit:100}))if(prior.id!==invoice.id&&prior.created<=invoice.created&&prior.amount_paid>0&&prior.parent?.subscription_details?.metadata?.membership==='founding-annual')return;
+ for await(const prior of stripe.invoices.list({customer:typeof invoice.customer==='string'?invoice.customer:invoice.customer!.id,status:'paid',limit:100}))if(prior.id!==invoice.id&&prior.created<=invoice.created&&prior.amount_paid>0&&isMembershipMetadata(prior.parent?.subscription_details?.metadata))return;
  const payments=await stripe.invoicePayments.list({invoice:invoice.id,status:'paid',limit:100});const intent=payments.data.find(p=>p.payment.type==='payment_intent')?.payment.payment_intent;
  if(!intent)return;const payment=await stripe.paymentIntents.retrieve(typeof intent==='string'?intent:intent.id,{expand:['latest_charge']});
  const charge=payment.latest_charge&&typeof payment.latest_charge==='object'?payment.latest_charge:null;

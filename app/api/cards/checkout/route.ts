@@ -1,3 +1,4 @@
+import {parseMembershipPlan} from '../../../../lib/membership-plan';
 import {publicFormBody,FormRequestError} from '../../../../lib/public-form-request';
 import {MembershipOfferError,membershipOfferErrorBody,normalizeMembershipCampaign} from '../../../../lib/membership-campaign-core';
 import {publicPriceChecks,priceCheckSession} from "../../../../lib/price-checks";
@@ -30,7 +31,7 @@ import { getStripe } from "../../../../lib/stripe";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
   const config = billingConfig();
-  if (!config.ready) return NextResponse.json({ message: "Checkout is unavailable. Please try again." }, { status: 503 });
+  if (!config.paymentReady) return NextResponse.json({ message: "Checkout is unavailable. Please try again." }, { status: 503 });
   const origin = checkoutOrigin(request.headers.get("origin"));
   if (!origin) return NextResponse.json({ message: "Start checkout from Slab Supply Co." }, { status: 403 });
   if (Number(request.headers.get("content-length") || 0) > 2000) return NextResponse.json({ message: "Request too large." }, { status: 413 });
@@ -44,7 +45,12 @@ export async function POST(request: Request) {
     const membership = await membershipForUser(member.id);
     if (membership.state === "unavailable") return NextResponse.json({ message: "We couldn’t check your membership. Please try again." }, { status: 503 });
     const includeMembership = membership.state !== "active-test";
-    if (includeMembership && body?.acceptRenewal !== true) return NextResponse.json({ message: "Confirm the annual membership renewal terms." }, { status: 400 });
+    const billingPlan=includeMembership?parseMembershipPlan(body?.plan):null;
+    if(includeMembership&&!billingPlan)return NextResponse.json({code:'MEMBERSHIP_REQUIRED',message:'Choose Annual or Monthly membership before continuing.'},{status:400});
+    if(includeMembership&&body?.acceptRenewal!==true)return NextResponse.json({message:'Confirm the membership renewal terms.'},{status:400});
+    if(includeMembership&&(!Number.isSafeInteger(body.expectedMembershipCents)||typeof body.membershipTermsVersion!=='string'))return NextResponse.json({message:'Review the selected membership price and renewal terms before continuing.'},{status:400});
+    const selectedConfig=billingPlan?billingConfig(process.env,billingPlan):config;
+    if(includeMembership&&!selectedConfig.ready)return NextResponse.json({message:'Membership checkout is unavailable. Please try again.'},{status:503});
     await assertGrailPurchase(slugs,(await catalogSnapshot()).units,member.id);
     const offerCode=normalizeMembershipCampaign(body?.offerCode)||undefined;
     if(body?.offerCode!==undefined&&body?.offerCode!==null&&typeof body.offerCode!=='string')throw new MembershipOfferError('This membership offer is not available.');
@@ -80,7 +86,7 @@ export async function POST(request: Request) {
     const stripe = getStripe();
     const customerId = await billingCustomer(stripe, { id: member.id, email: member.email },{useProfileAddress:true});
     let checkoutEventId:string|undefined;
-    const url=await managedCheckout({slugs,membership:includeMembership,priceId:config.priceId,origin,userId:member.id,customerId,referralCode,offerCode,expectedMembershipCents:body?.expectedMembershipCents,membershipTermsVersion:body?.membershipTermsVersion,useCredit,cardOfferCode,priceCheckSession:session,expectedCardCents},async session=>{checkoutEventId=await observeCheckout(request,session);});
+    const url=await managedCheckout({slugs,membership:includeMembership,...(billingPlan?{plan:billingPlan}:{}),priceId:selectedConfig.priceId,origin,userId:member.id,customerId,referralCode,offerCode,expectedMembershipCents:body?.expectedMembershipCents,membershipTermsVersion:body?.membershipTermsVersion,useCredit,cardOfferCode,priceCheckSession:session,expectedCardCents},async session=>{checkoutEventId=await observeCheckout(request,session);});
     after(dispatchConversions);
     return NextResponse.json({ url,checkoutEventId }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
